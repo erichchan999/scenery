@@ -2,7 +2,7 @@
 
 **Scenery** is a local, single-user board for laying out screenplay scenes
 as index cards: a freeform **scratch area** for loose ideas, and an ordered
-**timeline** that is the story. Everything autosaves to a file you choose.
+**timeline** that is the story. Everything autosaves (unless you switch it off) to a file you choose.
 
 (Named 2026-12-12. It started out as "Scene Cards"; the file format still
 uses that name. The project lives in `~/mine/scenery`.)
@@ -28,7 +28,7 @@ polish. Ready to host on Cloudflare Pages, installable and usable offline
 | Editing | Inline: click the text on the card and type |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
-| Saving | Autosave into the open board file; Save As makes a copy |
+| Saving | Autosave into the open board file (a switch turns it off; then Ctrl+S); Save As makes a copy |
 | Versions | Your own Save As copies (draft1, draft2...). No in-app snapshots |
 | Export | None. Print a beat sheet (Fountain export and index cards were tried, then dropped) |
 | Import | None; you start fresh |
@@ -140,13 +140,22 @@ polish. Ready to host on Cloudflare Pages, installable and usable offline
   file), or **Open board…**. Nothing else: no hints and no sample board
   (both removed after a first look).
 - From then on every change is written to that file 0.8 s after you stop.
-  The top bar shows the file name and "Saving…", "Saved" or, in red, "Not
-  saved". Ctrl+S saves at once.
-  Where you'd scrolled and zoomed is saved too.
+  Ctrl+S saves at once. Where you'd scrolled and zoomed is saved too.
+- The top bar shows the file name and an **Auto save** switch, on to begin
+  with. There's no "Saving…" / "Saved" text (removed after a first look:
+  it nudged the rest of the top bar every time it changed).
+- With Auto save off, changes wait for Ctrl+S: a dot after the file name
+  shows there are some (scrolling and zooming alone don't count; they go
+  with the next save). Turning it back on saves them. Leaving the board or
+  closing the tab with changes not saved asks first. The switch is
+  remembered in this browser.
+- If saving has stopped (see below), the dot shows in red, whichever way
+  the switch is.
 - The **File** menu: New board…, Open board… (Ctrl+O), Save As…
   (Ctrl+Shift+S), Export… (Ctrl+P).
 - Clicking the app's name, **Scenery**, at the top left closes the board
-  and goes back to the start screen, saving first.
+  and goes back to the start screen, saving first (with Auto save off, it
+  asks before dropping changes that aren't saved).
 - **Save As** writes a copy to a new file and carries on in it, like Word.
   The old file stays as it was.
 - Click the board's title in the top bar to rename it (undoable).
@@ -195,7 +204,7 @@ polish. Ready to host on Cloudflare Pages, installable and usable offline
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste cards and act breaks |
 | Enter | Edit the selected card or act break |
 | Esc | Stop editing / clear selection / cancel a drag |
-| Ctrl+S | Save now (it also saves by itself) |
+| Ctrl+S | Save now (with Auto save on, it also saves by itself) |
 | Ctrl+O | Open board |
 | Ctrl+Shift+S | Save As |
 | Ctrl+P | Print the beat sheet |

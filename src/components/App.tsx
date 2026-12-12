@@ -6,7 +6,7 @@ import { SplitBar } from "./SplitBar";
 import { SelectionBar } from "./Toolbar";
 import { DragLayer } from "./DragLayer";
 import { StartScreen } from "./StartScreen";
-import { BoardTitle, FileBanner, FileMenu, SaveStatus } from "./FileBar";
+import { AutoSaveToggle, BoardTitle, FileBanner, FileMenu, SaveStatus } from "./FileBar";
 import { closeBoard, fileName, openBoard, save, saveAs, screen } from "../files";
 import { APP_NAME } from "../appName";
 import { printBeatSheet } from "../print";
@@ -114,6 +114,7 @@ export function App() {
           <SelectionBar />
         </div>
         <SaveStatus />
+        <AutoSaveToggle />
         <HelpButton />
       </header>
       <FileBanner />

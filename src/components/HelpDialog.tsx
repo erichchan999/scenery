@@ -26,7 +26,7 @@ const KEYS: [string, string][] = [
   ["Ctrl+D", "Duplicate"],
   ["Ctrl+A", "Select everything in the area under the pointer"],
   ["Ctrl+0", "Fit the scratch area's cards in view"],
-  ["Ctrl+S", "Save now (it also saves by itself)"],
+  ["Ctrl+S", "Save now (with Auto save on, it also saves by itself)"],
   ["Ctrl+Shift+S", "Save As"],
   ["Ctrl+O", "Open a board"],
   ["Ctrl+P", "Export: the beat sheet, to print or save as a PDF"],

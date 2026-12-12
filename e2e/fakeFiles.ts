@@ -112,7 +112,8 @@ export async function openSampleBoard(page: Page, name = SAMPLE_FILE) {
   await controls(page, { open: name });
   await page.getByRole("button", { name: "Open board…" }).click();
   await expect(page.locator(".timeline .card")).toHaveCount(12);
-  await expect(page.locator(".file-status")).toHaveText(`${name} · Saved`);
+  await expect(page.locator(".file-status")).toHaveText(name);
+  await expect(page.locator(".file-status")).toHaveAttribute("data-state", "saved");
 }
 
 /** A fresh page: the app served over http with stand-in file dialogs, and the sample board open. */

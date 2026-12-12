@@ -79,9 +79,20 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   border-radius: 4px;
   outline: none;
 }
-.file-status { display: flex; gap: 4px; max-width: 320px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.file-status { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 320px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .file-status .file-name { overflow: hidden; text-overflow: ellipsis; }
-.file-status.stopped .save-state { color: var(--red); font-weight: 600; }
+/* Always takes its space, so showing it moves nothing. */
+.unsaved-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text); visibility: hidden; }
+.unsaved-dot.shown { visibility: visible; }
+.file-status[data-state="stopped"] .unsaved-dot { background: var(--red); }
+
+/* Auto save switch */
+.autosave { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; margin: 0 -8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.autosave:hover { color: var(--text); background: #20242b; }
+.autosave .switch { position: relative; width: 26px; height: 14px; border-radius: 7px; background: #3a404b; transition: background-color 0.15s; }
+.autosave .knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text); transition: transform 0.15s; }
+.autosave[aria-checked="true"] .switch { background: var(--accent); }
+.autosave[aria-checked="true"] .knob { background: #0e1014; transform: translateX(12px); }
 .topbar-middle { flex: 1; display: flex; justify-content: center; min-width: 0; }
 
 /* File menu */

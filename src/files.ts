@@ -36,6 +36,28 @@ export const fileName = signal<string | null>(null);
 export type SaveState = "saved" | "pending" | "saving" | "stopped";
 export const saveState = signal<SaveState>("saved");
 
+const AUTO_SAVE_KEY = "scene-cards.autosave";
+
+/** Whether changes write themselves to the file. On unless turned off; remembered in this browser. */
+export const autoSave = signal(readAutoSave());
+
+function readAutoSave() {
+  try {
+    return localStorage.getItem(AUTO_SAVE_KEY) !== "off";
+  } catch {
+    return true; // no storage here: the default
+  }
+}
+
+export function setAutoSave(on: boolean) {
+  autoSave.value = on;
+  try {
+    localStorage.setItem(AUTO_SAVE_KEY, on ? "on" : "off");
+  } catch {
+    // Not remembered next time; it still applies now.
+  }
+}
+
 export type ProblemKind = "conflict" | "unreadable" | "permission" | "missing" | "error";
 /** Something stopping autosave. Shown in a banner with ways out; autosave waits until it's dealt with. */
 export const problem = signal<{ kind: ProblemKind; message: string } | null>(null);
@@ -120,6 +142,12 @@ function schedule() {
     if (!writing) saveState.value = "saved";
     return;
   }
+  if (!autoSave.value) {
+    // Waits for Ctrl+S. Only changes to the board count as unsaved: where
+    // you've scrolled and zoomed goes with the next save.
+    if (!writing) saveState.value = board.value !== savedBoard ? "pending" : "saved";
+    return;
+  }
   saveState.value = "pending";
   timer = setTimeout(() => void save(), SAVE_DELAY);
 }
@@ -166,10 +194,12 @@ export async function save(): Promise<void> {
 }
 
 effect(() => {
-  // Any change to the board or the view (re)starts the countdown.
+  // Any change to the board or the view (re)starts the countdown, and
+  // turning Auto save back on saves what's waiting.
   void board.value;
   void split.value;
   void camera.value;
+  void autoSave.value;
   untracked(schedule);
 });
 
@@ -181,12 +211,13 @@ export async function idle() {
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", (e) => {
     if (!hasUnsavedChanges()) return;
-    void save();
+    if (autoSave.value) void save();
     e.preventDefault();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") void save();
-    else void checkOutside();
+    if (document.visibilityState === "hidden") {
+      if (autoSave.value) void save();
+    } else void checkOutside();
   });
   window.addEventListener("focus", () => void checkOutside());
 }
@@ -299,15 +330,25 @@ async function pick<T>(fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** Before leaving this board: finish saving, or check it's OK to lose changes that can't be saved. */
+/**
+ * Before leaving this board: finish saving, or check it's OK to lose changes
+ * that can't be saved, or (with Auto save off) haven't been.
+ */
 async function readyToLeave(): Promise<boolean> {
   if (screen.value !== "board") return true;
   if (handle && !problem.value) {
-    await save();
-    if (!problem.value) return true;
+    if (!autoSave.value) {
+      await idle(); // a Ctrl+S still being written
+    } else {
+      await save();
+      if (!problem.value) return true;
+    }
   }
   if (!hasUnsavedChanges()) return true;
-  const msg = `Your latest changes to ${fileName.value} couldn't be saved and will be lost. Continue anyway?`;
+  const msg =
+    problem.value || autoSave.value
+      ? `Your latest changes to ${fileName.value} couldn't be saved and will be lost. Continue anyway?`
+      : `Your changes to ${fileName.value} aren't saved (Auto save is off) and will be lost. Continue anyway?`;
   return typeof confirm === "function" ? confirm(msg) : true;
 }
 

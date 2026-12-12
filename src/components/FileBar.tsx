@@ -1,10 +1,11 @@
-// The file parts of the top bar (menu, title, save status) and the banner
+// The file parts of the top bar (menu, title, file name, Auto save) and the banner
 // under it for anything that stops saving.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { board, renameBoard } from "../store";
 import {
   allowSaving,
+  autoSave,
   fileName,
   keepMine,
   loadFileVersion,
@@ -15,6 +16,7 @@ import {
   retrySave,
   saveAs,
   saveState,
+  setAutoSave,
 } from "../files";
 import { printBeatSheet } from "../print";
 
@@ -112,16 +114,51 @@ export function BoardTitle() {
   );
 }
 
-/** "Saved", "Saving…" or "Not saved", after the file's name. */
+/**
+ * The file's name, with a dot after it while there are changes that won't
+ * save by themselves: with Auto save off, or when saving has stopped. No
+ * "Saving…" text, and the dot always keeps its space, so nothing in the top
+ * bar moves as it saves.
+ */
 export function SaveStatus() {
   const name = fileName.value;
   if (!name) return null;
   const state = saveState.value;
-  const text = state === "saved" ? "Saved" : state === "stopped" ? "Not saved" : "Saving…";
+  const unsaved = state === "stopped" || (!autoSave.value && state !== "saved");
   return (
-    <span class={`file-status ${state}`} title={name} aria-live="polite">
-      <span class="file-name">{name}</span> · <span class="save-state">{text}</span>
+    <span class="file-status" data-state={state}>
+      <span class="file-name" title={name}>
+        {name}
+      </span>
+      <span
+        class={`unsaved-dot${unsaved ? " shown" : ""}`}
+        role={unsaved ? "img" : undefined}
+        aria-label={unsaved ? "Not saved" : undefined}
+        aria-hidden={unsaved ? undefined : "true"}
+        title={unsaved ? (state === "stopped" ? "Not saved" : "Not saved (Ctrl+S to save)") : undefined}
+      />
     </span>
+  );
+}
+
+/** On: every change writes itself to the file. Off: changes wait for Ctrl+S. */
+export function AutoSaveToggle() {
+  if (!fileName.value) return null;
+  const on = autoSave.value;
+  return (
+    <button
+      type="button"
+      role="switch"
+      class="autosave"
+      aria-checked={on}
+      title={on ? "Changes save by themselves" : "Changes wait for Ctrl+S"}
+      onClick={() => setAutoSave(!on)}
+    >
+      Auto save
+      <span class="switch" aria-hidden="true">
+        <span class="knob" />
+      </span>
+    </button>
   );
 }
 
