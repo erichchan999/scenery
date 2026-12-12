@@ -1,0 +1,369 @@
+# Scenery — scope
+
+**Scenery** is a local, single-user board for laying out screenplay scenes
+as index cards: a freeform **scratch area** for loose ideas, and an ordered
+**timeline** that is the story. Everything autosaves to a file you choose.
+
+(Named 2026-12-12. It started out as "Scene Cards"; the file format still
+uses that name. The project lives in `~/mine/scenery`.)
+
+Status (2026-12-12): all seven build steps done: the board, cards,
+dragging, copy and paste, saving to files, printing a beat sheet and
+polish. Ready to host on Cloudflare Pages, installable and usable offline
+(see "Hosting"). Some things still need a check by hand in real Chrome
+(see "Still to check by hand").
+
+## Decisions
+
+| Area | Decision |
+|---|---|
+| Form | A website on Cloudflare Pages, installable as an app in Chrome and usable offline. Still one self-contained page, which also opens straight from disk |
+| Browser | Chrome (needed for autosaving straight into a file on disk) |
+| Users | Just you, one Windows PC, mouse and keyboard |
+| Layout | Timeline on top, scratch area below, draggable divider between |
+| Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N |
+| Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
+| Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
+| Card content | Heading (slugline or short title) + summary. Nothing else |
+| Editing | Inline: click the text on the card and type |
+| Organising | Colour per card from a fixed palette; no named legend |
+| Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
+| Saving | Autosave into the open board file; Save As makes a copy |
+| Versions | Your own Save As copies (draft1, draft2...). No in-app snapshots |
+| Export | None. Print a beat sheet (Fountain export and index cards were tried, then dropped) |
+| Import | None; you start fresh |
+| Look | Dark theme |
+
+## How it behaves
+
+### Screen
+- Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
+  Sections (act breaks) sit between cards as a labelled break and start a
+  new row. Its header is just the word "Timeline" and an **Add Section**
+  button; the scratch area's is just "Scratch". No undo/redo buttons: use
+  Ctrl+Z / Ctrl+Y.
+- Bottom: **scratch area**, an endless dark canvas. Middle-drag anywhere
+  (even starting on a card) to move around, wheel to scroll, Ctrl+wheel to
+  zoom around the cursor (20%–200%), a button or Ctrl+0 to fit everything
+  in view. Left-drag on empty space draws a selection box.
+- Empty areas say what to do: an empty timeline says to double-click or
+  drag cards up; an empty scratch area says to double-click.
+- The **?** button in the top bar (or the ? key) lists every mouse action
+  and shortcut. The browser tab shows the board's name and a card icon.
+- If something unexpected goes wrong inside the app, a banner says so
+  rather than failing silently; saving carries on.
+- A divider bar between them sets how much room each gets; the split is
+  remembered in the file.
+
+### Cards
+- Fixed size, like a real index card. Face shows the heading (bold, up to
+  two lines, scene number in front of it in the timeline) and the summary
+  (clipped to a few lines). While editing, the card grows to show all of it.
+- Create: double-click empty space. In scratch the card appears centred
+  there; in the timeline the scene goes in where you double-clicked (the
+  same spot a drop there would choose: between two scenes, or after the
+  last). You're typing the heading straight away; the empty boxes just say
+  "Heading" and "Summary". A new card left completely empty is
+  dropped when you finish, with nothing to undo.
+- Edit: click selects a card; click its text again (or double-click, or
+  press Enter) to edit in place, caret where you clicked. Enter in the
+  heading moves to the summary; Esc, Ctrl+Enter or clicking elsewhere
+  finishes. The editing card grows over its neighbours, not pushing them.
+- Selection toolbar (top bar, appears when something is selected): colour
+  swatches (8 colours + none), **Duplicate** (Ctrl+D), **Delete**.
+  Duplicates land right after the original in the timeline, or 24px down
+  and right in the scratch area, and become the selection.
+- Copy, cut and paste: Ctrl+C / Ctrl+X / Ctrl+V on the selected cards and
+  act breaks, through the normal clipboard. Pasted copies become the
+  selection, as one undo step. Where a paste goes:
+  1. pointer over the scratch area: there, centred on the pointer;
+  2. else something in the timeline selected: right after it (so pasting
+     again carries on after the last copy);
+  3. else pointer over the timeline: at its end;
+  4. else copies of scratch cards land just beside the originals, anything
+     else at the end of the timeline.
+  Act breaks only go into the timeline. A paste never lands exactly on top
+  of a card already there. Copies can be pasted into another board (colour
+  and layout come along), and into other programs as plain text: a
+  paragraph per card (heading line, then summary), act breaks as
+  `# Act II`. Plain text pasted onto a board becomes cards the same way.
+  While typing in a card, these keys work on the text as usual.
+- Colour: pick from 8 swatches; the colour shows wherever the card is.
+- A card lives in exactly one place: the scratch area or the timeline.
+  Dragging moves it, never copies it.
+- Timeline cards get scene numbers 1..N, counted straight through the acts.
+  Scratch cards are unnumbered.
+
+### Moving things
+- Press on a card and move a few pixels to drag it. A preview follows the
+  pointer and the original disappears from its old spot (no faded copy left
+  behind). In the timeline its spot stays open until the drop, so the other
+  cards don't shift under the pointer; nothing changes until you let
+  go, and the drop is one undo step. Esc cancels; letting go anywhere but
+  the timeline or scratch area does nothing.
+- Drag within scratch: card goes where you drop it, in front of the others.
+- Drag within the timeline: a bright marker shows where it will land; the
+  rest reflow and renumber.
+- Drag scratch → timeline to commit a scene; timeline → scratch to pull one
+  back out (it loses its number and lands where you drop it).
+- Hold the pointer near the timeline's top or bottom edge for a moment to
+  scroll it while dragging. Just passing through doesn't scroll.
+- Select several (Shift-click; drag a box on empty space in either area,
+  which replaces the selection, or Shift+drag one, which adds to it; or Ctrl+A
+  for everything in the area under the pointer) and move them together.
+  Into the timeline they go as one block: timeline cards in story order, then scratch cards top to
+  bottom. Into the scratch area, scratch cards keep their arrangement and
+  timeline cards fan out from the one you grabbed.
+- Sections live only in the timeline. **Add Section** in the timeline
+  header adds one before the selected scene (else at the end), named
+  "New section" and ready to retype. Select it like a card; click its label
+  again or double-click to rename; drag to move (within the timeline only);
+  Delete to remove.
+- A box in the timeline selects the scenes it touches, and a section only
+  if it touches the section's name (so a box from one row of scenes to the
+  next doesn't pick up the section between them). Holding the pointer past
+  the timeline's top or bottom edge scrolls it, and the box keeps growing.
+  The box can't start on a card, a section's row or the header; a press on
+  the timeline's scrollbar scrolls as usual.
+- Clicking empty space or pressing Esc clears the selection.
+
+### Undo
+- Every change (create, edit, move, colour, delete) can be undone and redone
+  with Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the whole
+  session, up to 500 steps. Undo history is not saved in the file.
+- Everything typed in one go into a card or act break is one undo step.
+  While typing, Ctrl+Z undoes letters inside the text box instead.
+
+### Files
+- On start: **Reopen** the last board (shown by its file name), **New
+  board…** (choose where to save it first; the board is named after the
+  file), or **Open board…**. Nothing else: no hints and no sample board
+  (both removed after a first look).
+- From then on every change is written to that file 0.8 s after you stop.
+  The top bar shows the file name and "Saving…", "Saved" or, in red, "Not
+  saved". Ctrl+S saves at once.
+  Where you'd scrolled and zoomed is saved too.
+- The **File** menu: New board…, Open board… (Ctrl+O), Save As…
+  (Ctrl+Shift+S), Export… (Ctrl+P).
+- Clicking the app's name, **Scenery**, at the top left closes the board
+  and goes back to the start screen, saving first.
+- **Save As** writes a copy to a new file and carries on in it, like Word.
+  The old file stays as it was.
+- Click the board's title in the top bar to rename it (undoable).
+- After the page is reopened, Chrome asks once for permission to edit the
+  file; clicking **Reopen** is what asks, so it costs no extra click. If
+  permission is refused, Reopen says so and can be clicked again.
+- If the file changed on disk since the app last saved it (another tab,
+  another program):
+  - with nothing unsaved here, coming back to the page just loads the
+    file's version (Ctrl+Z gets the previous one back);
+  - with unsaved changes here, autosave stops and a banner asks: **Load the
+    file's version** (Ctrl+Z gets yours back) or **Keep mine, overwrite the
+    file**.
+- If saving fails, autosave stops (nothing is lost from the page) and a
+  banner says why, with a way out: **Allow saving** if Chrome withdrew
+  permission, **Try again** for other errors, **Save As…** if the file was
+  moved or deleted.
+- Closing the tab, or leaving the board, before the last change is saved
+  asks first.
+- Opening a file that isn't a board says so and changes nothing. An empty
+  file opens as an empty board; small inconsistencies in a file are
+  repaired on opening without losing any card.
+- Format: readable JSON, e.g. `heist.scenes.json`.
+
+### Export (print)
+- **Export** (Ctrl+P, or File → Export…) goes straight to
+  Chrome's print dialog, where you can print or choose "Save as PDF" (with its preview), showing the **beat sheet**:
+  the title, date and scene count, then each section with its numbered
+  scenes: colour dot, heading in bold, summary after it. Only the timeline
+  prints, not the scratch area. 12 scenes fit easily on one page; a long
+  story runs on, with margins on every page.
+- With no scenes in the timeline it says there's nothing to print.
+  Printing from Chrome's own menu prints the beat sheet too.
+- Chrome's headers and footers (date, file path) are left off: the page
+  sets its own margins.
+- Removed after a first look (2026-12-12): the Fountain outline export and
+  the cut-out index-card layout (and with it the little Print dialog).
+
+### Keyboard
+| Keys | Action |
+|---|---|
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Delete | Delete selected cards or divider |
+| Ctrl+D | Duplicate selected |
+| Ctrl+A | Select all in the area under the pointer (timeline or scratch; elsewhere, everything) |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste cards and act breaks |
+| Enter | Edit the selected card or act break |
+| Esc | Stop editing / clear selection / cancel a drag |
+| Ctrl+S | Save now (it also saves by itself) |
+| Ctrl+O | Open board |
+| Ctrl+Shift+S | Save As |
+| Ctrl+P | Print the beat sheet |
+| Ctrl+0 | Fit scratch area to view |
+| ? | Mouse and keyboard help |
+
+## File format (sketch)
+
+The format marker, the `.scenes.json` extension and the app's stored
+memory of your last board keep the old "scene-cards" name on purpose, so
+boards saved before the rename open as before.
+
+```json
+{
+  "format": "scene-cards",
+  "version": 1,
+  "title": "Heist",
+  "cards": {
+    "c1": { "heading": "INT. DINER - NIGHT", "summary": "Maya meets the fixer.", "color": "amber" },
+    "c2": { "heading": "Rooftop idea", "summary": "", "color": null }
+  },
+  "timeline": [
+    { "type": "divider", "id": "d1", "label": "ACT I" },
+    { "type": "card", "id": "c1" }
+  ],
+  "scratch": { "c2": { "x": 140, "y": 320 } },
+  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1 }
+}
+```
+
+## Out of scope for v1
+
+Collaboration or sync; phone, tablet or touch; Firefox; notes, characters or
+other metadata on cards; regions, stacks or arrows in scratch; named colour
+legend; parallel storyline lanes; in-app snapshots; a deleted-cards bin;
+importing script files (pasting plain text does make cards, a paragraph
+each); exporting to Fountain, Markdown or images; printing index cards.
+
+## Build plan
+
+1. ~~**Spike: files from a double-clicked page.**~~ Done 2026-12-12, passed;
+   see "File-saving test". No local server needed.
+2. ~~**Shell:**~~ Done 2026-12-12: dark theme, timeline/scratch split with
+   divider, scratch pan/zoom, wrapping timeline, on a made-up sample board.
+3. ~~**Cards:**~~ Done 2026-12-12: create, inline edit, colour, delete,
+   duplicate, undo/redo; act breaks added, renamed and deleted the same way.
+4. ~~**Drag:**~~ Done 2026-12-12: within scratch, reorder in timeline,
+   scratch ↔ timeline, act breaks, multi-select drag, Shift+drag box select.
+5. ~~**Files:**~~ Done 2026-12-12: start screen, new / open / reopen /
+   autosave / Save As / close, save indicator, outside-change and error
+   banners, renaming the board. Also copy, cut and paste (asked for
+   along the way).
+6. ~~**Export:**~~ Done 2026-12-12: Fountain outline, print dialog, index
+   cards and beat sheet. Later cut back to the beat sheet alone (asked for).
+7. ~~**Polish:**~~ Done 2026-12-12: middle-drag pans and left-drag
+   box-selects in the scratch area (asked for), Ctrl+A, mouse and keyboard
+   help sheet, empty-area hints, board name and icon in the browser tab, a
+   message on unexpected errors. Then, after a first look: plain "Timeline"
+   and "Scratch" headers, no scene count, no "+ Scene" button or "+ New
+   scene" tile (double-click the timeline instead), "+ Act break" renamed
+   **Add Section**, undo/redo buttons gone, no faded copy left behind when
+   dragging (scratch or timeline), placeholders cut to "Heading" and "Summary",
+   box select in the timeline too.
+
+## Still to check by hand
+
+The automated tests can't reach these, because they belong to Chrome
+itself rather than the page:
+
+- Chrome lets the app have these shortcuts instead of doing its own thing:
+  Ctrl+S (not "Save page"), Ctrl+O (not "Open file"), Ctrl+P (the beat sheet,
+  not the screen as it looks), Ctrl+0 (not "reset page zoom"), Ctrl+D (not
+  "bookmark").
+- Real file dialogs: New board…, then close the tab, double-click the file
+  again and Reopen (expect one permission click). After Open board…, does
+  the first edit ask for permission again? (Works either way.)
+- The beat sheet on your own printer and paper.
+- On the real website: Install works, the app opens offline, and the
+  permission prompts behave as described under "Hosting".
+- Middle-drag with your mouse moves the scratch area, without Windows'
+  middle-click scrolling taking over.
+
+## File-saving test (2026-12-12)
+
+`spike/fs-spike.html`, opened by double-click in Chrome 158, plus a headless
+test of the page's own logic (14/14 passed).
+
+| Check, in real Chrome from disk | Result |
+|---|---|
+| Page can use the file pickers and IndexedDB | Yes |
+| New board creates the file | Yes |
+| Typing autosaves; read-back matches | Yes |
+| File remembered across a reload; Reopen works | Yes, after one permission click |
+| Notepad edit detected; autosave pauses instead of overwriting | Yes |
+| "Overwrite with mine" after that | Yes |
+| Save As dialog and write | Yes |
+| Open board…, then edit: is an extra permission click needed? | Not tested; handled either way |
+| "Allow on every visit" offered for a page from disk | Not known |
+
+Chrome's private in-browser file system is blocked for pages opened from
+disk. The app doesn't use it.
+
+## Hosting (Cloudflare Pages)
+
+The site is static: `dist/` after `npm run build`. Nothing runs on a server
+and nothing about your boards is ever sent anywhere; they stay files on your
+disk, opened and saved by Chrome. The website only delivers the app.
+
+What's in it:
+- `index.html`: the app, with its own Content Security Policy written in
+  at build time. Only the app's own code may run (by its hash), and the
+  page can't send anything to another site.
+- `manifest.webmanifest` and the icons: Chrome can install it as an app
+  (its own window, Start menu and taskbar).
+- `sw.js`: once visited, it opens with no network. It always fetches the
+  latest version first when online, so updates aren't held back.
+- `_headers`: extra security headers Cloudflare Pages sends (no framing
+  by other sites, no sniffing, no referrer, unused browser features off).
+- `.node-version` (24) tells Cloudflare's build which Node to use. The
+  lockfile already includes the Linux builds of the native build tools.
+
+### First deploy
+1. Put the repository on GitHub (private is fine): create an empty
+   repository named `scenery` on github.com, then
+   `git remote add origin https://github.com/<you>/scenery.git` and
+   `git push -u origin main`.
+2. In the Cloudflare dashboard: Workers & Pages → Create → Pages →
+   connect to Git, and pick the repository.
+3. Build settings: framework preset **None**, build command
+   `npm run build`, build output directory `dist`.
+4. Save and deploy. The site appears at `https://<project>.pages.dev`; a
+   custom domain can be added later.
+
+Without GitHub: `npx wrangler pages deploy dist --project-name scenery`
+uploads the built folder directly (it asks you to log in to Cloudflare).
+
+### After that
+- Every push to `main` rebuilds and publishes the site. Other branches get
+  their own preview addresses.
+- Open the site in Chrome and choose **Install** (the icon at the right of
+  the address bar) to get Scenery as an app.
+- The website is a new address to Chrome, so the first time it won't offer
+  Reopen and will ask again for permission to edit your board: use Open
+  board… once. Chrome may offer **Allow on every visit**, which saves the
+  permission click from then on.
+- The address is public, but there's nothing behind it except the app
+  itself. (Cloudflare Access can put a login in front if you ever want.)
+
+## Working on it
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Live-reloading dev server while changing code |
+| `npm run build` | Type-checks, then writes the site to `dist/`: `index.html` (the whole app, which also opens from disk) plus the install, offline and header files from `public/` |
+| `npm test` | Unit tests (`src/**/*.test.ts`) |
+| `npm run e2e` | Builds, then drives the built file in your installed Chrome (`e2e/`) |
+
+The browser tests can't click Chrome's real file dialogs, so they serve
+the built file on `http://localhost:4179` and swap the dialogs for files in
+Chrome's private in-browser file system (`e2e/fakeFiles.ts`). Everything
+after the dialog (writes, timestamps, remembering the file across a reload)
+is Chrome's real code. Most tests start by writing a made-up board
+(`src/sample.ts`, test data only; the app doesn't include it) to such a
+file and opening it with Open board….
+
+Tech: Vite + TypeScript + Preact (small, React-style components), with a
+hand-written pointer-based drag system (one system for scratch, timeline and
+cross-area drags, which off-the-shelf drag libraries handle poorly together
+with pan/zoom). Built into a single `index.html` page; the rest of the site
+(`public/`) is the install manifest, icons, offline worker and headers file.
+Redraw the icons with `node scripts/make-icons.mjs`.

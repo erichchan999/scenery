@@ -1,0 +1,108 @@
+// The board file on disk: readable JSON. See SCOPE.md, "File format".
+//
+// Loading is forgiving about small inconsistencies (they're repaired, and no
+// card is ever dropped) but refuses anything that isn't one of our boards.
+
+import { COLORS, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
+import { DEFAULT_SPLIT, clampSplit, clampZoom } from "./geometry";
+import { APP_NAME } from "./appName";
+
+export const FORMAT = "scene-cards";
+export const VERSION = 1;
+export const FILE_EXTENSION = ".scenes.json";
+
+/** View state saved alongside the board. */
+export interface SavedView {
+  split: number;
+  pan: Point;
+  zoom: number;
+}
+
+export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1 };
+
+/** A file that can't be loaded; the message is shown to the user as is. */
+export class BoardFileError extends Error {}
+
+export function emptyBoard(title: string): Board {
+  return { title, cards: {}, timeline: [], scratch: {} };
+}
+
+/** "Heist.scenes.json" → "Heist". */
+export function titleFromFileName(name: string): string {
+  const base = name.replace(/\.scenes\.json$/i, "").replace(/\.json$/i, "").trim();
+  return base || "Untitled";
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+export function serialize(board: Board, view: SavedView): string {
+  const file = {
+    format: FORMAT,
+    version: VERSION,
+    title: board.title,
+    cards: board.cards,
+    timeline: board.timeline,
+    scratch: board.scratch,
+    view: { split: round(view.split), pan: { x: round(view.pan.x), y: round(view.pan.y) }, zoom: round(view.zoom) },
+  };
+  return JSON.stringify(file, null, 2) + "\n";
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+
+export function parseBoardFile(text: string): { board: Board; view: SavedView } {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new BoardFileError(`This file isn't a ${APP_NAME} board: it isn't valid JSON.`);
+  }
+  if (!isObject(data) || data.format !== FORMAT) throw new BoardFileError(`This file isn't a ${APP_NAME} board.`);
+  if (typeof data.version !== "number" || data.version > VERSION) {
+    throw new BoardFileError(`This board was saved by a newer version of ${APP_NAME} and can't be opened here.`);
+  }
+
+  const cards: Record<string, Card> = {};
+  for (const [id, c] of Object.entries(isObject(data.cards) ? data.cards : {})) {
+    if (!isObject(c)) continue;
+    const color = COLORS.includes(c.color as ColorName) ? (c.color as ColorName) : null;
+    cards[id] = { heading: str(c.heading), summary: str(c.summary), color };
+  }
+
+  // Each card in at most one place; unknown references dropped.
+  const seen = new Set<string>();
+  const timeline: TimelineItem[] = [];
+  for (const item of Array.isArray(data.timeline) ? data.timeline : []) {
+    if (!isObject(item) || typeof item.id !== "string" || seen.has(item.id)) continue;
+    if (item.type === "card" && item.id in cards) timeline.push({ type: "card", id: item.id });
+    else if (item.type === "divider" && !(item.id in cards)) timeline.push({ type: "divider", id: item.id, label: str(item.label) });
+    else continue;
+    seen.add(item.id);
+  }
+
+  const scratch: Record<string, Point> = {};
+  for (const [id, p] of Object.entries(isObject(data.scratch) ? data.scratch : {})) {
+    if (!(id in cards) || seen.has(id) || !isObject(p)) continue;
+    scratch[id] = { x: num(p.x, 0), y: num(p.y, 0) };
+    seen.add(id);
+  }
+
+  // A card that's nowhere would be lost: put it in a column right of the rest.
+  const stray = Object.keys(cards).filter((id) => !seen.has(id));
+  if (stray.length) {
+    const right = Math.max(0, ...Object.values(scratch).map((p) => p.x + 240));
+    stray.forEach((id, i) => (scratch[id] = { x: right, y: 40 + i * 150 }));
+  }
+
+  const v = isObject(data.view) ? data.view : {};
+  const pan = isObject(v.pan) ? v.pan : {};
+  const view: SavedView = {
+    split: clampSplit(num(v.split, DEFAULT_VIEW.split)),
+    pan: { x: num(pan.x, DEFAULT_VIEW.pan.x), y: num(pan.y, DEFAULT_VIEW.pan.y) },
+    zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
+  };
+
+  return { board: { title: str(data.title).trim() || "Untitled", cards, timeline, scratch }, view };
+}

@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { BoardFileError, DEFAULT_VIEW, emptyBoard, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
+import { sampleBoard } from "./sample";
+
+const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scene-cards", version: 1, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
+
+describe("serialize / parseBoardFile", () => {
+  it("round-trips a board and its view", () => {
+    const board = sampleBoard();
+    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75 };
+    const back = parseBoardFile(serialize(board, view));
+    expect(back.board).toEqual(board);
+    expect(back.view).toEqual(view);
+  });
+
+  it("writes readable JSON with the format marker first", () => {
+    const text = serialize(emptyBoard("Heist"), DEFAULT_VIEW);
+    expect(text.startsWith('{\n  "format": "scene-cards",\n  "version": 1,\n  "title": "Heist"')).toBe(true);
+  });
+});
+
+describe("parseBoardFile refuses what isn't a board", () => {
+  it.each([
+    ["not JSON", "{ nope"],
+    ["some other JSON", '{"name": "package"}'],
+    ["a JSON array", "[]"],
+    ["a newer version", file({ version: 99 })],
+  ])("%s", (_, text) => {
+    expect(() => parseBoardFile(text)).toThrow(BoardFileError);
+  });
+});
+
+describe("parseBoardFile repairs small problems without losing cards", () => {
+  it("fills in missing card fields and drops unknown colours", () => {
+    const { board } = parseBoardFile(file({ cards: { a: { heading: 5, color: "chartreuse" } }, timeline: [{ type: "card", id: "a" }] }));
+    expect(board.cards.a).toEqual({ heading: "", summary: "", color: null });
+  });
+
+  it("drops timeline entries for missing cards and duplicates", () => {
+    const { board } = parseBoardFile(
+      file({
+        cards: { a: { heading: "A" } },
+        timeline: [{ type: "card", id: "a" }, { type: "card", id: "ghost" }, { type: "card", id: "a" }, { type: "divider", id: "d", label: "Act" }, "junk"],
+      }),
+    );
+    expect(board.timeline).toEqual([
+      { type: "card", id: "a" },
+      { type: "divider", id: "d", label: "Act" },
+    ]);
+  });
+
+  it("keeps a card that's in both places only in the timeline", () => {
+    const { board } = parseBoardFile(file({ cards: { a: {} }, timeline: [{ type: "card", id: "a" }], scratch: { a: { x: 1, y: 2 } } }));
+    expect(board.scratch).toEqual({});
+  });
+
+  it("puts a card that's nowhere into the scratch area", () => {
+    const { board } = parseBoardFile(file({ cards: { a: {}, b: {} }, scratch: { a: { x: 100, y: 0 } } }));
+    expect(board.scratch.b).toEqual({ x: 340, y: 40 });
+  });
+
+  it("falls back to defaults for a missing or silly view", () => {
+    expect(parseBoardFile(file({})).view).toEqual(DEFAULT_VIEW);
+    const { view } = parseBoardFile(file({ view: { split: 5, zoom: 0, pan: { x: "a" } } }));
+    expect(view.split).toBe(0.85);
+    expect(view.zoom).toBe(0.2);
+    expect(view.pan.x).toBe(DEFAULT_VIEW.pan.x);
+  });
+
+  it("names an untitled board", () => {
+    expect(parseBoardFile(file({ title: "  " })).board.title).toBe("Untitled");
+  });
+});
+
+describe("titleFromFileName", () => {
+  it.each([
+    ["Heist.scenes.json", "Heist"],
+    ["The Last Fare.SCENES.JSON", "The Last Fare"],
+    ["draft2.json", "draft2"],
+    [".scenes.json", "Untitled"],
+  ])("%s → %s", (name, title) => expect(titleFromFileName(name)).toBe(title));
+});

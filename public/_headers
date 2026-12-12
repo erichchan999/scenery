@@ -1,0 +1,15 @@
+# Response headers for Cloudflare Pages (it reads this file from the site's
+# root). The page also carries its own Content Security Policy; this adds the
+# parts a page can't set for itself.
+
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()
+
+# Always check for a new offline worker, so updates aren't held back.
+/sw.js
+  Cache-Control: no-cache
