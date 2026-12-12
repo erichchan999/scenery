@@ -105,6 +105,11 @@ export function Scratch() {
     if (pan.current?.pointer !== e.pointerId) return;
     pan.current = null;
     ref.current!.classList.remove("panning");
+    // On Linux, releasing the middle button pastes the text last selected
+    // anywhere (even on a page with nothing editable, it's a paste event),
+    // which our paste handler would turn into new cards. The middle button
+    // pans here, so its release does nothing else.
+    e.preventDefault();
   };
 
   // Double-click empty space: new card centred on the pointer, ready to type.
