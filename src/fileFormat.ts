@@ -52,6 +52,13 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
+/**
+ * An id that's also the name of something every object has ("constructor",
+ * "__proto__"...) would be mistaken for it when looking cards up. Such ids
+ * get a "~" added, the same way everywhere, so references still match.
+ */
+const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`) : id);
+
 export function parseBoardFile(text: string): { board: Board; view: SavedView } {
   let data: unknown;
   try {
@@ -60,30 +67,34 @@ export function parseBoardFile(text: string): { board: Board; view: SavedView } 
     throw new BoardFileError(`This file isn't a ${APP_NAME} board: it isn't valid JSON.`);
   }
   if (!isObject(data) || data.format !== FORMAT) throw new BoardFileError(`This file isn't a ${APP_NAME} board.`);
-  if (typeof data.version !== "number" || data.version > VERSION) {
+  if (typeof data.version !== "number") throw new BoardFileError(`This file isn't a ${APP_NAME} board: it has no version number.`);
+  if (data.version > VERSION) {
     throw new BoardFileError(`This board was saved by a newer version of ${APP_NAME} and can't be opened here.`);
   }
 
   const cards: Record<string, Card> = {};
-  for (const [id, c] of Object.entries(isObject(data.cards) ? data.cards : {})) {
+  for (const [raw, c] of Object.entries(isObject(data.cards) ? data.cards : {})) {
     if (!isObject(c)) continue;
     const color = COLORS.includes(c.color as ColorName) ? (c.color as ColorName) : null;
-    cards[id] = { heading: str(c.heading), summary: str(c.summary), color };
+    cards[safeId(raw)] = { heading: str(c.heading), summary: str(c.summary), color };
   }
 
   // Each card in at most one place; unknown references dropped.
   const seen = new Set<string>();
   const timeline: TimelineItem[] = [];
   for (const item of Array.isArray(data.timeline) ? data.timeline : []) {
-    if (!isObject(item) || typeof item.id !== "string" || seen.has(item.id)) continue;
-    if (item.type === "card" && item.id in cards) timeline.push({ type: "card", id: item.id });
-    else if (item.type === "divider" && !(item.id in cards)) timeline.push({ type: "divider", id: item.id, label: str(item.label) });
+    if (!isObject(item) || typeof item.id !== "string") continue;
+    const id = safeId(item.id);
+    if (seen.has(id)) continue;
+    if (item.type === "card" && id in cards) timeline.push({ type: "card", id });
+    else if (item.type === "divider" && !(id in cards)) timeline.push({ type: "divider", id, label: str(item.label) });
     else continue;
-    seen.add(item.id);
+    seen.add(id);
   }
 
   const scratch: Record<string, Point> = {};
-  for (const [id, p] of Object.entries(isObject(data.scratch) ? data.scratch : {})) {
+  for (const [raw, p] of Object.entries(isObject(data.scratch) ? data.scratch : {})) {
+    const id = safeId(raw);
     if (!(id in cards) || seen.has(id) || !isObject(p)) continue;
     scratch[id] = { x: num(p.x, 0), y: num(p.y, 0) };
     seen.add(id);

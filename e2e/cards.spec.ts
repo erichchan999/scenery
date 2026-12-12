@@ -12,6 +12,22 @@ async function emptyScratchSpot(page: Page) {
   return { x: vp.x + vp.width - 260, y: vp.y + vp.height - 120 };
 }
 
+test("after clicking a button, Enter edits the card selected with a box instead of pressing the button again", async ({ app: page }) => {
+  const pct = page.locator(".zoom-controls .pct");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.getByRole("button", { name: "Zoom out" }).click(); // back where it was, Zoom out focused
+  await expect(pct).toHaveText("100%");
+  const s1 = await box(page, '[data-card-id="s1"]');
+  await page.mouse.move(s1.x - 10, s1.y - 10);
+  await page.mouse.down();
+  await page.mouse.move(s1.x + 30, s1.y + 30, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator(".card.selected")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-card-id="s1"] textarea.heading')).toBeFocused();
+  await expect(pct).toHaveText("100%");
+});
+
 test.describe("creating", () => {
   test("double-click the scratch area makes a card to type into", async ({ app: page }) => {
     const spot = await emptyScratchSpot(page);

@@ -102,6 +102,13 @@ describe("duplicateItems", () => {
     expect(b.cards.card2).not.toBe(b.cards.a);
   });
 
+  it("gives every copy its own id, even if the id maker repeats itself", () => {
+    let k = 0;
+    const repeats = (kind: string) => `${kind}${Math.floor(k++ / 2)}`; // card0, card0, card1, card1...
+    const { created } = duplicateItems(board(), ["a", "b", "s"], repeats);
+    expect(created).toEqual(["card0", "card1", "card2"]);
+  });
+
   it("offsets scratch copies", () => {
     n = 0;
     const { board: b, created } = duplicateItems(board(), ["s"], newId);

@@ -179,6 +179,34 @@ test.describe("Auto save", () => {
     expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(2);
   });
 
+  test("off: a slow answer to the question costs one more click, not a second question", async ({ served: page }) => {
+    await writeFile(page, "Fare.scenes.json", fare());
+    await newBoard(page, "Heist.scenes.json");
+    await autoSave(page).click();
+    await addScene(page, "INT. BANK - DAY");
+
+    const asked: string[] = [];
+    page.on("dialog", async (d) => {
+      asked.push(d.message());
+      // Longer than Chrome lets a click count for showing a file dialog.
+      await new Promise((r) => setTimeout(r, 5500));
+      await d.accept();
+    });
+    await controls(page, { open: "Fare.scenes.json" });
+    const openBoard = async () => {
+      await page.getByRole("button", { name: "File" }).click();
+      await page.getByRole("menuitem", { name: /Open board/ }).click();
+    };
+    await openBoard();
+    await expect(page.locator(".banner")).toContainText("Chrome only shows the file dialog straight after a click", { timeout: 10_000 });
+    expect(asked).toHaveLength(1);
+    await expect(page.locator(".board-title")).toHaveText("Heist");
+
+    await openBoard();
+    await expect(page.locator(".board-title")).toHaveText("The Last Fare");
+    expect(asked).toHaveLength(1);
+  });
+
   test("is remembered after the page is reloaded", async ({ served: page }) => {
     await newBoard(page, "Heist.scenes.json");
     await autoSave(page).click();

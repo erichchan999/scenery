@@ -23,6 +23,15 @@ export function pointerArea(): Area | null {
   return null;
 }
 
+/**
+ * Presses that draw a box or pan call preventDefault, which leaves focus
+ * where it was. If that's a button clicked earlier, Enter (edit the
+ * selection) would press it again: let go of it.
+ */
+export function releaseButtonFocus() {
+  if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+}
+
 export function isOver(el: Element | null, p: Point | null) {
   if (!el || !p) return false;
   const r = el.getBoundingClientRect();

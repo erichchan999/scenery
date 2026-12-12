@@ -4,6 +4,7 @@ import { SCRATCH_CARD, type Point } from "../model";
 import { fitRects, toWorld, wheelPixels, zoomAt } from "../geometry";
 import { CardView } from "./CardView";
 import { Marquee, type Box } from "./Marquee";
+import { releaseButtonFocus } from "../pointer";
 
 const GRID = 24; // background dot spacing at 100%
 const ZOOM_STEP = 1.25;
@@ -65,6 +66,7 @@ export function Scratch() {
     // preventDefault below keeps focus where it is, so finish any edit by hand.
     stopEditing();
     e.preventDefault();
+    releaseButtonFocus();
     ref.current!.setPointerCapture(e.pointerId);
     if (e.button === 0) {
       if (!e.shiftKey) clearSelection();

@@ -85,6 +85,8 @@ let savedBoard: Board | null = null;
 let savedView: SavedView = DEFAULT_VIEW;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let writing: Promise<void> | null = null;
+/** The board as it was when you last agreed to leave it with changes not saved: trying again doesn't ask twice. */
+let agreedToLose: Board | null = null;
 
 const currentView = (): SavedView => ({ split: split.value, pan: camera.value.pan, zoom: camera.value.zoom });
 const sameView = (a: SavedView, b: SavedView) => a.split === b.split && a.zoom === b.zoom && a.pan.x === b.pan.x && a.pan.y === b.pan.y;
@@ -347,12 +349,25 @@ async function readyToLeave(): Promise<boolean> {
       if (!problem.value) return true;
     }
   }
-  if (!hasUnsavedChanges()) return true;
+  if (!hasUnsavedChanges() || board.value === agreedToLose) return true;
   const msg =
     problem.value || autoSave.value
       ? `Your latest changes to ${fileName.value} couldn't be saved and will be lost. Continue anyway?`
       : `Your changes to ${fileName.value} aren't saved (Auto save is off) and will be lost. Continue anyway?`;
-  return typeof confirm === "function" ? confirm(msg) : true;
+  const ok = typeof confirm === "function" ? confirm(msg) : true;
+  if (ok) agreedToLose = board.value;
+  return ok;
+}
+
+/**
+ * Chrome shows a file dialog only shortly after a click or key press, and a
+ * slow answer to readyToLeave's question uses that time up. Then say so
+ * rather than fail; trying again doesn't ask the question again.
+ */
+function clickStillCounts(): boolean {
+  if (navigator.userActivation?.isActive !== false) return true;
+  notice.value = "Chrome only shows the file dialog straight after a click, so it didn't this time. Try again: you won't be asked about your changes again.";
+  return false;
 }
 
 async function adopt(h: FileSystemFileHandle, b: Board, view: SavedView, modified: number) {
@@ -362,6 +377,7 @@ async function adopt(h: FileSystemFileHandle, b: Board, view: SavedView, modifie
   lastModified = modified;
   savedBoard = b;
   savedView = view;
+  agreedToLose = null;
   batch(() => {
     loadBoard(b);
     applyView(view);
@@ -419,7 +435,7 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
 
 /** Start a new, empty board in a file chosen first. */
 export async function newBoard() {
-  if (!(await readyToLeave())) return;
+  if (!(await readyToLeave()) || !clickStillCounts()) return;
   const h = await pick(() =>
     window.showSaveFilePicker({ suggestedName: `Untitled${FILE_EXTENSION}`, types: FILE_TYPES, startIn: "documents", id: PICKER_ID }),
   );
@@ -438,7 +454,7 @@ export async function createIn(h: FileSystemFileHandle) {
 }
 
 export async function openBoard() {
-  if (!(await readyToLeave())) return;
+  if (!(await readyToLeave()) || !clickStillCounts()) return;
   const picked = await pick(() => window.showOpenFilePicker({ types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
   if (picked?.[0]) await openHandle(picked[0]);
 }

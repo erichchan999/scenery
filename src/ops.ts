@@ -6,6 +6,22 @@ import type { Board, Card, CardId, ColorName, Point } from "./model";
 export const BLANK_CARD: Card = { heading: "", summary: "", color: null };
 export const isBlank = (c: Card) => c.heading.trim() === "" && c.summary.trim() === "";
 
+export type NewId = (kind: "card" | "divider") => string;
+
+/**
+ * Wrap a maker of fresh ids (fresh for the board as it was) so the ids it
+ * gives out in one operation are also distinct from each other.
+ */
+export function uniqueIds(newId: NewId): NewId {
+  const used = new Set<string>();
+  return (kind) => {
+    let id = newId(kind);
+    while (used.has(id)) id = newId(kind);
+    used.add(id);
+    return id;
+  };
+}
+
 /** How far a duplicated scratch card sits from its original. */
 export const DUPLICATE_OFFSET = 24;
 
@@ -76,7 +92,8 @@ export function removeItems(b: Board, ids: Iterable<string>): Board {
  * Copy cards and dividers. A timeline copy goes right after its original;
  * a scratch copy sits a little down and right of it.
  */
-export function duplicateItems(b: Board, ids: Iterable<string>, newId: (kind: "card" | "divider") => string) {
+export function duplicateItems(b: Board, ids: Iterable<string>, freshId: NewId) {
+  const newId = uniqueIds(freshId);
   const wanted = new Set(ids);
   const created: string[] = [];
   const cards = { ...b.cards };

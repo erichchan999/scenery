@@ -5,6 +5,7 @@ import { Marquee, boxRect, isBox, type Box } from "./Marquee";
 import { renameDivider } from "../ops";
 import { armDrag, draggingIds, timelineIndexAt } from "../drag";
 import { CardView } from "./CardView";
+import { releaseButtonFocus } from "../pointer";
 
 /** Whether a point in the window is on empty timeline space: not a card, a section, a button or the header. */
 const emptyAt = (e: MouseEvent) => {
@@ -111,6 +112,7 @@ function useBoxSelect(ref: { current: HTMLElement | null }) {
     // preventDefault below keeps focus where it is, so finish any edit by hand.
     stopEditing();
     e.preventDefault();
+    releaseButtonFocus();
     window.getSelection()?.removeAllRanges();
     if (!e.shiftKey) clearSelection();
     el.setPointerCapture(e.pointerId);

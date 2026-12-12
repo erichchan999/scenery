@@ -5,7 +5,7 @@
 // anything else). Plain text pasted onto a board becomes cards too.
 
 import { COLORS, SCRATCH_CARD, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
-import { CASCADE_STEP, orderedDragIds } from "./ops";
+import { CASCADE_STEP, orderedDragIds, uniqueIds, type NewId } from "./ops";
 
 /** Clipboard type for our own format. */
 export const CLIP_TYPE = "application/x-scene-cards";
@@ -15,8 +15,6 @@ export type ClipItem =
   /** `at`: where it sat in the scratch area, if it came from there. */
   | { type: "card"; card: Card; at?: Point }
   | { type: "divider"; label: string };
-
-type NewId = (kind: "card" | "divider") => string;
 
 /** The selected cards and act breaks, in story order (as a drag would place them). */
 export function copyItems(b: Board, ids: Iterable<string>): ClipItem[] {
@@ -74,20 +72,9 @@ export function textToClip(text: string): ClipItem[] {
     });
 }
 
-/** A fresh id for each pasted item, distinct from each other as well as the board. */
-function idMaker(newId: NewId) {
-  const used = new Set<string>();
-  return (kind: "card" | "divider") => {
-    let id = newId(kind);
-    while (used.has(id)) id = newId(kind);
-    used.add(id);
-    return id;
-  };
-}
-
 /** Paste as one block into the timeline before `index`. Scratch cards come in too. */
 export function pasteIntoTimeline(b: Board, items: ClipItem[], index: number, newId: NewId) {
-  const makeId = idMaker(newId);
+  const makeId = uniqueIds(newId);
   const cards = { ...b.cards };
   const created: string[] = [];
   const block = items.map((item): TimelineItem => {
@@ -144,7 +131,7 @@ export function pasteIntoScratch(b: Board, items: ClipItem[], at: Point | null, 
     positions = lands(shift);
   }
 
-  const makeId = idMaker(newId);
+  const makeId = uniqueIds(newId);
   const next = { ...b.cards };
   const scratch = { ...b.scratch };
   const created = cards.map((c, k) => {

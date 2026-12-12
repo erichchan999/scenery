@@ -28,6 +28,12 @@ describe("parseBoardFile refuses what isn't a board", () => {
   ])("%s", (_, text) => {
     expect(() => parseBoardFile(text)).toThrow(BoardFileError);
   });
+
+  it("says a file with no usable version has none, not that it's newer", () => {
+    expect(() => parseBoardFile(file({ version: undefined }))).toThrow("it has no version number");
+    expect(() => parseBoardFile(file({ version: "1" }))).toThrow("it has no version number");
+    expect(() => parseBoardFile(file({ version: 99 }))).toThrow("newer version");
+  });
 });
 
 describe("parseBoardFile repairs small problems without losing cards", () => {
@@ -65,6 +71,23 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
     expect(view.split).toBe(0.85);
     expect(view.zoom).toBe(0.2);
     expect(view.pan.x).toBe(DEFAULT_VIEW.pan.x);
+  });
+
+  it("loads ids that are names every object has, without mixing them up", () => {
+    const { board } = parseBoardFile(
+      file({
+        cards: { ["__proto__"]: { heading: "P" }, constructor: { heading: "C" } },
+        timeline: [{ type: "divider", id: "toString", label: "Act" }, { type: "card", id: "__proto__" }, { type: "card", id: "valueOf" }],
+        scratch: { constructor: { x: 1, y: 2 } },
+      }),
+    );
+    expect(board.timeline).toEqual([
+      { type: "divider", id: "toString~", label: "Act" },
+      { type: "card", id: "__proto__~" },
+    ]);
+    expect(Object.keys(board.cards).sort()).toEqual(["__proto__~", "constructor~"]);
+    expect(board.cards["__proto__~"].heading).toBe("P");
+    expect(board.scratch).toEqual({ "constructor~": { x: 1, y: 2 } });
   });
 
   it("names an untitled board", () => {
