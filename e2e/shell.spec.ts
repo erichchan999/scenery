@@ -77,6 +77,16 @@ async function middleDrag(page: Page, from: { x: number; y: number }, dx: number
 }
 
 test("middle-dragging pans the scratch area, even starting on a card", async ({ app: page }) => {
+  // Select some text first. On Linux, releasing the middle button pastes the
+  // last text selected, which must not become a new card. (The browser keeps
+  // it between tests, so without this the check below would depend on which
+  // tests ran before this one.)
+  await page.locator('.timeline [data-card-id="c1"] .heading .text').dblclick();
+  await expect(page.locator(".timeline textarea.heading")).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("textarea")).toHaveCount(0);
+
   const card = '.scratch [data-card-id="s1"]';
   const other = '.scratch [data-card-id="s2"]';
   const before = await box(page, card);
@@ -92,6 +102,7 @@ test("middle-dragging pans the scratch area, even starting on a card", async ({ 
   const s2after = await box(page, other);
   expect(s2after.x - otherBefore.x).toBeCloseTo(-100, 0);
   expect(s2after.y - otherBefore.y).toBeCloseTo(110, 0);
+  await expect(page.locator(".scratch .card")).toHaveCount(5);
   await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
 });
 
