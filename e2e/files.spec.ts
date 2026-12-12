@@ -81,25 +81,42 @@ test.describe("Auto save", () => {
 
   test("off: changes wait for Ctrl+S, with a dot; turning it back on saves them", async ({ served: page }) => {
     await newBoard(page, "Heist.scenes.json");
-    const bar = await page.locator(".topbar").boundingBox();
+    const where = async () => [await page.locator(".file-name").boundingBox(), await autoSave(page).boundingBox()];
     await autoSave(page).click();
     await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
     await expect(unsavedDot(page)).toHaveCount(0);
+    const before = await where();
+    // A click doesn't leave it focused, so Enter (edit the selected card) can't flip it back.
+    await expect(autoSave(page)).not.toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
 
     await addScene(page, "INT. BANK - DAY");
     await expect(unsavedDot(page)).toBeVisible();
     await page.waitForTimeout(AFTER_AUTOSAVE);
     expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
-    expect(await page.locator(".topbar").boundingBox()).toEqual(bar);
+    expect(await where()).toEqual(before);
 
     await page.keyboard.press("Control+s");
     await saved(page, "Heist.scenes.json");
     await expect(unsavedDot(page)).toHaveCount(0);
     expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(1);
 
-    // Scrolling and zooming alone don't count as unsaved.
+    // Scrolling and zooming alone don't count as unsaved, and Ctrl+S saves
+    // them without showing as saving.
     await page.getByRole("button", { name: "Zoom in" }).click();
     await expect(unsavedDot(page)).toHaveCount(0);
+    const states: string[] = [];
+    await page.exposeFunction("noteState", (s: string) => states.push(s));
+    await page.evaluate(() => {
+      const el = document.querySelector(".file-status")!;
+      new MutationObserver(() => (window as unknown as { noteState: (s: string) => void }).noteState(el.getAttribute("data-state")!)).observe(el, { attributes: true });
+    });
+    await page.keyboard.press("Control+s");
+    // (Reading the file mid-write can fail: retry until it's written.)
+    const zoom = () => readBoard(page, "Heist.scenes.json").then((b) => b.view.zoom, () => 0);
+    await expect.poll(zoom).toBeGreaterThan(1);
+    expect(states).toEqual([]);
 
     await addScene(page, "EXT. ALLEY - NIGHT");
     await expect(unsavedDot(page)).toBeVisible();
@@ -138,6 +155,28 @@ test.describe("Auto save", () => {
     await appName.click();
     await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
     expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
+  });
+
+  test("off: Allow saving fixes the permission but leaves the changes waiting for Ctrl+S", async ({ served: page }) => {
+    await newBoard(page, "Heist.scenes.json");
+    await autoSave(page).click();
+    await addScene(page, "INT. BANK - DAY");
+    await controls(page, { failWrite: "NotAllowedError" });
+    await page.keyboard.press("Control+s");
+    const banner = page.locator(".banner");
+    await expect(banner).toContainText("Chrome isn't letting Scenery save to Heist.scenes.json");
+
+    await addScene(page, "EXT. ALLEY - NIGHT");
+    await controls(page, { failWrite: undefined, permission: "prompt" });
+    await banner.getByRole("button", { name: "Allow saving" }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(status(page)).toHaveAttribute("data-state", "pending");
+    await expect(unsavedDot(page)).toBeVisible();
+    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
+
+    await page.keyboard.press("Control+s");
+    await saved(page, "Heist.scenes.json");
+    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(2);
   });
 
   test("is remembered after the page is reloaded", async ({ served: page }) => {

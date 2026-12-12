@@ -137,3 +137,29 @@ test("copy from one board, paste into another", async ({ app: page, context }) =
   const colour = (l: ReturnType<Page["locator"]>) => l.evaluate((el) => getComputedStyle(el).borderTopColor);
   expect(await colour(copy)).toBe(await colour(card(page, "c3")));
 });
+
+test("a middle-click never pastes the last selected text as cards (Linux pastes on middle-button release)", async ({ app: page }) => {
+  // Select some text, which on Linux is what a middle-click pastes.
+  await page.locator('.timeline [data-card-id="c1"] .heading .text').dblclick();
+  await expect(page.locator(".timeline textarea.heading")).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("textarea")).toHaveCount(0);
+
+  // Middle-click empty timeline space, the top bar and the scratch area.
+  const pane = await box(page, ".pane.timeline");
+  const top = await box(page, ".topbar");
+  const spot = await emptyScratchSpot(page);
+  for (const at of [
+    { x: pane.x + pane.width - 40, y: pane.y + pane.height - 20 },
+    { x: top.x + top.width / 2, y: top.y + top.height / 2 },
+    spot,
+  ]) {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.up({ button: "middle" });
+  }
+  await expect(page.locator(".timeline .card")).toHaveCount(12);
+  await expect(scratchCards(page)).toHaveCount(5);
+  await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
+});

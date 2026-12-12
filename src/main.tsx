@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { App } from "./components/App";
-import { notice, startUp } from "./files";
+import { autoSave, notice, startUp } from "./files";
 import { installClipboard } from "./clipboard";
 import { APP_NAME } from "./appName";
 import "./styles.css";
@@ -9,7 +9,8 @@ import "./styles.css";
 function reportError(reason: unknown) {
   const text = reason instanceof Error ? reason.message : String(reason ?? "unknown error");
   if (text.includes("ResizeObserver loop")) return; // harmless browser noise
-  notice.value = `Something went wrong in ${APP_NAME} (${text}). Your board keeps saving as usual; if anything looks wrong, Ctrl+Z may put it right.`;
+  const saving = autoSave.value ? "Your board keeps saving as usual; if" : "If";
+  notice.value = `Something went wrong in ${APP_NAME} (${text}). ${saving} anything looks wrong, Ctrl+Z may put it right.`;
 }
 window.addEventListener("error", (e) => reportError(e.error ?? e.message));
 window.addEventListener("unhandledrejection", (e) => reportError(e.reason));

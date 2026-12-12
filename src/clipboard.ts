@@ -72,4 +72,15 @@ export function installClipboard() {
   document.addEventListener("copy", (e) => onCopy(e, false));
   document.addEventListener("cut", (e) => onCopy(e, true));
   document.addEventListener("paste", onPaste);
+  // On Linux, releasing the middle button pastes the text last selected,
+  // even where nothing is editable (it's still a paste event), and onPaste
+  // would turn it into new cards. The middle button pans here; it never
+  // pastes cards. In a text field it still pastes as usual.
+  document.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.button === 1 && !isTextField(e.target)) e.preventDefault();
+    },
+    true,
+  );
 }

@@ -152,7 +152,12 @@ export function AutoSaveToggle() {
       class="autosave"
       aria-checked={on}
       title={on ? "Changes save by themselves" : "Changes wait for Ctrl+S"}
-      onClick={() => setAutoSave(!on)}
+      onClick={(e) => {
+        setAutoSave(!on);
+        // After a mouse click, let go of focus: otherwise Enter, the board's
+        // key for editing the selected card, would flip the switch again.
+        if (e.detail > 0) e.currentTarget.blur();
+      }}
     >
       Auto save
       <span class="switch" aria-hidden="true">

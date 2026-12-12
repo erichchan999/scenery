@@ -167,7 +167,9 @@ export async function save(): Promise<void> {
   }
   const b = board.value;
   const view = currentView();
-  saveState.value = "saving";
+  // With Auto save off, a change of view alone never counted as unsaved, so
+  // writing it shouldn't show as saving either.
+  if (autoSave.value || b !== savedBoard) saveState.value = "saving";
   writing = (async () => {
     try {
       const onDisk = await h.getFile();
@@ -308,7 +310,8 @@ export async function allowSaving() {
   }
   if (state !== "granted") return;
   problem.value = null;
-  await save();
+  if (autoSave.value) await save();
+  else schedule(); // with Auto save off, changes still wait for Ctrl+S
 }
 
 /** Any other error: try the same file again. */
