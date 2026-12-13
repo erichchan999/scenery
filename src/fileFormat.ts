@@ -70,7 +70,18 @@ const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.i
  */
 const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`) : id);
 
-export function parseBoardFile(text: string): { board: Board; view: SavedView } {
+/** A board file's contents, read. */
+export interface BoardFile {
+  board: Board;
+  view: SavedView;
+}
+
+/** A file being opened: as parseBoardFile, except that an empty file (one a save never reached, say) is an empty board. */
+export function loadBoardFile(text: string, fileName: string): BoardFile {
+  return text.trim() === "" ? { board: emptyBoard(titleFromFileName(fileName)), view: DEFAULT_VIEW } : parseBoardFile(text);
+}
+
+export function parseBoardFile(text: string): BoardFile {
   let data: unknown;
   try {
     data = JSON.parse(text);
