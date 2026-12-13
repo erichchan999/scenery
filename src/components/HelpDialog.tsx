@@ -19,6 +19,7 @@ const MOUSE: [string, string][] = [
 ];
 
 const KEYS: [string, string][] = [
+  ["Tab", "Add something where the pointer is, over the timeline or the scratch area: type to find it, Enter to add"],
   ["Enter", "Edit the selected card or section"],
   ["Esc", "Finish editing · clear the selection · cancel a drag"],
   ["Delete", "Delete what's selected"],

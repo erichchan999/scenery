@@ -73,6 +73,16 @@ that off).
   last). You're typing straight away; the empty card just says "Write
   something". A new card left completely empty is dropped when you finish,
   with nothing to undo.
+- Or **Tab**, as in Houdini's network editor: with the pointer over the
+  timeline or the scratch area, a small menu opens right there, headed with
+  where it adds ("Add to the timeline"), with a search box. Typing narrows
+  the list (by name or another word for it: "scene" finds Card); arrows or
+  Tab move through it, Enter or a click adds the thing where the pointer
+  was, exactly as a double-click there would; Esc, pressing elsewhere or
+  the wheel (the board would move under it) closes it. Only cards for now.
+  With the pointer anywhere else (over the File menu, say), while typing,
+  or going from button to button with the keyboard, Tab moves the focus as
+  usual.
 - Edit: click selects a card; click its text again (or double-click, or
   press Enter) to edit in place, caret where you clicked; the text doesn't
   move. Enter starts a new line; Esc, Ctrl+Enter or clicking elsewhere
@@ -194,7 +204,9 @@ that off).
   behind it, without holding the click up. With a banner showing (saving
   has stopped), it stays on the board until it's saved what it can, since
   leaving may first ask about changes that would be lost.
-- Click the board's title in the top bar to rename it (undoable).
+- The board's title stands out in the top bar: bigger and bolder than the
+  buttons beside it, in the cards' lettering, set apart from them by a
+  thin rule. Click it to rename the board (undoable).
 - Opening a board from the list opens the copy kept in the browser. For a
   board with a file, Chrome asks once for permission to edit the file (Auto
   save can't ask by itself); clicking the board in the list is what asks,
@@ -282,6 +294,7 @@ works, except what needs a file:
 | Ctrl+D | Duplicate selected |
 | Ctrl+A | Select all in the area under the pointer (timeline or scratch; elsewhere, everything) |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste cards and act breaks |
+| Tab | Add something where the pointer is (over the timeline or scratch area): type to search, Enter to add |
 | Enter | Edit the selected card or act break |
 | Esc | Stop editing / clear selection / cancel a drag |
 | Ctrl+S | Save to the board's file (the first time, choose the file). In Firefox and Safari: download a copy |

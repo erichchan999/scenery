@@ -159,6 +159,8 @@
 :root[data-theme="sketch"] .scratch-empty { font-size: 16px; }
 
 :root[data-theme="sketch"] .app-name { font-family: var(--font-hand); font-size: 18px; font-weight: 400; }
+:root[data-theme="sketch"] .board-title,
+:root[data-theme="sketch"] .board-title-input { font-size: 21px; font-weight: 400; letter-spacing: 0; }
 :root[data-theme="sketch"] .start h1 { font-size: 44px; font-weight: 400; letter-spacing: 0; }
 
 /* Colour swatches as Excalidraw's: rounded squares. */

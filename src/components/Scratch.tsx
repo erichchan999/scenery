@@ -22,6 +22,13 @@ export function fitScratch() {
   camera.value = fitRects(rects, { w: viewportEl.clientWidth, h: viewportEl.clientHeight });
 }
 
+/** Where a new card goes for a point in the window: centred on it, in world units. */
+export function scratchSpotAt(p: Point): Point {
+  const r = viewportEl ? viewportEl.getBoundingClientRect() : { left: 0, top: 0 };
+  const w = toWorld({ x: p.x - r.left, y: p.y - r.top }, camera.value);
+  return { x: Math.round(w.x - SCRATCH_CARD.w / 2), y: Math.round(w.y - SCRATCH_CARD.h / 2) };
+}
+
 function zoomScratchBy(factor: number) {
   camera.value = zoomAt(camera.value, viewportCenter(), factor);
 }
@@ -111,9 +118,7 @@ export function Scratch() {
 
   const onDblClick = (e: MouseEvent) => {
     if ((e.target as Element).closest(".card")) return;
-    const r = ref.current!.getBoundingClientRect();
-    const p = toWorld({ x: e.clientX - r.left, y: e.clientY - r.top }, camera.value);
-    newScratchCard({ x: Math.round(p.x - SCRATCH_CARD.w / 2), y: Math.round(p.y - SCRATCH_CARD.h / 2) });
+    newScratchCard(scratchSpotAt({ x: e.clientX, y: e.clientY }));
   };
 
   const { cards, scratch } = board.value;

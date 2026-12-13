@@ -36,20 +36,27 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 }
 .app-name { padding: 2px 6px; margin-left: -6px; font-weight: 600; border-radius: 4px; }
 .app-name:hover { background: var(--hover-strong); }
+/* The board's title: what you're working on, so it stands out from the
+   app's own buttons beside it, in the cards' lettering. */
+.topbar-rule { flex: none; width: 1px; height: 18px; background: var(--line-strong); }
+.board-title,
+.board-title-input {
+  padding: 1px 8px;
+  margin: 0 -8px;
+  font-family: var(--font-hand);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
 .board-title {
-  max-width: 260px;
+  max-width: 360px;
   overflow: hidden;
-  padding: 3px 6px;
-  margin: 0 -6px;
-  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.board-title:hover { color: var(--text); background: var(--hover); }
+.board-title:hover { background: var(--hover); }
 .board-title-input {
-  padding: 3px 6px;
-  margin: 0 -6px;
-  font: inherit;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--accent);
@@ -97,6 +104,35 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .menu-heading { padding: 4px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .menu-check { color: var(--accent); }
+
+/* The Tab menu: what to add where the pointer is. */
+.add-menu {
+  position: fixed;
+  z-index: 150;
+  width: 220px;
+  padding: 4px;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: 6px;
+  box-shadow: var(--shadow-pop);
+}
+.add-search {
+  display: block;
+  width: 100%;
+  margin: 2px 0 4px;
+  padding: 5px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  outline: none;
+}
+.add-search::placeholder { color: var(--placeholder); }
+.add-menu ul { margin: 0; padding: 0; list-style: none; }
+.add-menu li { padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+.add-menu li.active { background: var(--raised-hover); }
+.add-menu .add-none { color: var(--muted); cursor: default; }
 
 /* Banner under the top bar: what's stopping saving, or a passing message. */
 .banner {

@@ -10,7 +10,9 @@ import { AutoSaveToggle, BoardTitle, FileBanner, FileMenu, SaveStatus } from "./
 import { closeBoard, openBoard, saveAs, saveNow, screen } from "../files";
 import { APP_NAME } from "../appName";
 import { printBeatSheet } from "../print";
-import { pointerArea } from "../pointer";
+import { pointerArea, pointerAt } from "../pointer";
+import { draggingIds } from "../drag";
+import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
 import { dialogOpen, helpOpen } from "../dialogs";
 import { HelpButton, HelpDialog } from "./HelpDialog";
 import { isTextField } from "../dom";
@@ -61,6 +63,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (mod && key === "0") {
     e.preventDefault();
     // The area under the pointer, as for Ctrl+A; with the pointer elsewhere, the scratch area.
+    closeAddMenu(); // it would be left over a different spot
     if (pointerArea() === "timeline") fitTimeline();
     else fitScratch();
     return;
@@ -85,6 +88,17 @@ function onKeyDown(e: KeyboardEvent) {
   } else if ((e.key === "Delete" || e.key === "Backspace") && selection.value.size) {
     e.preventDefault();
     deleteSelection();
+  } else if (e.key === "Tab" && !mod && !e.shiftKey && !e.altKey) {
+    // Over the board, Tab opens the menu of things to add there (as in
+    // Houdini's network editor). Elsewhere, or going from control to control
+    // with the keyboard, it moves the focus, as usual.
+    const at = pointerAt();
+    const area = at && addAreaAt(at);
+    const keyboardFocus = document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible");
+    if (at && area && !keyboardFocus && draggingIds.value.size === 0) {
+      e.preventDefault();
+      openAddMenu(at, area);
+    }
   } else if (e.key === "?") {
     helpOpen.value = true;
   } else if (e.key === "Escape") {
@@ -119,6 +133,7 @@ export function App() {
           {APP_NAME}
         </button>
         <FileMenu />
+        <span class="topbar-rule" aria-hidden="true" />
         <BoardTitle />
         <div class="topbar-middle">
           <SelectionBar />
@@ -134,6 +149,7 @@ export function App() {
         <Scratch />
       </main>
       <DragLayer />
+      <AddMenu />
       {helpOpen.value && <HelpDialog />}
     </div>
   );

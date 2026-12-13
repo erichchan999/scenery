@@ -31,6 +31,20 @@ test("sample sluglines (each card's first line) show in full on every card", asy
   expect(await cutFirstLines(page)).toEqual([]);
 });
 
+test("the board's title stands out from the buttons beside it", async ({ app: page }) => {
+  const look = (selector: string) =>
+    page.locator(selector).evaluate((e) => {
+      const s = getComputedStyle(e);
+      return { size: parseFloat(s.fontSize), weight: Number(s.fontWeight), color: s.color };
+    });
+  const title = await look(".board-title");
+  const file = await look(".file-menu-button");
+  expect(title.size).toBeGreaterThan(file.size + 2);
+  expect(title.weight).toBeGreaterThanOrEqual(600);
+  expect(title.color).toBe(await page.evaluate(() => getComputedStyle(document.body).color));
+  expect(title.color).not.toBe(file.color);
+});
+
 test("scratch area shows its loose cards", async ({ app: page }) => {
   await expect(page.locator(".scratch .card")).toHaveCount(5);
   await expect(page.locator(".scratch .card").first()).toContainText("Flashback?");
