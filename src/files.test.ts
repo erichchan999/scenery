@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { board, camera, change, undo } from "./store";
 import {
   SAVE_DELAY,
@@ -36,20 +36,24 @@ import { titleEditing } from "./dialogs";
 import { updateCard } from "./ops";
 import { sampleBoard } from "./sample";
 
-/** The browser's storage (IndexedDB), in memory. `fail` makes every use of it fail. */
-const db = vi.hoisted(() => ({ map: new Map<string, unknown>(), fail: null as Error | null }));
+/** The browser's storage (IndexedDB), in memory. `fail` makes every use of it fail; `failWrites` only changes to it. */
+const db = vi.hoisted(() => ({ map: new Map<string, unknown>(), fail: null as Error | null, failWrites: null as Error | null }));
 vi.mock("./idb", () => {
   const check = () => {
     if (db.fail) throw db.fail;
+  };
+  const checkWrite = () => {
+    check();
+    if (db.failWrites) throw db.failWrites;
   };
   // Stored values are copies, as in IndexedDB (file handles stay the same object here).
   const copy = <T,>(v: T): T => (v && typeof v === "object" ? { ...v } : v);
   return {
     kvGetStrict: async (k: string) => (check(), copy(db.map.get(k))),
-    kvSetStrict: async (k: string, v: unknown) => (check(), void db.map.set(k, copy(v))),
-    kvDeleteStrict: async (k: string) => (check(), void db.map.delete(k)),
+    kvSetStrict: async (k: string, v: unknown) => (checkWrite(), void db.map.set(k, copy(v))),
+    kvDeleteStrict: async (k: string) => (checkWrite(), void db.map.delete(k)),
     kvUpdate: async (k: string, fn: (old: unknown) => unknown) => {
-      check();
+      checkWrite();
       const v = fn(copy(db.map.get(k)));
       if (v instanceof Error) throw v;
       db.map.set(k, copy(v));
@@ -67,6 +71,8 @@ class FakeFile {
   modified = 1000;
   writes = 0;
   failNext: DOMException | null = null;
+  /** While set, writes wait for it before they finish: a slow disk. */
+  slow: Promise<void> | null = null;
   gone = false;
   permission: PermissionState = "granted";
   grantOnRequest = true;
@@ -89,6 +95,7 @@ class FakeFile {
     return {
       write: async (t: string) => void (buffer += t),
       close: async () => {
+        await this.slow;
         this.content = buffer;
         this.modified += 10;
         this.writes++;
@@ -147,6 +154,7 @@ async function reload() {
 beforeEach(async () => {
   vi.useFakeTimers();
   db.fail = null;
+  db.failWrites = null;
   await closeBoard();
   db.map.clear();
   lastOpened.value = null;
@@ -353,6 +361,142 @@ describe("opening a board kept here", () => {
     expect(screen.value).toBe("start");
     expect(notice.value).toMatch(/no longer kept in this browser/);
     expect(lastOpened.value).toBeNull();
+  });
+});
+
+describe("closing the board", () => {
+  const slow: (() => void)[] = [];
+  /** Make the file's writes wait until the returned `finish` (or `fail`) is called. */
+  function slowDisk(f: FakeFile) {
+    let finish!: () => void;
+    let fail!: (e: Error) => void;
+    f.slow = new Promise((resolve, reject) => {
+      finish = resolve;
+      fail = reject;
+    });
+    f.slow.catch(() => {});
+    const done = (end: () => void) => {
+      f.slow = null;
+      end();
+    };
+    slow.push(() => done(finish));
+    return { finish: () => done(finish), fail: (e: Error) => done(() => fail(e)) };
+  }
+  // A test that fails mid-write mustn't leave the next one waiting on it.
+  afterEach(() => slow.splice(0).forEach((release) => release()));
+
+  /** Every screen shown from now on. */
+  function screensShown() {
+    const shown: string[] = [];
+    onTestFinished(screen.subscribe((s) => shown.push(s)));
+    return shown;
+  }
+
+  it("goes back to the start screen at once, and the file is written behind it", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    const disk = slowDisk(f);
+    heading("On the way out");
+    retitle("Heist"); // not kept yet: the list shows it all the same
+    const closing = closeBoard();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.value).toBe("start");
+    expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, title: "Heist", name: "Fare.scenery" });
+    expect(f.board.cards.c1.heading).not.toBe("On the way out");
+
+    disk.finish();
+    await closing;
+    expect(f.board.cards.c1.heading).toBe("On the way out");
+    expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, inFile: true });
+    await reopen();
+    expect(board.value.cards.c1.heading).toBe("On the way out");
+    expect(saveState.value).toBe("saved");
+    expect(problem.value).toBeNull();
+  });
+
+  it("a second click while it's closing does nothing more", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    const disk = slowDisk(f);
+    heading("Once");
+    const first = closeBoard();
+    const second = closeBoard();
+    await vi.advanceTimersByTimeAsync(0);
+    await second;
+    disk.finish();
+    await first;
+    expect(screen.value).toBe("start");
+    expect(f.writes).toBe(1);
+  });
+
+  it("reopening the board while it's still being written opens it with everything", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    const disk = slowDisk(f);
+    heading("Not lost");
+    const closing = closeBoard();
+    await vi.advanceTimersByTimeAsync(0);
+    const opening = reopen();
+    await vi.advanceTimersByTimeAsync(0);
+    disk.finish();
+    await Promise.all([closing, opening]);
+    expect(screen.value).toBe("board");
+    expect(board.value.cards.c1.heading).toBe("Not lost");
+    expect(fileName.value).toBe("Fare.scenery");
+    expect(problem.value).toBeNull();
+    await idle();
+    expect(saveState.value).toBe("saved");
+  });
+
+  it("with a problem showing, it stays on the board while leaving asks; you'd rather stay, so it does", async () => {
+    await newBoard();
+    db.failWrites = new DOMException("full", "QuotaExceededError");
+    retitle("Heist");
+    await waitForAutosave();
+    expect(problem.value).toMatchObject({ place: "browser", kind: "error" });
+    notice.value = "A passing message";
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    const shown = screensShown();
+    await closeBoard();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(shown).not.toContain("start");
+    expect(screen.value).toBe("board");
+    expect(board.value.title).toBe("Heist");
+    expect(notice.value).toBe("A passing message"); // staying changes nothing
+
+    ask.mockReturnValue(true);
+    await closeBoard();
+    expect(screen.value).toBe("start");
+    expect(notice.value).toBeNull(); // the board's message went with it
+  });
+
+  it("the start screen's buttons wait for the board being closed: stay with it, and they do nothing", async () => {
+    setAutoSave(false);
+    await newBoard();
+    retitle("Other");
+    await waitForAutosave();
+    await reload();
+    const f = sampleFile();
+    await openHandle(f);
+    setAutoSave(true);
+    const disk = slowDisk(f);
+    heading("Unsaved");
+    const closing = closeBoard();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.value).toBe("start");
+
+    // The file can't be written after all, and nor can the browser keep it.
+    db.failWrites = new DOMException("full", "QuotaExceededError");
+    const other = keptBoards.value.find((b) => b.title === "Other")!;
+    const opening = openFromList(other);
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    disk.fail(new DOMException("disk full", "QuotaExceededError"));
+    await Promise.all([closing, opening]);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(screen.value).toBe("board");
+    expect(board.value.cards.c1.heading).toBe("Unsaved");
   });
 });
 

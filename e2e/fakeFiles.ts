@@ -11,6 +11,7 @@
 //                 "prompt", as after reopening the page
 //   grant         whether asking for permission gets a yes
 //   failWrite     error name every write throws, e.g. "NotAllowedError"
+//   slowWrite     milliseconds every write takes to finish, as on a slow disk
 //   failKeep      error name the browser's storage (IndexedDB) refuses
 //                 every change with, e.g. "QuotaExceededError"
 //   requests, suggested   what the app asked for, to check
@@ -29,6 +30,7 @@ export interface FileControls {
   permission: PermissionState;
   grant: boolean;
   failWrite?: string;
+  slowWrite?: number;
   failKeep?: string;
   requests: number;
   suggested?: string;
@@ -75,7 +77,14 @@ export function install() {
   file.createWritable = function (this: FileSystemFileHandle, ...args) {
     const fail = ctl().failWrite;
     if (fail) return Promise.reject(new DOMException("Write refused (test)", fail));
-    return createWritable.apply(this, args);
+    return createWritable.apply(this, args).then((w) => {
+      const close = w.close;
+      w.close = async function (this: FileSystemWritableFileStream) {
+        await new Promise((r) => setTimeout(r, ctl().slowWrite ?? 0));
+        return close.call(this);
+      };
+      return w;
+    });
   };
   const transaction = IDBDatabase.prototype.transaction;
   IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof transaction>) {

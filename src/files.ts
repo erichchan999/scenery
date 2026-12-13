@@ -791,7 +791,7 @@ export async function openCopy(f: File) {
 
 /** Start a new board, "Untitled" (or "Untitled 2"...), kept here, with its title ready to retype. It gets a file when you first save it. */
 export async function newBoard() {
-  if (!(await readyToLeave())) return;
+  if (!(await boardLeft()) || !(await readyToLeave())) return;
   let k: Kept;
   let b: Board;
   try {
@@ -807,7 +807,7 @@ export async function newBoard() {
 }
 
 export async function openBoard() {
-  if (!(await readyToLeave()) || !clickStillCounts()) return;
+  if (!(await boardLeft()) || !(await readyToLeave()) || !clickStillCounts()) return;
   if (savesToDisk) {
     const picked = await pick(() => window.showOpenFilePicker({ types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
     if (picked?.[0]) await openHandle(picked[0]);
@@ -822,6 +822,7 @@ export async function openBoard() {
  * also what the browser needs to ask for permission to edit the file.
  */
 export async function openFromList(b: Pick<KeptInfo, "id" | "name">) {
+  if (!(await boardLeft())) return;
   let k: Kept | undefined;
   try {
     k = await readKept(b.id);
@@ -846,6 +847,7 @@ export async function openFromList(b: Pick<KeptInfo, "id" | "name">) {
 
 /** Remove a board kept here, once you've said so. Its file, if it has one, stays. */
 export async function removeFromList(b: KeptInfo) {
+  if (!(await boardLeft())) return;
   const msg = b.hasFile
     ? `Remove “${b.name}” from this list? The file itself stays where it is${b.inFile ? "." : ", but changes not saved to it will be lost."}`
     : `Remove “${b.title}” from this browser? This can't be undone. ${savesToDisk ? "Save it to a file first" : "Download a copy first"} if you want to keep it.`;
@@ -858,19 +860,59 @@ export async function removeFromList(b: KeptInfo) {
   await refreshList();
 }
 
-/** Back to the start screen, once the board is kept. */
+/** A close in progress (see closeBoard): true once the board is left, false if you chose to stay with it. */
+let closing: Promise<boolean> | null = null;
+
+/**
+ * The start screen can show while the board is still being stored (see
+ * closeBoard). Its actions wait for that, so nothing opens before leaving
+ * has asked whatever it needs to; false if you chose to stay with the board.
+ */
+const boardLeft = async () => closing ?? true;
+
+/** Back to the start screen, storing what's waiting on the way. A second click while it's closing does nothing. */
 export async function closeBoard() {
-  if (!(await readyToLeave())) return;
+  if (!kept || closing) return;
+  const run = leave(kept);
+  closing = run;
+  try {
+    await run;
+  } finally {
+    if (closing === run) closing = null;
+  }
+}
+
+async function leave(open: BrowserCopy): Promise<boolean> {
+  // Nothing wrong: the start screen shows straight away, and what's waiting
+  // is stored behind it. Writing the file can take a moment, and waiting for
+  // it made the click look ignored. With a problem showing, stay with the
+  // board until it's left: leaving may need to ask about it.
+  const atOnce = !problem.value;
+  if (atOnce) {
+    notice.value = null;
+    await refreshList();
+    // The list is as kept so far; a title typed just now isn't kept yet.
+    const title = board.value.title;
+    batch(() => {
+      keptBoards.value = keptBoards.value.map((b) => (b.id === open.id ? { ...b, title, name: b.hasFile ? b.name : title } : b));
+      screen.value = "start";
+    });
+  }
+  if (!(await readyToLeave())) {
+    screen.value = "board";
+    return false;
+  }
   clearTimeout(timer);
   kept = null;
   file = noFile();
   batch(() => {
     fileName.value = null;
     problem.value = null;
-    notice.value = null;
+    if (!atOnce) notice.value = null; // the board's, still showing till now
     screen.value = "start";
   });
-  await refreshList();
+  await refreshList(); // with what was just stored
+  return true;
 }
 
 /** Read the list of boards kept here again: the last one opened goes first, then the most recently changed. */

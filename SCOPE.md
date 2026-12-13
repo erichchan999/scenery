@@ -176,7 +176,10 @@ that off).
 - The **File** menu: New board, Open board…, Save, Save As…, Revert to
   saved, Export… (Ctrl+P), and the themes (see Themes).
 - Clicking the app's name, **Scenery**, at the top left closes the board
-  and goes back to the start screen, saving what's waiting first.
+  and goes straight back to the start screen; what's waiting is saved
+  behind it, without holding the click up. With a banner showing (saving
+  has stopped), it stays on the board until it's saved what it can, since
+  leaving may first ask about changes that would be lost.
 - Click the board's title in the top bar to rename it (undoable).
 - Opening a board from the list opens the copy kept in the browser. For a
   board with a file, Chrome asks once for permission to edit the file (Auto

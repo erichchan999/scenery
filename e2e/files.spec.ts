@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, controls, getControls, openSampleBoard, readBoard, readFile, writeFile } from "./fakeFiles";
+import { test, expect, controls, getControls, openSampleBoard, readBoard, writeFile } from "./fakeFiles";
 import { APP, addSceneAtEnd as addScene } from "./fixtures";
 import { serialize } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
@@ -631,7 +631,24 @@ test("clicking the app's name closes the board, back to the start screen, offeri
   await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
   await expect(reopenButton(page)).toContainText("Heist.scenery");
   // Saved on the way out, without waiting for autosave.
-  expect(JSON.parse(await readFile(page, "Heist.scenery")).timeline).toHaveLength(1);
+  await expect.poll(() => readBoard(page, "Heist.scenery").then((b) => b.timeline.length, () => 0)).toBe(1);
   await reopenButton(page).click();
   await expect(page.locator(".timeline .card")).toHaveCount(1);
+});
+
+test("clicking the app's name goes back at once, even while the file takes a while to write", async ({ served: page }) => {
+  await newBoard(page, "Heist.scenery");
+  await controls(page, { slowWrite: 2000 });
+  await addScene(page, "INT. BANK - DAY");
+  await appName(page).click();
+  await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible({ timeout: 500 });
+  await expect(reopenButton(page)).toContainText("Heist.scenery", { timeout: 500 });
+  // The file gets the change behind the start screen. (A read can fail mid-write: that's not written yet too.)
+  const scenesInFile = () => readBoard(page, "Heist.scenery").then((b) => b.timeline.length, () => 0);
+  expect(await scenesInFile()).toBe(0);
+  await expect.poll(scenesInFile, { timeout: 5000 }).toBe(1);
+  await controls(page, { slowWrite: 0 });
+  await reopenButton(page).click();
+  await expect(page.locator(".timeline .card")).toHaveCount(1);
+  await saved(page, "Heist.scenery");
 });
