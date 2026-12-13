@@ -130,8 +130,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 }
 .add-search::placeholder { color: var(--placeholder); }
 .add-menu ul { margin: 0; padding: 0; list-style: none; }
-.add-menu li { padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+.add-menu li { display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
 .add-menu li.active { background: var(--raised-hover); }
+.add-icon { flex: none; margin-left: auto; color: var(--muted); }
+.add-menu li.active .add-icon { color: var(--accent); }
 .add-menu .add-none { color: var(--muted); cursor: default; }
 
 /* Banner under the top bar: what's stopping saving, or a passing message. */

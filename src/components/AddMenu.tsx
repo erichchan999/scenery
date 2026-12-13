@@ -3,6 +3,7 @@
 // where the pointer was: a card, or (in the timeline) a section.
 
 import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Point } from "../model";
 import { board, newActBreak, newScratchCard, newTimelineCard } from "../store";
@@ -14,8 +15,34 @@ import { scratchSpotAt } from "./Scratch";
 /** Where the new thing goes, worked out when the menu opens (so scrolling meanwhile doesn't move it). */
 type Target = { area: "scratch"; spot: Point } | { area: "timeline"; index: number };
 
+/** A 16px line drawing, in the text's colour. */
+const Icon = ({ children }: { children: ComponentChildren }) => (
+  <svg class="add-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+    {children}
+  </svg>
+);
+
+/** An index card with a couple of lines written on it. */
+const CARD_ICON = (
+  <Icon>
+    <rect x="1.75" y="3" width="12.5" height="10" rx="1.75" />
+    <path d="M4.5 6.75h7M4.5 9.5h4.5" />
+  </Icon>
+);
+
+/** A section as the timeline shows it: its name and a rule across, over its row of scenes. */
+const SECTION_ICON = (
+  <Icon>
+    <rect x="1.5" y="1.75" width="6" height="2.5" rx="0.75" fill="currentColor" stroke="none" />
+    <path d="M9.25 3h5.25" />
+    <rect x="1.75" y="7" width="5.5" height="6.75" rx="1.25" />
+    <rect x="8.75" y="7" width="5.5" height="6.75" rx="1.25" />
+  </Icon>
+);
+
 interface Item {
   name: string;
+  icon: ComponentChildren;
   /** Other words it's found by. */
   also: string[];
   /** Where it can go. */
@@ -26,12 +53,14 @@ interface Item {
 const ITEMS: Item[] = [
   {
     name: "Card",
+    icon: CARD_ICON,
     also: ["scene", "note", "beat", "idea"],
     areas: ["timeline", "scratch"],
     add: (t) => (t.area === "scratch" ? newScratchCard(t.spot) : newTimelineCard(t.index)),
   },
   {
     name: "Section",
+    icon: SECTION_ICON,
     also: ["act", "break", "divider", "chapter", "sequence"],
     areas: ["timeline"], // sections only go in the timeline
     add: (t) => t.area === "timeline" && newActBreak(t.index),
@@ -191,6 +220,7 @@ function Menu({ at, target }: { at: Point; target: Target }) {
             onClick={() => choose(item)}
           >
             {item.name}
+            {item.icon}
           </li>
         ))}
         {items.length === 0 && <li class="add-none">{onlyElsewhere(query, target.area) ?? "Nothing called that yet"}</li>}
