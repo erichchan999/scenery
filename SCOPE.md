@@ -288,9 +288,7 @@ works, except what needs a file:
 A board file is `Title.scenery`, marked `"format": "scenery"`; the file
 dialogs show only `.scenery` files. Files from before the rename
 (`.scenes.json`, marked "scene-cards") aren't opened any more: dropped
-2026-12-13, when the only one was converted by hand. Boards kept in the
-browser from back then still carry the old marker, so those are read as
-before and get the new one when next kept. What the browser stores keeps
+2026-12-13, when the only one was converted by hand. What the browser stores keeps
 the old name on purpose: its database (renaming it would lose every board
 kept there), the Auto save setting and the folder the file dialogs
 remember.
@@ -380,7 +378,7 @@ itself rather than the page:
 
 ## File-saving test (2026-12-12)
 
-`spike/fs-spike.html`, opened by double-click in Chrome 158, plus a headless
+A throwaway test page (since deleted), opened by double-click in Chrome 158, plus a headless
 test of the page's own logic (14/14 passed).
 
 | Check, in real Chrome from disk | Result |

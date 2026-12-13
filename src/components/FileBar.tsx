@@ -19,7 +19,6 @@ import {
   openBoard,
   problem,
   retrySave,
-  revertToSaved,
   saveAs,
   saveNow,
   saveState,
@@ -84,7 +83,7 @@ export function FileMenu() {
             <>
               {item("Save", "Ctrl+S", saveNow)}
               {item("Save As…", "Ctrl+Shift+S", saveAs)}
-              {item("Revert to saved", "", revertToSaved, !fileName.value || !changedSinceSave.value)}
+              {item("Revert to saved", "", loadFileVersion, !fileName.value || !changedSinceSave.value)}
             </>
           )}
           <hr />

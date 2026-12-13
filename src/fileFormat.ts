@@ -7,16 +7,9 @@ import { COLORS, type Board, type Card, type ColorName, type Point, type Timelin
 import { DEFAULT_SPLIT, clampSplit, clampZoom } from "./geometry";
 import { APP_NAME } from "./appName";
 
-export const FORMAT = "scenery";
-export const VERSION = 1;
+const FORMAT = "scenery";
+const VERSION = 1;
 export const FILE_EXTENSION = ".scenery";
-
-/**
- * The marker from before the rename. Files with it aren't opened any more,
- * but boards kept in the browser from back then still carry it, so those
- * are read as before (and get the new marker when next kept).
- */
-const KEPT_OLD_FORMAT = "scene-cards";
 
 /** View state saved alongside the board. */
 export interface SavedView {
@@ -36,7 +29,7 @@ export function emptyBoard(title: string): Board {
 
 /** "Heist.scenery" → "Heist". */
 export function titleFromFileName(name: string): string {
-  const base = name.replace(/\.(scenery|json)$/i, "").trim();
+  const base = name.replace(/\.scenery$/i, "").trim();
   return base || "Untitled";
 }
 
@@ -77,16 +70,14 @@ const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.i
  */
 const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`) : id);
 
-/** `keptInBrowser`: the text is a board kept in this browser, not a file, so the old marker is fine too. */
-export function parseBoardFile(text: string, { keptInBrowser = false } = {}): { board: Board; view: SavedView } {
+export function parseBoardFile(text: string): { board: Board; view: SavedView } {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     throw new BoardFileError(`This file isn't a ${APP_NAME} board: it isn't valid JSON.`);
   }
-  const ours = isObject(data) && (data.format === FORMAT || (keptInBrowser && data.format === KEPT_OLD_FORMAT));
-  if (!isObject(data) || !ours) throw new BoardFileError(`This file isn't a ${APP_NAME} board.`);
+  if (!isObject(data) || data.format !== FORMAT) throw new BoardFileError(`This file isn't a ${APP_NAME} board.`);
   if (typeof data.version !== "number") throw new BoardFileError(`This file isn't a ${APP_NAME} board: it has no version number.`);
   if (data.version > VERSION) {
     throw new BoardFileError(`This board was saved by a newer version of ${APP_NAME} and can't be opened here.`);

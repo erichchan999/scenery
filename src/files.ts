@@ -15,7 +15,6 @@ import { batch, effect, signal, untracked } from "@preact/signals";
 import type { Board } from "./model";
 import { board, boardToSave, camera, loadBoard, replaceBoard, split } from "./store";
 import {
-  BoardFileError,
   DEFAULT_VIEW,
   FILE_EXTENSION,
   emptyBoard,
@@ -122,12 +121,8 @@ export const problem = signal<Problem | null>(null);
 /** A passing message, e.g. a file that couldn't be opened. Dismissable. */
 export const notice = signal<string | null>(null);
 
-/** The last board opened, if it's still kept here: the top of the start screen's list. */
-export interface Recent {
-  id: string;
-  name: string;
-}
-export const recent = signal<Recent | null>(null);
+/** The id of the last board opened, if it's still kept here: the top of the start screen's list. */
+export const lastOpened = signal<string | null>(null);
 
 /** Every board kept in this browser, for the start screen: the last one opened first, then the most recently changed. */
 export const keptBoards = signal<KeptInfo[]>([]);
@@ -437,7 +432,7 @@ export async function checkOutside() {
 function takeKeptVersion(k: Kept) {
   let parsed;
   try {
-    parsed = parseBoardFile(k.text, { keptInBrowser: true });
+    parsed = parseBoardFile(k.text);
   } catch (e) {
     stop("browser", "unreadable", `${board.value.title} was changed in another tab and can't be read any more. ${errorText(e)}`);
     return;
@@ -494,8 +489,6 @@ export async function loadFileVersion() {
   }
 }
 
-/** Revert to saved: drop the changes the file doesn't have. Undoable. */
-export const revertToSaved = loadFileVersion;
 
 /** A conflict with the file: overwrite it with what's here. */
 export async function keepMine() {
@@ -624,7 +617,6 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
       fileName.value = h.name;
       notice.value = null;
     });
-    await remember(id, h.name);
   } catch (e) {
     notice.value = `Couldn't save to ${h.name}. ${errorText(e)}`;
     return;
@@ -635,7 +627,7 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
 }
 
 /** Save the board as it is now as a file, the browser's usual way (into Downloads). It carries on being kept here. */
-export function downloadCopy() {
+function downloadCopy() {
   if (keptId === null) return;
   const b = board.value;
   const view = currentView();
@@ -700,17 +692,13 @@ async function adopt(k: Kept, b: Board, view: SavedView) {
     titleEditing.value = false;
     showState();
   });
-  await remember(k.id, file?.name ?? b.title);
-}
-
-async function remember(id: string, name: string) {
-  recent.value = { id, name };
-  await kvSet("last", { kept: id });
+  lastOpened.value = k.id;
+  await kvSet("last", { kept: k.id });
 }
 
 const readable = (k: Kept) => {
   try {
-    parseBoardFile(k.text, { keptInBrowser: true });
+    parseBoardFile(k.text);
     return true;
   } catch {
     return false;
@@ -724,7 +712,7 @@ const readable = (k: Kept) => {
 async function openKept(k: Kept): Promise<boolean> {
   let parsed;
   try {
-    parsed = parseBoardFile(k.text, { keptInBrowser: true });
+    parsed = parseBoardFile(k.text);
   } catch (e) {
     notice.value = `Couldn't open ${k.title}. ${errorText(e)}`;
     return false;
@@ -761,7 +749,7 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
     ({ board: b, view } = text.trim() === "" ? { board: emptyBoard(titleFromFileName(h.name)), view: DEFAULT_VIEW } : parseBoardFile(text));
   } catch (e) {
     if (errorName(e) === "NotFoundError") notice.value = `Couldn't find ${h.name}. It may have been moved, renamed or deleted.`;
-    else notice.value = e instanceof BoardFileError ? `Couldn't open ${h.name}. ${e.message}` : `Couldn't open ${h.name}. ${errorText(e)}`;
+    else notice.value = `Couldn't open ${h.name}. ${errorText(e)}`;
     return false;
   }
   let k: Kept;
@@ -793,7 +781,7 @@ export async function openCopy(f: File) {
     const text = await f.text();
     ({ board: b, view } = text.trim() === "" ? { board: emptyBoard(titleFromFileName(f.name)), view: DEFAULT_VIEW } : parseBoardFile(text));
   } catch (e) {
-    notice.value = e instanceof BoardFileError ? `Couldn't open ${f.name}. ${e.message}` : `Couldn't open ${f.name}. ${errorText(e)}`;
+    notice.value = `Couldn't open ${f.name}. ${errorText(e)}`;
     return;
   }
   const text = serialize(b, view);
@@ -900,20 +888,15 @@ async function refreshList() {
     notice.value = `This browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
     all = [];
   }
-  const last = all.find((b) => b.id === recent.value?.id);
+  const last = all.find((b) => b.id === lastOpened.value);
   batch(() => {
-    recent.value = last ? { id: last.id, name: last.name } : null;
+    lastOpened.value = last?.id ?? null;
     keptBoards.value = last ? [last, ...all.filter((b) => b !== last)] : all;
   });
 }
 
 /** On page load: the start screen, with the last board opened at the top of the list. */
 export async function startUp() {
-  // { kept } now; { browser } from an earlier version of the app. An even
-  // earlier one remembered a file ({ handle }): that file is in the old
-  // format, which isn't opened any more, so it isn't offered.
-  const r = await kvGet<{ kept?: string; browser?: string }>("last");
-  const id = r?.kept ?? r?.browser;
-  if (id) recent.value = { id, name: "" };
+  lastOpened.value = (await kvGet<{ kept?: string }>("last"))?.kept ?? null;
   await refreshList();
 }

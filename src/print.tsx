@@ -11,7 +11,7 @@ import { notice } from "./files";
 
 let root: HTMLElement | null = null;
 
-export function mountPrint() {
+function mountPrint() {
   if (!root) {
     root = document.createElement("div");
     root.id = "print-root";
@@ -21,7 +21,7 @@ export function mountPrint() {
   document.body.classList.add("printing");
 }
 
-export function unmountPrint() {
+function unmountPrint() {
   if (root) render(null, root);
   document.body.classList.remove("printing");
 }
@@ -42,7 +42,7 @@ export function printBeatSheet() {
 
 const colorStyle = (card: Card) => (card.color ? { "--c": `var(--${card.color})` } : undefined);
 
-export function BeatSheet({ board: b }: { board: Board }) {
+function BeatSheet({ board: b }: { board: Board }) {
   const numbers = sceneNumbers(b.timeline);
   const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   return (

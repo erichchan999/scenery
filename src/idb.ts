@@ -97,4 +97,3 @@ export const kvList = <T>(prefix: string) =>
 
 export const kvGet = <T>(key: string) => kvGetStrict<T>(key).catch(() => undefined);
 export const kvSet = (key: string, value: unknown) => kvSetStrict(key, value).catch(() => undefined);
-export const kvDelete = (key: string) => kvDeleteStrict(key).catch(() => undefined);

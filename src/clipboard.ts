@@ -38,7 +38,7 @@ function onCopy(e: ClipboardEvent, cut: boolean) {
   if (cut) deleteSelection();
 }
 
-export function pasteTarget(items: ClipItem[]): PasteTarget {
+function pasteTarget(items: ClipItem[]): PasteTarget {
   const hasCards = items.some((i) => i.type === "card");
   const area = pointerArea();
   if (hasCards && area === "scratch") {

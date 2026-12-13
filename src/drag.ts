@@ -15,7 +15,7 @@ import { board, camera, change, selection } from "./store";
 /** How far the pointer must move before a press becomes a drag. */
 const THRESHOLD = 4;
 /** Size of an act break in the drag preview. */
-export const DIVIDER_GHOST = { w: 150, h: 30 };
+const DIVIDER_GHOST = { w: 150, h: 30 };
 /** Offset between cards in the stacked preview over the timeline. */
 const STACK_STEP = 6;
 const STACK_MAX = 5;

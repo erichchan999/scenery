@@ -1,4 +1,4 @@
-import { downloadsOnly, keptBoards, newBoard, notice, openBoard, openFromList, recent, removeFromList } from "../files";
+import { downloadsOnly, keptBoards, lastOpened, newBoard, notice, openBoard, openFromList, removeFromList } from "../files";
 import { APP_NAME } from "../appName";
 
 /** "14:05" today, "12 Dec" this year, else "12 Dec 2025". */
@@ -16,7 +16,7 @@ function when(ms: number) {
  */
 export function StartScreen() {
   const boards = keptBoards.value;
-  const lastId = recent.value?.id;
+  const lastId = lastOpened.value;
   return (
     <div class="start">
       <div class="start-panel">

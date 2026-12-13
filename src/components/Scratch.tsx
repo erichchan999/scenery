@@ -22,7 +22,7 @@ export function fitScratch() {
   camera.value = fitRects(rects, { w: viewportEl.clientWidth, h: viewportEl.clientHeight });
 }
 
-export function zoomScratchBy(factor: number) {
+function zoomScratchBy(factor: number) {
   camera.value = zoomAt(camera.value, viewportCenter(), factor);
 }
 

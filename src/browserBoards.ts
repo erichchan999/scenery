@@ -46,7 +46,7 @@ const info = (k: Kept): KeptInfo => ({
   title: k.title,
   name: k.file?.name ?? k.title,
   hasFile: !!k.file,
-  inFile: k.inFile ?? false,
+  inFile: k.inFile,
   modified: k.modified,
 });
 

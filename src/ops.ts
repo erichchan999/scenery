@@ -3,7 +3,7 @@
 
 import type { Board, Card, CardId, ColorName, Point } from "./model";
 
-export const BLANK_CARD: Card = { heading: "", summary: "", color: null };
+const BLANK_CARD: Card = { heading: "", summary: "", color: null };
 export const isBlank = (c: Card) => c.heading.trim() === "" && c.summary.trim() === "";
 
 export type NewId = (kind: "card" | "divider") => string;

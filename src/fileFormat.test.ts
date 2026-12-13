@@ -34,13 +34,6 @@ describe("parseBoardFile refuses what isn't a board", () => {
     expect(() => parseBoardFile(file({ version: "1" }))).toThrow("it has no version number");
     expect(() => parseBoardFile(file({ version: 99 }))).toThrow("newer version");
   });
-
-  it("refuses a file from before the rename, but reads a board kept in the browser from then", () => {
-    const old = file({ format: "scene-cards", title: "Pumpkin" });
-    expect(() => parseBoardFile(old)).toThrow(BoardFileError);
-    expect(parseBoardFile(old, { keptInBrowser: true }).board.title).toBe("Pumpkin");
-    expect(serialize(parseBoardFile(old, { keptInBrowser: true }).board, DEFAULT_VIEW)).toContain('"format": "scenery"');
-  });
 });
 
 describe("parseBoardFile repairs small problems without losing cards", () => {
@@ -106,7 +99,7 @@ describe("titleFromFileName", () => {
   it.each([
     ["Heist.scenery", "Heist"],
     ["The Last Fare.SCENERY", "The Last Fare"],
-    ["draft2.json", "draft2"],
+
     [".scenery", "Untitled"],
   ])("%s → %s", (name, title) => expect(titleFromFileName(name)).toBe(title));
 });

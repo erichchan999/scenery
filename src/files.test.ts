@@ -21,9 +21,8 @@ import {
   openFromList,
   openHandle,
   problem,
-  recent,
+  lastOpened,
   retrySave,
-  revertToSaved,
   save,
   saveAsHandle,
   saveState,
@@ -59,7 +58,6 @@ vi.mock("./idb", () => {
     kvList: async (prefix: string) => (check(), [...db.map].filter(([k]) => k.startsWith(prefix)).map(([, v]) => copy(v))),
     kvGet: async (k: string) => copy(db.map.get(k)),
     kvSet: async (k: string, v: unknown) => void db.map.set(k, copy(v)),
-    kvDelete: async (k: string) => void db.map.delete(k),
   };
 });
 
@@ -129,7 +127,7 @@ async function waitForAutosave() {
 }
 
 /** The open board's record in the browser. */
-const keptNow = async () => (await readKept(recent.value!.id!))!;
+const keptNow = async () => (await readKept(lastOpened.value!))!;
 
 /** Another tab changes the open board's record. */
 async function otherTab(title: string) {
@@ -151,7 +149,7 @@ beforeEach(async () => {
   db.fail = null;
   await closeBoard();
   db.map.clear();
-  recent.value = null;
+  lastOpened.value = null;
   notice.value = null;
   setAutoSave(true);
 });
@@ -267,27 +265,13 @@ describe("opening a board kept here", () => {
     await waitForAutosave();
     await reload();
     expect(screen.value).toBe("start");
-    expect(recent.value?.name).toBe("Heist");
+    expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, title: "Heist" });
     await reopen();
     expect(board.value.title).toBe("Heist");
     expect(camera.value).toEqual({ pan: { x: 5, y: 6 }, zoom: 1.5 });
     expect(titleEditing.value).toBe(false);
   });
 
-  it("a board kept here before the rename opens as before, and is kept with the new marker after a change", async () => {
-    await newBoard();
-    retitle("Pumpkin");
-    await waitForAutosave();
-    const k = await keptNow();
-    await writeKept({ ...k, text: k.text.replace('"format": "scenery"', '"format": "scene-cards"') }, k.modified);
-    await reload();
-    await reopen();
-    expect(screen.value).toBe("board");
-    expect(board.value.title).toBe("Pumpkin");
-    retitle("Pumpkin pie");
-    await waitForAutosave();
-    expect(JSON.parse((await keptNow()).text)).toMatchObject({ format: "scenery", title: "Pumpkin pie" });
-  });
 
   it("a board with a file: changes not saved to it yet are still waiting for it", async () => {
     setAutoSave(false);
@@ -296,7 +280,7 @@ describe("opening a board kept here", () => {
     heading("Kept");
     await waitForAutosave();
     await reload();
-    expect(recent.value?.name).toBe("Fare.scenery");
+    expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, name: "Fare.scenery" });
     await reopen();
     expect(board.value.cards.c1.heading).toBe("Kept");
     expect(saveState.value).toBe("pending");
@@ -351,24 +335,24 @@ describe("opening a board kept here", () => {
     await openFromList(keptBoards.value[1]);
     await reload();
     expect(keptBoards.value.map((b) => b.title)).toEqual(["Untitled", "Untitled 2"]);
-    expect(recent.value?.name).toBe("Untitled");
+    expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, title: "Untitled" });
 
     // With the last one opened removed, none is picked out: the rest by when they changed.
-    await removeKept(recent.value!.id);
+    await removeKept(lastOpened.value!);
     await reload();
     expect(keptBoards.value.map((b) => b.title)).toEqual(["Untitled 2"]);
-    expect(recent.value).toBeNull();
+    expect(lastOpened.value).toBeNull();
   });
 
   it("a board removed meanwhile: says so", async () => {
     await newBoard();
-    const id = recent.value!.id!;
+    const id = lastOpened.value!;
     await reload();
     await removeKept(id);
     await openFromList(keptBoards.value[0]);
     expect(screen.value).toBe("start");
     expect(notice.value).toMatch(/no longer kept in this browser/);
-    expect(recent.value).toBeNull();
+    expect(lastOpened.value).toBeNull();
   });
 });
 
@@ -431,7 +415,7 @@ describe("autosave to the file", () => {
     await openHandle(f);
     heading("Draft");
     await waitForAutosave();
-    await revertToSaved();
+    await loadFileVersion();
     expect(board.value.cards.c1.heading).toBe(sampleBoard().cards.c1.heading);
     expect(saveState.value).toBe("saved");
     await waitForAutosave();
@@ -554,7 +538,7 @@ describe("changed in another tab", () => {
 
   it("removed in another tab: Keep it in this browser puts it back", async () => {
     await newBoard();
-    await removeKept(recent.value!.id!);
+    await removeKept(lastOpened.value!);
     retitle("Still here");
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "browser", kind: "missing" });
@@ -625,7 +609,7 @@ describe("when the browser can't keep changes but the board has a file", () => {
     const f = sampleFile();
     await openHandle(f);
     heading("Edited");
-    await removeKept(recent.value!.id!);
+    await removeKept(lastOpened.value!);
     await checkOutside(); // coming back to the page finds it gone
     expect(problem.value).toMatchObject({ place: "browser", kind: "missing" });
     await waitForAutosave();
@@ -669,7 +653,7 @@ describe("one file, one board", () => {
   it("Save As over another board's file takes it from that board, which is then only kept here", async () => {
     const f = sampleFile("Heist.scenery");
     await openHandle(f);
-    const first = recent.value!.id!;
+    const first = lastOpened.value!;
     await newBoard();
     retitle("Other");
     await saveAsHandle(f);
