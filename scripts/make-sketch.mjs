@@ -26,8 +26,11 @@ const SLICE = 20;
 
 const gen = rough.generator();
 
-/** One pass, a gentle wobble, and the corners where they should be. */
-const HAND = { roughness: 0.9, bowing: 1.2, disableMultiStroke: true, preserveVertices: true };
+/**
+ * One pass, the corners where they should be, and only a slight unevenness:
+ * no bowing, which bends whole edges in and out and makes the cards look warped.
+ */
+const HAND = { roughness: 0.4, bowing: 0, disableMultiStroke: true, preserveVertices: true };
 
 /** One decimal place is plenty, and keeps the stylesheet small. */
 const tidy = (d) => d.replace(/-?\d+\.\d+/g, (n) => String(Math.round(Number(n) * 10) / 10));
