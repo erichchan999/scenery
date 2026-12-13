@@ -29,11 +29,22 @@ export interface Board {
   scratch: Record<CardId, Point>;
 }
 
-/** Size of a card in the scratch area at 100% zoom; must match styles.css. */
+// The layout sizes below reach styles.css as CSS variables (see main.tsx).
+
+/** Size of a card in the scratch area at 100% zoom. */
 export const SCRATCH_CARD = { w: 200, h: 132 };
 
-/** Size of a card in the timeline; must match styles.css. */
+/** Size of a card in the timeline. */
 export const TIMELINE_CARD = { w: 176, h: 112 };
+
+/** Space between cards in the timeline. */
+export const TIMELINE_GAP = 10;
+
+/** What an empty board title or card heading shows as. */
+export const UNTITLED = "Untitled";
+
+/** What an act break with no name shows as. */
+export const UNTITLED_SECTION = "Untitled section";
 
 /** Scene number (1..N) of each card in the timeline, counting straight through the acts. */
 export function sceneNumbers(timeline: TimelineItem[]): Map<CardId, number> {

@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import type { Card, CardId } from "../model";
+import { UNTITLED, type Card, type CardId, type ColorName } from "../model";
 import { updateCard } from "../ops";
 import { armDrag, draggingIds } from "../drag";
+import { composing } from "../dom";
 import {
   editChange,
   editing,
@@ -21,6 +22,33 @@ interface Props {
   number?: number;
 }
 
+/** A card's colour (or a colour swatch's), for its `style`. */
+export const colorStyle = (color: ColorName | null) => (color ? { "--c": `var(--${color})` } : undefined);
+
+/**
+ * Pressing and clicking a card or act break. A press selects it (Shift:
+ * adds or removes it) and can start a drag. Clicking the only selected
+ * item edits it; clicking one of several selected narrows the selection to it.
+ */
+export function useSelectable(id: string, editing: boolean, edit: (e: MouseEvent) => void) {
+  const wasOnlySelection = useRef(false);
+  return {
+    onPointerDown(e: PointerEvent) {
+      if (e.button !== 0 || editing) return;
+      const selected = selection.value.has(id);
+      wasOnlySelection.current = selected && selection.value.size === 1;
+      if (e.shiftKey) toggleSelected(id);
+      else if (!selected) selectOnly(id);
+      armDrag(e, id, e.currentTarget as HTMLElement);
+    },
+    onClick(e: MouseEvent) {
+      if (e.shiftKey || editing) return;
+      if (wasOnlySelection.current) edit(e);
+      else selectOnly(id);
+    },
+  };
+}
+
 /**
  * One index card. Click selects it; clicking the text of a card that's
  * already selected (or double-clicking, or Enter) edits it in place.
@@ -28,36 +56,15 @@ interface Props {
 export function CardView({ id, card, variant, number }: Props) {
   const target = editing.value?.id === id ? editing.value : null;
   const selected = selection.value.has(id);
-  const wasOnlySelection = useRef(false);
-
-  const onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || target) return;
-    wasOnlySelection.current = selection.value.size === 1 && selected;
-    if (e.shiftKey) toggleSelected(id);
-    else if (!selected) selectOnly(id);
-    armDrag(e, id, e.currentTarget as HTMLElement);
-  };
-  const onClick = (e: MouseEvent) => {
-    if (e.shiftKey || target) return;
-    if (wasOnlySelection.current) startEditing(editTargetAt(e, id));
-    else selectOnly(id); // a plain click on one of several selected cards narrows to it
-  };
+  const press = useSelectable(id, !!target, (e) => startEditing(editTargetAt(e, id)));
   const onDblClick = (e: MouseEvent) => {
     if (!e.shiftKey && !target) startEditing(editTargetAt(e, id));
   };
 
-  const style = card.color ? { "--c": `var(--${card.color})` } : undefined;
   const dragged = draggingIds.value.has(id);
   const cls = ["card", variant, selected && "selected", target && "editing", dragged && "dragged"].filter(Boolean).join(" ");
   return (
-    <article
-      class={cls}
-      data-card-id={id}
-      style={style}
-      onPointerDown={onPointerDown}
-      onClick={onClick}
-      onDblClick={onDblClick}
-    >
+    <article class={cls} data-card-id={id} style={colorStyle(card.color)} {...press} onDblClick={onDblClick}>
       {target ? <CardEditor id={id} card={card} target={target} number={number} /> : <CardFace card={card} number={number} />}
     </article>
   );
@@ -69,7 +76,7 @@ export function CardFace({ card, number }: { card: Card; number?: number }) {
     <>
       <h3 class="heading" title={card.heading}>
         {number !== undefined && <span class="num">{number}</span>}
-        {card.heading ? <span class="text">{card.heading}</span> : <span class="placeholder">Untitled</span>}
+        {card.heading ? <span class="text">{card.heading}</span> : <span class="placeholder">{UNTITLED}</span>}
       </h3>
       <p class="summary">
         <span class="text">{card.summary}</span>
@@ -94,11 +101,6 @@ function editTargetAt(e: MouseEvent, id: string): EditTarget {
   return { id, field, caret };
 }
 
-/**
- * True while an input method (Japanese, Chinese, Korean…) is composing text:
- * its Enter confirms the conversion and its Esc cancels it, so they aren't ours.
- */
-export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
 
 /** Grow a textarea to fit its text. */
 function fit(el: HTMLTextAreaElement | null) {

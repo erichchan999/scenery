@@ -3,7 +3,7 @@
 // Loading is forgiving about small inconsistencies (they're repaired, and no
 // card is ever dropped) but refuses anything that isn't one of our boards.
 
-import { COLORS, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
+import { COLORS, UNTITLED, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
 import { DEFAULT_SPLIT, clampSplit, clampZoom } from "./geometry";
 import { APP_NAME } from "./appName";
 
@@ -30,7 +30,7 @@ export function emptyBoard(title: string): Board {
 /** "Heist.scenery" → "Heist". */
 export function titleFromFileName(name: string): string {
   const base = name.replace(/\.scenery$/i, "").trim();
-  return base || "Untitled";
+  return base || UNTITLED;
 }
 
 /** "Heist" → "Heist.scenery", leaving out characters a file name can't have (on Windows, the strictest). */
@@ -41,7 +41,7 @@ export function fileNameFromTitle(title: string): string {
     .replace(/^[\s.]+|[\s.]+$/g, "")
     .slice(0, 120)
     .trim();
-  return (base || "Untitled") + FILE_EXTENSION;
+  return (base || UNTITLED) + FILE_EXTENSION;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -126,5 +126,5 @@ export function parseBoardFile(text: string): { board: Board; view: SavedView } 
     zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
   };
 
-  return { board: { title: str(data.title).trim() || "Untitled", cards, timeline, scratch }, view };
+  return { board: { title: str(data.title).trim() || UNTITLED, cards, timeline, scratch }, view };
 }

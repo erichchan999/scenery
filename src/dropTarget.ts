@@ -1,6 +1,8 @@
-import type { Point } from "./model";
+import { TIMELINE_GAP as GAP, type Point } from "./model";
+import type { Rect } from "./geometry";
 
-export interface Box {
+/** A box on screen, as getBoundingClientRect gives it. */
+export interface ScreenBox {
   left: number;
   top: number;
   width: number;
@@ -9,20 +11,9 @@ export interface Box {
 
 /** A timeline item as laid out on screen. */
 export interface FlowItem {
-  rect: Box;
+  rect: ScreenBox;
   divider: boolean;
 }
-
-/** The insertion marker, in screen coordinates. */
-export interface Marker {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** Space between timeline cards; must match `.flow { gap }` in styles.css. */
-const GAP = 10;
 
 /**
  * Where a drop at `p` lands in the timeline: before item `index`
@@ -30,11 +21,11 @@ const GAP = 10;
  * Items are in story order. Each act break is a row of its own; cards
  * that share a top edge share a row.
  */
-export function timelineInsertion(items: FlowItem[], p: Point, flow: Box): { index: number; marker: Marker } {
-  const bar = (x: number, r: Box): Marker => ({ x: x - 1.5, y: r.top, w: 3, h: r.height });
-  const line = (y: number): Marker => ({ x: flow.left, y: y - 1.5, w: flow.width, h: 3 });
-  const right = (r: Box) => r.left + r.width;
-  const bottom = (r: Box) => r.top + r.height;
+export function timelineInsertion(items: FlowItem[], p: Point, flow: ScreenBox): { index: number; marker: Rect } {
+  const bar = (x: number, r: ScreenBox): Rect => ({ x: x - 1.5, y: r.top, w: 3, h: r.height });
+  const line = (y: number): Rect => ({ x: flow.left, y: y - 1.5, w: flow.width, h: 3 });
+  const right = (r: ScreenBox) => r.left + r.width;
+  const bottom = (r: ScreenBox) => r.top + r.height;
 
   if (items.length === 0) return { index: 0, marker: bar(flow.left, { ...flow, height: 40 }) };
 
@@ -50,7 +41,7 @@ export function timelineInsertion(items: FlowItem[], p: Point, flow: Box): { ind
   });
 
   // After item i: a bar right of it if it's a card, else a line under it.
-  const after = (i: number): Marker => {
+  const after = (i: number): Rect => {
     const r = items[i].rect;
     return items[i].divider ? line(bottom(r) + GAP / 2) : bar(right(r) + GAP / 2, r);
   };

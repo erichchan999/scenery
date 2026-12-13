@@ -1,6 +1,7 @@
+import { UNTITLED_SECTION } from "../model";
 import { board } from "../store";
 import { dragView } from "../drag";
-import { CardFace } from "./CardView";
+import { CardFace, colorStyle } from "./CardView";
 
 /** The drag preview and the timeline insertion marker, above everything. */
 export function DragLayer() {
@@ -17,7 +18,7 @@ export function DragLayer() {
           const item = timeline.find((i) => i.id === g.id);
           return (
             <div class="ghost ghost-divider" key={g.id} style={style}>
-              {item?.type === "divider" ? item.label || "Untitled section" : ""}
+              {item?.type === "divider" ? item.label || UNTITLED_SECTION : ""}
             </div>
           );
         }
@@ -25,7 +26,7 @@ export function DragLayer() {
         if (!card) return null;
         return (
           <div class="ghost" key={g.id} style={style}>
-            <article class={`card ${g.variant}`} style={card.color ? { "--c": `var(--${card.color})` } : undefined}>
+            <article class={`card ${g.variant}`} style={colorStyle(card.color)}>
               <CardFace card={card} />
             </article>
           </div>

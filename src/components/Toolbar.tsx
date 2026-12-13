@@ -1,5 +1,6 @@
 import { COLORS, type ColorName } from "../model";
 import { board, colorSelection, deleteSelection, duplicateSelection, selection } from "../store";
+import { colorStyle } from "./CardView";
 
 /** Colour, duplicate and delete for whatever is selected. */
 export function SelectionBar() {
@@ -22,7 +23,7 @@ export function SelectionBar() {
               aria-label={c ?? "No colour"}
               title={c ?? "No colour"}
               aria-pressed={shared === c}
-              style={c ? { "--c": `var(--${c})` } : undefined}
+              style={colorStyle(c)}
               onClick={() => colorSelection(c)}
             />
           ))}

@@ -3,7 +3,16 @@ import { App } from "./components/App";
 import { autoSave, notice, startUp } from "./files";
 import { installClipboard } from "./clipboard";
 import { APP_NAME } from "./appName";
+import { SCRATCH_CARD, TIMELINE_CARD, TIMELINE_GAP } from "./model";
 import "./styles.css";
+
+// The layout code's sizes, for the stylesheet.
+const rootStyle = document.documentElement.style;
+rootStyle.setProperty("--tl-w", `${TIMELINE_CARD.w}px`);
+rootStyle.setProperty("--tl-h", `${TIMELINE_CARD.h}px`);
+rootStyle.setProperty("--tl-gap", `${TIMELINE_GAP}px`);
+rootStyle.setProperty("--sc-w", `${SCRATCH_CARD.w}px`);
+rootStyle.setProperty("--sc-h", `${SCRATCH_CARD.h}px`);
 
 // A bug shouldn't fail silently: say so, in the banner under the top bar.
 function reportError(reason: unknown) {

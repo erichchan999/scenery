@@ -4,8 +4,8 @@
 // pasting into this or another board) and plain text (for pasting into
 // anything else). Plain text pasted onto a board becomes cards too.
 
-import { COLORS, SCRATCH_CARD, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
-import { CASCADE_STEP, orderedDragIds, uniqueIds, type NewId } from "./ops";
+import { COLORS, SCRATCH_CARD, UNTITLED, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
+import { CASCADE_STEP, clampIndex, orderedDragIds, uniqueIds, type NewId } from "./ops";
 
 /** Clipboard type for our own format. */
 export const CLIP_TYPE = "application/x-scenery";
@@ -59,7 +59,7 @@ export function clipToText(items: ClipItem[]): string {
     if (i.type === "divider") return `# ${i.label}`.trimEnd();
     // A blank line would end the card's paragraph, so the summary has none.
     const summary = i.card.summary.split("\n").filter((line) => line.trim()).join("\n");
-    return [i.card.heading || "Untitled", summary].filter(Boolean).join("\n");
+    return [i.card.heading || UNTITLED, summary].filter(Boolean).join("\n");
   });
   return blocks.join("\n\n") + "\n";
 }
@@ -90,7 +90,7 @@ export function pasteIntoTimeline(b: Board, items: ClipItem[], index: number, ne
     cards[id] = { ...item.card };
     return { type: "card", id };
   });
-  const at = Math.max(0, Math.min(index, b.timeline.length));
+  const at = clampIndex(b, index);
   const timeline = [...b.timeline.slice(0, at), ...block, ...b.timeline.slice(at)];
   return { board: { ...b, cards, timeline }, created };
 }

@@ -7,9 +7,10 @@
 
 import { signal } from "@preact/signals";
 import { SCRATCH_CARD, TIMELINE_CARD, type Point } from "./model";
-import { toWorld } from "./geometry";
+import { toWorld, type Rect } from "./geometry";
+import { isOver } from "./dom";
 import { moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
-import { timelineInsertion, type Marker } from "./dropTarget";
+import { timelineInsertion } from "./dropTarget";
 import { board, camera, change, selection } from "./store";
 
 /** How far the pointer must move before a press becomes a drag. */
@@ -43,7 +44,8 @@ export interface DragView {
   ghost: GhostItem[];
   /** False when releasing here would do nothing. */
   valid: boolean;
-  marker: Marker | null;
+  /** Where a drop in the timeline would go, in screen coordinates. */
+  marker: Rect | null;
   count: number;
 }
 
@@ -154,11 +156,6 @@ function finish() {
   draggingIds.value = new Set();
 }
 
-const inside = (el: Element | null, p: Point) => {
-  if (!el) return false;
-  const r = el.getBoundingClientRect();
-  return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom;
-};
 
 /** Work out what a drop here would do, and draw the preview for it. */
 function update(s: Session) {
@@ -169,7 +166,7 @@ function update(s: Session) {
   const viewport = document.querySelector(".scratch .viewport");
   const timeline = document.querySelector<HTMLElement>(".pane.timeline");
 
-  if (hasCards && inside(viewport, p)) {
+  if (hasCards && isOver(viewport, p)) {
     const r = viewport!.getBoundingClientRect();
     const cam = camera.value;
     const w = toWorld({ x: p.x - r.left, y: p.y - r.top }, cam);
@@ -193,7 +190,7 @@ function update(s: Session) {
     return;
   }
 
-  if (timeline && inside(timeline, p)) {
+  if (timeline && isOver(timeline, p)) {
     const { index, marker } = insertionAt(p);
     dragView.value = { ghost: stack(s, ids), valid: true, marker, count: ids.length };
     s.drop = () => change((bb) => moveToTimeline(bb, ids, index));

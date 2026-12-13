@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import type { Board, CardId, ColorName, Point } from "./model";
+import { UNTITLED, type Board, type CardId, type ColorName, type Point } from "./model";
 import { DEFAULT_SPLIT, type Camera } from "./geometry";
 import {
   addDivider,
@@ -16,7 +16,7 @@ import { emptyBoard } from "./fileFormat";
 import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./clip";
 
 /** The board's content: what undo/redo and saving cover. */
-export const board = signal<Board>(emptyBoard("Untitled"));
+export const board = signal<Board>(emptyBoard(UNTITLED));
 
 // View state is saved with the board but isn't part of undo. Kept in separate
 // signals so panning the scratch area doesn't re-render the timeline.
@@ -146,7 +146,7 @@ export function replaceBoard(b: Board) {
 }
 
 export function renameBoard(title: string) {
-  const t = title.trim() || "Untitled";
+  const t = title.trim() || UNTITLED;
   // Unchanged: not a change, so it doesn't end an edit in progress either.
   if (board.value.title !== t) change((b) => ({ ...b, title: t }));
 }
@@ -229,16 +229,20 @@ export function newScratchCard(at: Point): CardId {
   return id;
 }
 
-/** Where new timeline items go: after (or before) the selected timeline items, else at the end. */
-function insertionIndex(after: boolean) {
+/** Timeline positions of the selected items. */
+function selectedTimelineIndexes() {
   const b = board.value;
-  const indexes = [...selection.value].map((id) => timelineIndex(b, id)).filter((i) => i >= 0);
-  if (indexes.length === 0) return b.timeline.length;
-  return after ? Math.max(...indexes) + 1 : Math.min(...indexes);
+  return [...selection.value].map((id) => timelineIndex(b, id)).filter((i) => i >= 0);
+}
+
+/** Just after the last selected timeline item; null if nothing in the timeline is selected. */
+export function afterSelectedInTimeline(): number | null {
+  const indexes = selectedTimelineIndexes();
+  return indexes.length ? Math.max(...indexes) + 1 : null;
 }
 
 /** New scene at a timeline position; by default after the selected timeline item, or at the end. */
-export function newTimelineCard(index = insertionIndex(true)): CardId {
+export function newTimelineCard(index = afterSelectedInTimeline() ?? board.value.timeline.length): CardId {
   const id = newId("card");
   createAndEdit(id, (b) => addTimelineCard(b, id, index), { field: "heading" }, true);
   return id;
@@ -246,7 +250,8 @@ export function newTimelineCard(index = insertionIndex(true)): CardId {
 
 /** New section (act break) before the selected timeline item, or at the end. */
 export function newActBreak(): string {
-  const index = insertionIndex(false);
+  const indexes = selectedTimelineIndexes();
+  const index = indexes.length ? Math.min(...indexes) : board.value.timeline.length;
   const id = newId("divider");
   createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { field: "label", selectAll: true }, false);
   return id;
@@ -285,12 +290,6 @@ export function pasteItems(items: ClipItem[], target: PasteTarget): string[] {
   return created;
 }
 
-/** Just after the last selected timeline item; null if nothing in the timeline is selected. */
-export function afterSelectedInTimeline(): number | null {
-  const b = board.value;
-  const indexes = [...selection.value].map((id) => timelineIndex(b, id)).filter((i) => i >= 0);
-  return indexes.length ? Math.max(...indexes) + 1 : null;
-}
 
 export function colorSelection(color: ColorName | null) {
   const ids = selection.value;

@@ -2,6 +2,7 @@
 // (Ctrl+V, Ctrl+A).
 
 import type { Point } from "./model";
+import { isOver } from "./dom";
 
 let pointer: Point | null = null;
 
@@ -21,19 +22,4 @@ export function pointerArea(): Area | null {
   if (isOver(document.querySelector(".scratch .viewport"), pointer)) return "scratch";
   if (isOver(document.querySelector(".pane.timeline"), pointer)) return "timeline";
   return null;
-}
-
-/**
- * Presses that draw a box or pan call preventDefault, which leaves focus
- * where it was. If that's a button clicked earlier, Enter (edit the
- * selection) would press it again: let go of it.
- */
-export function releaseButtonFocus() {
-  if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
-}
-
-export function isOver(el: Element | null, p: Point | null) {
-  if (!el || !p) return false;
-  const r = el.getBoundingClientRect();
-  return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom;
 }

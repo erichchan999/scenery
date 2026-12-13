@@ -2,6 +2,7 @@
 // nothing changed (so history can skip no-ops).
 
 import type { Board, Card, CardId, ColorName, Point } from "./model";
+import { clamp } from "./geometry";
 
 const BLANK_CARD: Card = { heading: "", summary: "", color: null };
 export const isBlank = (c: Card) => c.heading.trim() === "" && c.summary.trim() === "";
@@ -25,7 +26,8 @@ export function uniqueIds(newId: NewId): NewId {
 /** How far a duplicated scratch card sits from its original. */
 export const DUPLICATE_OFFSET = 24;
 
-const clampIndex = (b: Board, index: number) => Math.max(0, Math.min(index, b.timeline.length));
+/** A timeline position, kept between the start and the end. */
+export const clampIndex = (b: Board, index: number) => clamp(index, 0, b.timeline.length);
 
 export function addScratchCard(b: Board, id: CardId, at: Point, card: Card = BLANK_CARD): Board {
   return { ...b, cards: { ...b.cards, [id]: card }, scratch: { ...b.scratch, [id]: at } };

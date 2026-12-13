@@ -26,7 +26,7 @@ import {
 } from "../files";
 import { printBeatSheet } from "../print";
 import { titleEditing } from "../dialogs";
-import { composing } from "./CardView";
+import { composing } from "../dom";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
 const SAVE_AS_LABEL = downloadsOnly ? "Download a copy" : "Save As…";

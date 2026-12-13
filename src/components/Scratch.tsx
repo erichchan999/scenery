@@ -4,7 +4,7 @@ import { SCRATCH_CARD, type Point } from "../model";
 import { fitRects, toWorld, wheelPixels, zoomAt } from "../geometry";
 import { CardView } from "./CardView";
 import { Marquee, type Box } from "./Marquee";
-import { releaseButtonFocus } from "../pointer";
+import { releaseButtonFocus } from "../dom";
 
 const GRID = 24; // background dot spacing at 100%
 const ZOOM_STEP = 1.25;

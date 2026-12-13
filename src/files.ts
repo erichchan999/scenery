@@ -12,7 +12,7 @@
 // downloads a copy.
 
 import { batch, effect, signal, untracked } from "@preact/signals";
-import type { Board } from "./model";
+import { UNTITLED, type Board } from "./model";
 import { board, boardToSave, camera, loadBoard, replaceBoard, split } from "./store";
 import {
   DEFAULT_VIEW,
@@ -804,7 +804,7 @@ export async function newBoard() {
   let k: Kept;
   let b: Board;
   try {
-    b = emptyBoard(unusedTitle("Untitled", (await listKept()).map((i) => i.title)));
+    b = emptyBoard(unusedTitle(UNTITLED, (await listKept()).map((i) => i.title)));
     k = await createKept({ title: b.title, text: serialize(b, DEFAULT_VIEW), inFile: true });
   } catch (e) {
     notice.value = `Couldn't start a new board: this browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;

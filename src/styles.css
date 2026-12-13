@@ -19,11 +19,8 @@
   --purple: #b48ead;
   --pink: #e48bb5;
 
-  /* Card sizes. Scratch size must match SCRATCH_CARD in model.ts. */
-  --tl-w: 176px;
-  --tl-h: 112px;
-  --sc-w: 200px;
-  --sc-h: 132px;
+  /* Card sizes (--tl-w, --tl-h, --sc-w, --sc-h) and the timeline's gap
+     (--tl-gap) are set from model.ts at start-up: see main.tsx. */
 }
 
 * { box-sizing: border-box; }
@@ -207,7 +204,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   border: 1px solid var(--line);
 }
 .pane-actions button:hover { color: var(--text); border-color: #3d4450; }
-.flow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.flow { display: flex; flex-wrap: wrap; gap: var(--tl-gap); align-items: flex-start; }
 .timeline .slot { width: var(--tl-w); height: var(--tl-h); }
 .act {
   flex-basis: 100%;

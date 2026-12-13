@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, clearSelection, editChange, editing, newActBreak, newTimelineCard, selectOnly, selection, startEditing, stopEditing, toggleSelected } from "../store";
-import { sceneNumbers, type Point } from "../model";
+import { board, clearSelection, editChange, editing, newActBreak, newTimelineCard, selection, startEditing, stopEditing } from "../store";
+import { UNTITLED_SECTION, sceneNumbers, type Point } from "../model";
+import { clamp } from "../geometry";
 import { Marquee, boxRect, isBox, type Box } from "./Marquee";
 import { renameDivider } from "../ops";
-import { armDrag, draggingIds, timelineIndexAt } from "../drag";
-import { CardView, composing } from "./CardView";
-import { releaseButtonFocus } from "../pointer";
+import { draggingIds, timelineIndexAt } from "../drag";
+import { CardView, useSelectable } from "./CardView";
+import { composing, releaseButtonFocus } from "../dom";
 
 /** Whether a point in the window is on empty timeline space: not a card, a section, a button or the header. */
 const emptyAt = (e: MouseEvent) => {
@@ -54,8 +55,7 @@ function useBoxSelect(ref: { current: HTMLElement | null }) {
   /** Scrolled-content coordinates of a point in the window, kept inside the content. */
   const inContent = (el: HTMLElement, p: Point, limit: Point): Point => {
     const r = el.getBoundingClientRect();
-    const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
-    return { x: clamp(p.x - r.left + el.scrollLeft, limit.x), y: clamp(p.y - r.top + el.scrollTop, limit.y) };
+    return { x: clamp(p.x - r.left + el.scrollLeft, 0, limit.x), y: clamp(p.y - r.top + el.scrollTop, 0, limit.y) };
   };
 
   const update = (scroll: boolean) => {
@@ -170,7 +170,7 @@ export function Timeline() {
 function ActBreak({ id, label }: { id: string; label: string }) {
   const target = editing.value?.id === id ? editing.value : null;
   const selected = selection.value.has(id);
-  const wasOnlySelection = useRef(false);
+  const press = useSelectable(id, !!target, () => startEditing({ id, field: "label" }));
   const input = useRef<HTMLInputElement>(null);
 
   // Focus before the next keystroke arrives (see CardEditor).
@@ -185,18 +185,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
     <div
       class={`act${selected ? " selected" : ""}${dragged ? " dragged" : ""}`}
       data-divider-id={id}
-      onPointerDown={(e) => {
-        if (e.button !== 0 || target) return;
-        wasOnlySelection.current = selection.value.size === 1 && selected;
-        if (e.shiftKey) toggleSelected(id);
-        else if (!selected) selectOnly(id);
-        armDrag(e, id, e.currentTarget as HTMLElement);
-      }}
-      onClick={(e) => {
-        if (e.shiftKey || target) return;
-        if (wasOnlySelection.current) startEditing({ id, field: "label" });
-        else selectOnly(id);
-      }}
+      {...press}
       onDblClick={() => !target && startEditing({ id, field: "label" })}
     >
       {target ? (
@@ -217,7 +206,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
           onBlur={() => editing.value?.id === id && stopEditing()}
         />
       ) : (
-        <span class="act-label">{label || "Untitled section"}</span>
+        <span class="act-label">{label || UNTITLED_SECTION}</span>
       )}
     </div>
   );

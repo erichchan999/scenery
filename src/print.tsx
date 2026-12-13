@@ -5,9 +5,10 @@
 // It's drawn synchronously, so printing from Chrome's own menu works too.
 
 import { render } from "preact";
-import { sceneNumbers, type Board, type Card } from "./model";
+import { UNTITLED, UNTITLED_SECTION, sceneNumbers, type Board } from "./model";
 import { board } from "./store";
 import { notice } from "./files";
+import { colorStyle } from "./components/CardView";
 
 let root: HTMLElement | null = null;
 
@@ -26,11 +27,9 @@ function unmountPrint() {
   document.body.classList.remove("printing");
 }
 
-export const sceneTotal = (b: Board) => b.timeline.filter((i) => i.type === "card").length;
-
-/** Open Chrome's print preview with the beat sheet; or say why there's nothing to print. */
+/** Open the browser's print dialog with the beat sheet; or say why there's nothing to print. */
 export function printBeatSheet() {
-  if (sceneTotal(board.value) === 0) {
+  if (!board.value.timeline.some((i) => i.type === "card")) {
     notice.value = "There's nothing to print yet: the timeline has no scenes.";
     return;
   }
@@ -39,8 +38,6 @@ export function printBeatSheet() {
 }
 
 // ---------- The printed page ----------
-
-const colorStyle = (card: Card) => (card.color ? { "--c": `var(--${card.color})` } : undefined);
 
 function BeatSheet({ board: b }: { board: Board }) {
   const numbers = sceneNumbers(b.timeline);
@@ -73,7 +70,7 @@ function BeatSheet({ board: b }: { board: Board }) {
             if (item.type === "divider") {
               return (
                 <tr class="beats-act" key={item.id}>
-                  <td colSpan={3}>{item.label || "Untitled section"}</td>
+                  <td colSpan={3}>{item.label || UNTITLED_SECTION}</td>
                 </tr>
               );
             }
@@ -81,9 +78,9 @@ function BeatSheet({ board: b }: { board: Board }) {
             return (
               <tr class="beat" key={item.id}>
                 <td class="beat-num">{numbers.get(item.id)}</td>
-                <td class="beat-color">{card.color && <span style={colorStyle(card)} />}</td>
+                <td class="beat-color">{card.color && <span style={colorStyle(card.color)} />}</td>
                 <td class="beat-text">
-                  <b>{card.heading || "Untitled"}</b>
+                  <b>{card.heading || UNTITLED}</b>
                   {card.summary && <span class="beat-summary">{card.summary}</span>}
                 </td>
               </tr>
@@ -96,7 +93,7 @@ function BeatSheet({ board: b }: { board: Board }) {
 }
 
 if (typeof window !== "undefined") {
-  // Printing from Chrome's menu rather than ours: the beat sheet all the same.
+  // Printing from the browser's menu rather than ours: the beat sheet all the same.
   window.addEventListener("beforeprint", () => {
     if (!document.body.classList.contains("printing") && document.querySelector(".app")) mountPrint();
   });

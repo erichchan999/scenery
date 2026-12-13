@@ -13,10 +13,7 @@ import { printBeatSheet } from "../print";
 import { pointerArea } from "../pointer";
 import { dialogOpen, helpOpen } from "../dialogs";
 import { HelpButton, HelpDialog } from "./HelpDialog";
-
-/** True while the user is typing into a text field: leave their keys alone. */
-const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable);
+import { isTextField } from "../dom";
 
 /** Rename the board to what's typed in its title field, if that's open. */
 function finishTitle() {
@@ -64,7 +61,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (mod && key === "d") e.preventDefault();
 
-  if (isTyping(e.target)) return; // text fields have their own undo, Delete, Enter
+  if (isTextField(e.target)) return; // text fields have their own undo, Delete, Enter
   if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return; // pressing a focused button
 
   if (mod && key === "z" && !e.shiftKey) {

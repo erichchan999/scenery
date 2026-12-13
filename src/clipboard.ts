@@ -16,9 +16,7 @@ import { afterSelectedInTimeline, board, camera, deleteSelection, pasteItems, se
 import { screen } from "./files";
 import { dialogOpen } from "./dialogs";
 import { pointerArea, pointerAt } from "./pointer";
-
-const isTextField = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable);
+import { isTextField } from "./dom";
 
 /** Should this copy/cut/paste event be ours, rather than the browser's? */
 const ours = (e: ClipboardEvent) =>
