@@ -94,6 +94,12 @@ function editTargetAt(e: MouseEvent, id: string): EditTarget {
   return { id, field, caret };
 }
 
+/**
+ * True while an input method (Japanese, Chinese, Korean…) is composing text:
+ * its Enter confirms the conversion and its Esc cancels it, so they aren't ours.
+ */
+export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
+
 /** Grow a textarea to fit its text. */
 function fit(el: HTMLTextAreaElement | null) {
   if (!el) return;
@@ -141,6 +147,7 @@ function CardEditor({ id, card, target, number }: { id: CardId; card: Card; targ
           aria-label="Heading"
           onInput={(e) => editChange((b) => updateCard(b, id, { heading: e.currentTarget.value.replace(/\s*\n\s*/g, " ") }))}
           onKeyDown={(e) => {
+            if (composing(e)) return;
             if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
               e.preventDefault();
               stopEditing();
@@ -161,6 +168,7 @@ function CardEditor({ id, card, target, number }: { id: CardId; card: Card; targ
         aria-label="Summary"
         onInput={(e) => editChange((b) => updateCard(b, id, { summary: e.currentTarget.value }))}
         onKeyDown={(e) => {
+          if (composing(e)) return;
           if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
             e.preventDefault();
             stopEditing();

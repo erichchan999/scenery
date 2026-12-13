@@ -6,8 +6,8 @@ as index cards: a freeform **scratch area** for loose ideas, and an ordered
 go and, in Chrome or Edge, autosaves to a file you choose (unless you switch
 that off).
 
-(Named 2026-12-12. It started out as "Scene Cards"; the file format still
-uses that name. The project lives in `~/mine/scenery`.)
+(Named 2026-12-12. It started out as "Scene Cards"; since 2026-12-13 the
+file format carries the new name too. The project lives in `~/mine/scenery`.)
 
 Status (2026-12-12): all seven build steps done: the board, cards,
 dragging, copy and paste, saving to files, printing a beat sheet and
@@ -217,7 +217,7 @@ file up to date. See "Files".
   repaired on opening without losing any card.
 - The first New or Open asks the browser to keep the boards even if the
   disk runs low (Firefox asks you once; others decide by themselves).
-- Format: readable JSON, e.g. `heist.scenes.json`.
+- Format: readable JSON in a `.scenery` file, e.g. `heist.scenery`.
 
 ### In browsers that can't save into files
 
@@ -230,7 +230,7 @@ works, except what needs a file:
   **Auto save** is shown off and greyed out; its tooltip says the browser
   can't write into files, so the board is kept in the browser.
 - **Ctrl+S** (File → **Download a copy**) saves the board as it is now as
-  `Title.scenes.json`, the browser's usual way: into Downloads, a new file
+  `Title.scenery`, the browser's usual way: into Downloads, a new file
   each time ("(1)" is added if the name is taken). It clears the dot. The
   board carries on in the browser. That's the way to back up, version, or
   move a board to Chrome.
@@ -274,13 +274,19 @@ works, except what needs a file:
 
 ## File format (sketch)
 
-The format marker, the `.scenes.json` extension and the app's stored
-memory of your last board keep the old "scene-cards" name on purpose, so
-boards saved before the rename open as before.
+A board file is `Title.scenery`, marked `"format": "scenery"`; the file
+dialogs show only `.scenery` files. Files from before the rename
+(`.scenes.json`, marked "scene-cards") aren't opened any more: dropped
+2026-12-13, when the only one was converted by hand. Boards kept in the
+browser from back then still carry the old marker, so those are read as
+before and get the new one when next kept. What the browser stores keeps
+the old name on purpose: its database (renaming it would lose every board
+kept there), the Auto save setting and the folder the file dialogs
+remember.
 
 ```json
 {
-  "format": "scene-cards",
+  "format": "scenery",
   "version": 1,
   "title": "Heist",
   "cards": {

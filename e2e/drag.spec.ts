@@ -105,6 +105,17 @@ test.describe("in the timeline", () => {
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
   });
 
+  test("still holding Shift, dragging one of the selected scenes moves them all", async ({ app: page }) => {
+    await card(page, "c3").click();
+    await card(page, "c2").click({ modifiers: ["Shift"] });
+    await page.keyboard.down("Shift");
+    await drag(page, await center(card(page, "c2")), await emptyScratchSpot(page));
+    await page.keyboard.up("Shift");
+    expect(await scratchIds(page)).toEqual(expect.arrayContaining(["c2", "c3"]));
+    await expect(card(page, "c2")).toHaveClass(/selected/);
+    await expect(card(page, "c3")).toHaveClass(/selected/);
+  });
+
   test("several selected scenes move as a block, in story order", async ({ app: page }) => {
     await card(page, "c3").click();
     await card(page, "c2").click({ modifiers: ["Shift"] });

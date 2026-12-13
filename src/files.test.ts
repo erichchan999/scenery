@@ -117,7 +117,7 @@ class FakeFile {
   }
 }
 const file = (name: string, content = "") => new FakeFile(name, content) as FakeFile & FileSystemFileHandle;
-const sampleFile = (name = "Fare.scenes.json") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8 }));
+const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8 }));
 const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 });
 
 const heading = (text: string) => change((b) => updateCard(b, "c1", { heading: text }));
@@ -189,12 +189,12 @@ describe("new board", () => {
   it("the first save to a file (Ctrl+S) makes that the board's file", async () => {
     await newBoard();
     retitle("Heist");
-    const f = file("Heist.scenes.json");
+    const f = file("Heist.scenery");
     await saveAsHandle(f);
     expect(f.board.title).toBe("Heist");
-    expect(fileName.value).toBe("Heist.scenes.json");
+    expect(fileName.value).toBe("Heist.scenery");
     expect(saveState.value).toBe("saved");
-    expect(await listKept()).toMatchObject([{ name: "Heist.scenes.json", hasFile: true, inFile: true }]);
+    expect(await listKept()).toMatchObject([{ name: "Heist.scenery", hasFile: true, inFile: true }]);
     retitle("Heist II");
     await waitForAutosave();
     expect(f.board.title).toBe("Heist II");
@@ -209,7 +209,7 @@ describe("open", () => {
     expect(camera.value).toEqual({ pan: { x: 10, y: 20 }, zoom: 0.8 });
     await waitForAutosave();
     expect(f.writes).toBe(0);
-    expect(fileName.value).toBe("Fare.scenes.json");
+    expect(fileName.value).toBe("Fare.scenery");
   });
 
   it("refuses a file that isn't a board, keeping the current one", async () => {
@@ -221,7 +221,7 @@ describe("open", () => {
   });
 
   it("treats an empty file as an empty board", async () => {
-    await openHandle(file("Blank.scenes.json", ""));
+    await openHandle(file("Blank.scenery", ""));
     expect(board.value.title).toBe("Blank");
   });
 
@@ -270,6 +270,21 @@ describe("Reopen", () => {
     expect(titleEditing.value).toBe(false);
   });
 
+  it("a board kept here before the rename opens as before, and is kept with the new marker after a change", async () => {
+    await newBoard();
+    retitle("Pumpkin");
+    await waitForAutosave();
+    const k = await keptNow();
+    await writeKept({ ...k, text: k.text.replace('"format": "scenery"', '"format": "scene-cards"') }, k.modified);
+    await reload();
+    await reopen();
+    expect(screen.value).toBe("board");
+    expect(board.value.title).toBe("Pumpkin");
+    retitle("Pumpkin pie");
+    await waitForAutosave();
+    expect(JSON.parse((await keptNow()).text)).toMatchObject({ format: "scenery", title: "Pumpkin pie" });
+  });
+
   it("a board with a file: changes not saved to it yet are still waiting for it", async () => {
     setAutoSave(false);
     const f = sampleFile();
@@ -277,7 +292,7 @@ describe("Reopen", () => {
     heading("Kept");
     await waitForAutosave();
     await reload();
-    expect(recent.value?.name).toBe("Fare.scenes.json");
+    expect(recent.value?.name).toBe("Fare.scenery");
     await reopen();
     expect(board.value.cards.c1.heading).toBe("Kept");
     expect(saveState.value).toBe("pending");
@@ -503,11 +518,11 @@ describe("changed in another tab", () => {
 
   it("the other tab saved it to a file: this tab carries on with that file", async () => {
     await newBoard();
-    const f = file("Heist.scenes.json", serialize({ ...board.value, title: "Heist" }, DEFAULT_VIEW));
+    const f = file("Heist.scenery", serialize({ ...board.value, title: "Heist" }, DEFAULT_VIEW));
     const k = await keptNow();
     await writeKept({ ...k, title: "Heist", text: f.content, file: f, fileModified: f.modified, inFile: true }, k.modified);
     await checkOutside();
-    expect(fileName.value).toBe("Heist.scenes.json");
+    expect(fileName.value).toBe("Heist.scenery");
     retitle("Heist II");
     await waitForAutosave();
     expect(f.board.title).toBe("Heist II");
@@ -610,25 +625,25 @@ describe("when the browser can't keep changes but the board has a file", () => {
 
 describe("Save As", () => {
   it("writes a copy and carries on in the copy; the original stays as it was", async () => {
-    const original = sampleFile("Fare.scenes.json");
+    const original = sampleFile("Fare.scenery");
     await openHandle(original);
     heading("Draft 1");
     await save(true);
-    const copy = file("Fare draft2.scenes.json");
+    const copy = file("Fare draft2.scenery");
     await saveAsHandle(copy);
-    expect(fileName.value).toBe("Fare draft2.scenes.json");
+    expect(fileName.value).toBe("Fare draft2.scenery");
     expect(copy.board.cards.c1.heading).toBe("Draft 1");
     heading("Draft 2");
     await waitForAutosave();
     expect(copy.board.cards.c1.heading).toBe("Draft 2");
     expect(original.board.cards.c1.heading).toBe("Draft 1");
-    expect(await listKept()).toMatchObject([{ name: "Fare draft2.scenes.json" }]);
+    expect(await listKept()).toMatchObject([{ name: "Fare draft2.scenery" }]);
   });
 });
 
 describe("one file, one board", () => {
   it("Save As over another board's file takes it from that board, which is then only kept here", async () => {
-    const f = sampleFile("Heist.scenes.json");
+    const f = sampleFile("Heist.scenery");
     await openHandle(f);
     const first = recent.value!.id!;
     await newBoard();
@@ -637,7 +652,7 @@ describe("one file, one board", () => {
     expect(f.board.title).toBe("Other");
     const boards = await listKept();
     expect(boards.find((b) => b.id === first)).toMatchObject({ hasFile: false, inFile: false, name: "The Last Fare" });
-    expect(boards.find((b) => b.id !== first)).toMatchObject({ hasFile: true, name: "Heist.scenes.json" });
+    expect(boards.find((b) => b.id !== first)).toMatchObject({ hasFile: true, name: "Heist.scenery" });
   });
 
   it("a file whose board here can't be read any more opens from the file", async () => {
@@ -653,7 +668,7 @@ describe("one file, one board", () => {
 });
 
 describe("where the browser can't write into files", () => {
-  const fareFile = (text = serialize(sampleBoard(), DEFAULT_VIEW)) => new File([text], "Fare.scenes.json", { type: "application/json" });
+  const fareFile = (text = serialize(sampleBoard(), DEFAULT_VIEW)) => new File([text], "Fare.scenery", { type: "application/json" });
 
   it("Open board keeps a copy of the file, and only one however often it's opened", async () => {
     await openCopy(fareFile());

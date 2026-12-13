@@ -4,7 +4,7 @@ import { sceneNumbers, type Point } from "../model";
 import { Marquee, boxRect, isBox, type Box } from "./Marquee";
 import { renameDivider } from "../ops";
 import { armDrag, draggingIds, timelineIndexAt } from "../drag";
-import { CardView } from "./CardView";
+import { CardView, composing } from "./CardView";
 import { releaseButtonFocus } from "../pointer";
 
 /** Whether a point in the window is on empty timeline space: not a card, a section, a button or the header. */
@@ -208,6 +208,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
           size={Math.max(8, label.length + 1)}
           onInput={(e) => editChange((b) => renameDivider(b, id, e.currentTarget.value))}
           onKeyDown={(e) => {
+            if (composing(e)) return;
             if (e.key === "Enter" || e.key === "Escape") {
               e.preventDefault();
               stopEditing();

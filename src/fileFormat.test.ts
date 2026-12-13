@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BoardFileError, DEFAULT_VIEW, emptyBoard, fileNameFromTitle, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
 import { sampleBoard } from "./sample";
 
-const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scene-cards", version: 1, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
+const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 1, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
 
 describe("serialize / parseBoardFile", () => {
   it("round-trips a board and its view", () => {
@@ -15,7 +15,7 @@ describe("serialize / parseBoardFile", () => {
 
   it("writes readable JSON with the format marker first", () => {
     const text = serialize(emptyBoard("Heist"), DEFAULT_VIEW);
-    expect(text.startsWith('{\n  "format": "scene-cards",\n  "version": 1,\n  "title": "Heist"')).toBe(true);
+    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 1,\n  "title": "Heist"')).toBe(true);
   });
 });
 
@@ -33,6 +33,13 @@ describe("parseBoardFile refuses what isn't a board", () => {
     expect(() => parseBoardFile(file({ version: undefined }))).toThrow("it has no version number");
     expect(() => parseBoardFile(file({ version: "1" }))).toThrow("it has no version number");
     expect(() => parseBoardFile(file({ version: 99 }))).toThrow("newer version");
+  });
+
+  it("refuses a file from before the rename, but reads a board kept in the browser from then", () => {
+    const old = file({ format: "scene-cards", title: "Pumpkin" });
+    expect(() => parseBoardFile(old)).toThrow(BoardFileError);
+    expect(parseBoardFile(old, { keptInBrowser: true }).board.title).toBe("Pumpkin");
+    expect(serialize(parseBoardFile(old, { keptInBrowser: true }).board, DEFAULT_VIEW)).toContain('"format": "scenery"');
   });
 });
 
@@ -97,27 +104,27 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
 
 describe("titleFromFileName", () => {
   it.each([
-    ["Heist.scenes.json", "Heist"],
-    ["The Last Fare.SCENES.JSON", "The Last Fare"],
+    ["Heist.scenery", "Heist"],
+    ["The Last Fare.SCENERY", "The Last Fare"],
     ["draft2.json", "draft2"],
-    [".scenes.json", "Untitled"],
+    [".scenery", "Untitled"],
   ])("%s → %s", (name, title) => expect(titleFromFileName(name)).toBe(title));
 });
 
 describe("fileNameFromTitle", () => {
   it("names a downloaded copy after the board", () => {
-    expect(fileNameFromTitle("Heist")).toBe("Heist.scenes.json");
-    expect(fileNameFromTitle("The Last Fare")).toBe("The Last Fare.scenes.json");
+    expect(fileNameFromTitle("Heist")).toBe("Heist.scenery");
+    expect(fileNameFromTitle("The Last Fare")).toBe("The Last Fare.scenery");
   });
 
   it("leaves out what a file name can't have, and round-trips the title where it can", () => {
-    expect(fileNameFromTitle('Act 1: "Heist" / draft?')).toBe("Act 1 Heist draft.scenes.json");
-    expect(fileNameFromTitle("  ..Hidden.  ")).toBe("Hidden.scenes.json");
+    expect(fileNameFromTitle('Act 1: "Heist" / draft?')).toBe("Act 1 Heist draft.scenery");
+    expect(fileNameFromTitle("  ..Hidden.  ")).toBe("Hidden.scenery");
     expect(titleFromFileName(fileNameFromTitle("Heist"))).toBe("Heist");
   });
 
   it("is never empty", () => {
-    expect(fileNameFromTitle("")).toBe("Untitled.scenes.json");
-    expect(fileNameFromTitle("???")).toBe("Untitled.scenes.json");
+    expect(fileNameFromTitle("")).toBe("Untitled.scenery");
+    expect(fileNameFromTitle("???")).toBe("Untitled.scenery");
   });
 });

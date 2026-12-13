@@ -8,8 +8,8 @@ import { COLORS, SCRATCH_CARD, type Board, type Card, type ColorName, type Point
 import { CASCADE_STEP, orderedDragIds, uniqueIds, type NewId } from "./ops";
 
 /** Clipboard type for our own format. */
-export const CLIP_TYPE = "application/x-scene-cards";
-const CLIP_FORMAT = "scene-cards-clip";
+export const CLIP_TYPE = "application/x-scenery";
+const CLIP_FORMAT = "scenery-clip";
 
 export type ClipItem =
   /** `at`: where it sat in the scratch area, if it came from there. */
@@ -55,7 +55,12 @@ export function parseClip(text: string): ClipItem[] | null {
  * breaks as "# Act II". Readable anywhere, and pastes back as the same cards.
  */
 export function clipToText(items: ClipItem[]): string {
-  const blocks = items.map((i) => (i.type === "divider" ? `# ${i.label}` : [i.card.heading || "Untitled", i.card.summary].filter(Boolean).join("\n")));
+  const blocks = items.map((i) => {
+    if (i.type === "divider") return `# ${i.label}`.trimEnd();
+    // A blank line would end the card's paragraph, so the summary has none.
+    const summary = i.card.summary.split("\n").filter((line) => line.trim()).join("\n");
+    return [i.card.heading || "Untitled", summary].filter(Boolean).join("\n");
+  });
   return blocks.join("\n\n") + "\n";
 }
 
@@ -67,7 +72,8 @@ export function textToClip(text: string): ClipItem[] {
     .filter(Boolean)
     .map((block): ClipItem => {
       const [first, ...rest] = block.split("\n").map((line) => line.trim());
-      if (rest.length === 0 && /^#+\s+\S/.test(first)) return { type: "divider", label: first.replace(/^#+\s+/, "") };
+      // "# Act II" is an act break; a bare "#" is one without a name.
+      if (rest.length === 0 && /^#+(\s|$)/.test(first)) return { type: "divider", label: first.replace(/^#+\s*/, "") };
       return { type: "card", card: { heading: first, summary: rest.filter(Boolean).join("\n"), color: null } };
     });
 }

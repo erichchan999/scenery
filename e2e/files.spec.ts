@@ -27,7 +27,7 @@ async function untitledBoard(page: Page, title: string) {
 
 /** New board, titled after `name` and saved to that file with Ctrl+S. */
 async function newBoard(page: Page, name: string) {
-  await untitledBoard(page, name.replace(/\.scenes\.json$/, ""));
+  await untitledBoard(page, name.replace(/\.scenery$/, ""));
   await controls(page, { save: name });
   await page.keyboard.press("Control+s");
   await saved(page, name);
@@ -88,17 +88,17 @@ test("New board starts Untitled with no file; Ctrl+S asks where to save it, then
   await expect(unsavedDot(page)).toBeVisible();
   await page.screenshot({ path: "test-results/untitled-board.png" });
 
-  await controls(page, { save: "Heist.scenes.json" });
+  await controls(page, { save: "Heist.scenery" });
   await page.keyboard.press("Control+s");
-  await saved(page, "Heist.scenes.json");
-  expect((await getControls(page)).suggested).toBe("Heist.scenes.json");
+  await saved(page, "Heist.scenery");
+  expect((await getControls(page)).suggested).toBe("Heist.scenery");
   await expect(unsavedDot(page)).toHaveCount(0);
   await expect(autoSave(page)).not.toHaveAttribute("aria-disabled", "true");
-  expect(await readBoard(page, "Heist.scenes.json")).toMatchObject({ format: "scene-cards", title: "Heist" });
+  expect(await readBoard(page, "Heist.scenery")).toMatchObject({ format: "scenery", title: "Heist" });
 
   await addScene(page, "EXT. ALLEY - NIGHT");
-  await saved(page, "Heist.scenes.json");
-  const file = await readBoard(page, "Heist.scenes.json");
+  await saved(page, "Heist.scenery");
+  const file = await readBoard(page, "Heist.scenery");
   expect(Object.values(file.cards)).toEqual([
     { heading: "INT. BANK - DAY", summary: "", color: null },
     { heading: "EXT. ALLEY - NIGHT", summary: "", color: null },
@@ -110,26 +110,26 @@ test("Ctrl+S straight after typing a new board's title uses that title", async (
   await page.getByRole("button", { name: "New board" }).click();
   await expect(titleInput(page)).toBeFocused();
   await page.keyboard.type("Heist");
-  await controls(page, { save: "Heist.scenes.json" });
+  await controls(page, { save: "Heist.scenery" });
   await page.keyboard.press("Control+s");
-  await saved(page, "Heist.scenes.json");
-  expect((await getControls(page)).suggested).toBe("Heist.scenes.json");
+  await saved(page, "Heist.scenery");
+  expect((await getControls(page)).suggested).toBe("Heist.scenery");
   await expect(page.locator(".board-title")).toHaveText("Heist");
-  expect((await readBoard(page, "Heist.scenes.json")).title).toBe("Heist");
+  expect((await readBoard(page, "Heist.scenery")).title).toBe("Heist");
 });
 
 test("File → Save is Ctrl+S", async ({ served: page }) => {
   await untitledBoard(page, "Heist");
-  await controls(page, { save: "Heist.scenes.json" });
+  await controls(page, { save: "Heist.scenery" });
   await page.getByRole("button", { name: "File" }).click();
   await page.getByRole("menuitem", { name: /^Save/ }).first().click();
-  await saved(page, "Heist.scenes.json");
+  await saved(page, "Heist.scenery");
 });
 
 test("saving shows no text and moves nothing in the top bar", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await addScene(page, "INT. BANK - DAY");
-  await saved(page, "Heist.scenes.json");
+  await saved(page, "Heist.scenery");
   await page.locator(".timeline .card").first().click();
   const bar = page.locator(".selbar");
   await expect(bar).toBeVisible();
@@ -139,10 +139,10 @@ test("saving shows no text and moves nothing in the top bar", async ({ served: p
   await expect(status(page)).toHaveAttribute("data-state", /pending|saving/);
   expect(await bar.boundingBox()).toEqual(before);
   await expect(unsavedDot(page)).toHaveCount(0);
-  await saved(page, "Heist.scenes.json");
+  await saved(page, "Heist.scenery");
   expect(await bar.boundingBox()).toEqual(before);
   await expect(page.locator(".topbar")).not.toContainText(/Saving|Saved/);
-  expect(Object.values((await readBoard(page, "Heist.scenes.json")).cards)).toEqual([expect.objectContaining({ color: "red" })]);
+  expect(Object.values((await readBoard(page, "Heist.scenery")).cards)).toEqual([expect.objectContaining({ color: "red" })]);
 });
 
 test.describe("Auto save", () => {
@@ -150,7 +150,7 @@ test.describe("Auto save", () => {
   const AFTER_AUTOSAVE = 1500;
 
   test("is on to begin with", async ({ served: page }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     await expect(autoSave(page)).toHaveAttribute("aria-checked", "true");
   });
 
@@ -163,7 +163,7 @@ test.describe("Auto save", () => {
   });
 
   test("off: changes wait for Ctrl+S, with a dot; turning it back on saves them", async ({ served: page }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     const where = async () => [await page.locator(".file-name").boundingBox(), await autoSave(page).boundingBox()];
     await autoSave(page).click();
     await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
@@ -177,14 +177,14 @@ test.describe("Auto save", () => {
     await addScene(page, "INT. BANK - DAY");
     await expect(unsavedDot(page)).toBeVisible();
     await page.waitForTimeout(AFTER_AUTOSAVE);
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(0);
     expect(await where()).toEqual(before);
     await kept(page);
 
     await page.keyboard.press("Control+s");
-    await saved(page, "Heist.scenes.json");
+    await saved(page, "Heist.scenery");
     await expect(unsavedDot(page)).toHaveCount(0);
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(1);
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(1);
 
     // Scrolling and zooming alone don't count as unsaved, and Ctrl+S saves
     // them without showing as saving.
@@ -200,20 +200,20 @@ test.describe("Auto save", () => {
     });
     await page.keyboard.press("Control+s");
     // (Reading the file mid-write can fail: retry until it's written.)
-    const zoom = () => readBoard(page, "Heist.scenes.json").then((b) => b.view.zoom, () => 0);
+    const zoom = () => readBoard(page, "Heist.scenery").then((b) => b.view.zoom, () => 0);
     await expect.poll(zoom).toBeGreaterThan(1);
     expect(states).toEqual([]);
 
     await addScene(page, "EXT. ALLEY - NIGHT");
     await expect(unsavedDot(page)).toBeVisible();
     await autoSave(page).click();
-    await saved(page, "Heist.scenes.json");
+    await saved(page, "Heist.scenery");
     await expect(unsavedDot(page)).toHaveCount(0);
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(2);
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(2);
   });
 
   test("off: changes not saved to the file are kept in the browser, so leaving doesn't ask and Reopen brings them back", async ({ served: page }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     await autoSave(page).click();
     await addScene(page, "INT. BANK - DAY");
     await kept(page);
@@ -227,22 +227,22 @@ test.describe("Auto save", () => {
     await appName(page).click();
     await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
     expect(asked).toEqual([]);
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(0);
 
     await page.reload();
     await reopenButton(page).click();
     await expect(page.locator(".timeline .card")).toHaveCount(1);
     await expect(unsavedDot(page)).toBeVisible();
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(0);
     await page.keyboard.press("Control+s");
-    await saved(page, "Heist.scenes.json");
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(1);
+    await saved(page, "Heist.scenery");
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(1);
   });
 
   test("off: Revert to saved drops the changes the file doesn't have; Ctrl+Z brings them back", async ({ served: page }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     await addScene(page, "INT. BANK - DAY");
-    await saved(page, "Heist.scenes.json");
+    await saved(page, "Heist.scenery");
     await autoSave(page).click();
     await addScene(page, "EXT. ALLEY - NIGHT");
     await expect(unsavedDot(page)).toBeVisible();
@@ -250,7 +250,7 @@ test.describe("Auto save", () => {
     await page.getByRole("button", { name: "File" }).click();
     await page.getByRole("menuitem", { name: /Revert to saved/ }).click();
     await expect(page.locator(".timeline .card")).toHaveCount(1);
-    await saved(page, "Heist.scenes.json");
+    await saved(page, "Heist.scenery");
     await expect(unsavedDot(page)).toHaveCount(0);
     await page.getByRole("button", { name: "File" }).click();
     await expect(page.getByRole("menuitem", { name: /Revert to saved/ })).toBeDisabled();
@@ -262,13 +262,13 @@ test.describe("Auto save", () => {
   });
 
   test("off: Allow saving fixes the permission but leaves the changes waiting for Ctrl+S", async ({ served: page }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     await autoSave(page).click();
     await addScene(page, "INT. BANK - DAY");
     await controls(page, { failWrite: "NotAllowedError" });
     await page.keyboard.press("Control+s");
     const banner = page.locator(".banner");
-    await expect(banner).toContainText("The browser isn't letting Scenery save to Heist.scenes.json");
+    await expect(banner).toContainText("The browser isn't letting Scenery save to Heist.scenery");
     await expect(banner).toContainText("Your changes are kept in this browser meanwhile.");
 
     await addScene(page, "EXT. ALLEY - NIGHT");
@@ -277,15 +277,15 @@ test.describe("Auto save", () => {
     await expect(banner).toHaveCount(0);
     await expect(status(page)).toHaveAttribute("data-state", "pending");
     await expect(unsavedDot(page)).toBeVisible();
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(0);
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(0);
 
     await page.keyboard.press("Control+s");
-    await saved(page, "Heist.scenes.json");
-    expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(2);
+    await saved(page, "Heist.scenery");
+    expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(2);
   });
 
   test("is remembered after the page is reloaded", async ({ served: page }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     await autoSave(page).click();
     await page.reload();
     await reopenButton(page).click();
@@ -299,7 +299,7 @@ test.describe("Auto save", () => {
 
 test.describe("when the browser can't keep changes", () => {
   test("says so; leaving asks first, and a slow answer costs one more click, not a second question", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare());
+    await writeFile(page, "Fare.scenery", fare());
     await untitledBoard(page, "Heist");
     await kept(page);
     await controls(page, { failKeep: "QuotaExceededError" });
@@ -316,7 +316,7 @@ test.describe("when the browser can't keep changes", () => {
       await new Promise((r) => setTimeout(r, 5500));
       await d.accept();
     });
-    await controls(page, { open: "Fare.scenes.json" });
+    await controls(page, { open: "Fare.scenery" });
     const openBoard = async () => {
       await page.getByRole("button", { name: "File" }).click();
       await page.getByRole("menuitem", { name: /Open board/ }).click();
@@ -347,44 +347,44 @@ test.describe("when the browser can't keep changes", () => {
 });
 
 test("reopening after the page was closed: one permission click, then carry on", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await addScene(page, "INT. BANK - DAY");
-  await saved(page, "Heist.scenes.json");
+  await saved(page, "Heist.scenery");
 
   await page.reload();
-  await expect(reopenButton(page)).toContainText("Heist.scenes.json");
+  await expect(reopenButton(page)).toContainText("Heist.scenery");
   await reopenButton(page).click();
   await expect(page.locator(".timeline .card")).toHaveCount(1);
   await expect(page.locator(".timeline .card .heading")).toContainText("INT. BANK - DAY");
   expect((await getControls(page)).requests).toBe(1);
 
   await addScene(page, "EXT. ALLEY - NIGHT");
-  await saved(page, "Heist.scenes.json");
-  expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(2);
+  await saved(page, "Heist.scenery");
+  expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(2);
 });
 
 test("if Chrome's permission is refused, the board still opens, and Allow saving asks again", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await page.reload();
   await controls(page, { grant: false });
   await reopenButton(page).click();
   await expect(page.locator(".board-title")).toHaveText("Heist");
   const banner = page.getByRole("alert");
-  await expect(banner).toContainText("Scenery needs your permission to save changes to Heist.scenes.json.");
+  await expect(banner).toContainText("Scenery needs your permission to save changes to Heist.scenery.");
   await addScene(page, "INT. BANK - DAY");
   await kept(page);
   await controls(page, { grant: true });
   await banner.getByRole("button", { name: "Allow saving" }).click();
-  await saved(page, "Heist.scenes.json");
-  expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(1);
+  await saved(page, "Heist.scenery");
+  expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(1);
 });
 
 test("a file changed outside Scenery while the page was closed: Reopen picks up the change", async ({ served: page }) => {
-  await writeFile(page, "Fare.scenes.json", fare());
-  await openFile(page, "Fare.scenes.json");
-  await saved(page, "Fare.scenes.json");
+  await writeFile(page, "Fare.scenery", fare());
+  await openFile(page, "Fare.scenery");
+  await saved(page, "Fare.scenery");
   await page.reload();
-  await writeFile(page, "Fare.scenes.json", fare("Edited elsewhere"));
+  await writeFile(page, "Fare.scenery", fare("Edited elsewhere"));
   await reopenButton(page).click();
   await expect(page.locator(".board-title")).toHaveText("Edited elsewhere");
   await expect(page.locator(".banner")).toHaveCount(0);
@@ -416,25 +416,25 @@ test.describe("a file remembered by an earlier version of the app", () => {
     );
 
   test("Reopen opens it, and it's kept in the browser from then on", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare());
-    await rememberAsBefore(page, "Fare.scenes.json");
+    await writeFile(page, "Fare.scenery", fare());
+    await rememberAsBefore(page, "Fare.scenery");
     await page.reload();
-    await expect(reopenButton(page)).toContainText("Fare.scenes.json");
+    await expect(reopenButton(page)).toContainText("Fare.scenery");
     await reopenButton(page).click();
-    await saved(page, "Fare.scenes.json");
+    await saved(page, "Fare.scenery");
     await expect(page.locator(".timeline .card")).toHaveCount(12);
     await appName(page).click();
     await page.reload();
-    await expect(reopenButton(page)).toContainText("Fare.scenes.json");
+    await expect(reopenButton(page)).toContainText("Fare.scenery");
   });
 
   test("once it's been moved or deleted, Reopen says so and stops offering it", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare());
-    await rememberAsBefore(page, "Fare.scenes.json");
-    await page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("Fare.scenes.json"));
+    await writeFile(page, "Fare.scenery", fare());
+    await rememberAsBefore(page, "Fare.scenery");
+    await page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("Fare.scenery"));
     await page.reload();
     await reopenButton(page).click();
-    await expect(page.getByRole("alert")).toContainText("Couldn't find Fare.scenes.json");
+    await expect(page.getByRole("alert")).toContainText("Couldn't find Fare.scenery");
     await expect(reopenButton(page)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("button", { name: "New board" })).toBeVisible();
@@ -443,47 +443,47 @@ test.describe("a file remembered by an earlier version of the app", () => {
 });
 
 test("Open board… loads a board with its view", async ({ served: page }) => {
-  await writeFile(page, "Fare.scenes.json", fare());
-  await openFile(page, "Fare.scenes.json");
+  await writeFile(page, "Fare.scenery", fare());
+  await openFile(page, "Fare.scenery");
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(page.locator(".board-title")).toHaveText("The Last Fare");
   await expect(page.locator(".zoom-controls .pct")).toHaveText("80%");
-  await saved(page, "Fare.scenes.json");
+  await saved(page, "Fare.scenery");
 });
 
 test("opening a file that's already in the list opens that board", async ({ served: page }) => {
-  await writeFile(page, "Fare.scenes.json", fare());
-  await openFile(page, "Fare.scenes.json");
-  await saved(page, "Fare.scenes.json");
+  await writeFile(page, "Fare.scenery", fare());
+  await openFile(page, "Fare.scenery");
+  await saved(page, "Fare.scenery");
   await appName(page).click();
   await untitledBoard(page, "Heist");
   await appName(page).click();
-  await openFile(page, "Fare.scenes.json");
-  await saved(page, "Fare.scenes.json");
+  await openFile(page, "Fare.scenery");
+  await saved(page, "Fare.scenery");
   await appName(page).click();
   // Reopen offers Fare; the list has only Heist.
-  await expect(reopenButton(page)).toContainText("Fare.scenes.json");
+  await expect(reopenButton(page)).toContainText("Fare.scenery");
   await expect(page.locator(".start-kept li")).toHaveText([/Heist/]);
 });
 
 test("the start screen lists the other boards in this browser; × takes one off the list, leaving its file", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await appName(page).click();
   await untitledBoard(page, "Sketch");
   await appName(page).click();
   await expect(reopenButton(page)).toContainText("Sketch");
   const list = page.locator(".start-kept li");
-  await expect(list).toHaveText([/Heist\.scenes\.json/]);
+  await expect(list).toHaveText([/Heist\.scenery/]);
 
   const asked: string[] = [];
   page.once("dialog", (d) => {
     asked.push(d.message());
     void d.accept();
   });
-  await list.getByRole("button", { name: "Remove Heist.scenes.json from this list" }).click();
+  await list.getByRole("button", { name: "Remove Heist.scenery from this list" }).click();
   await expect(list).toHaveCount(0);
-  expect(asked).toEqual(["Remove “Heist.scenes.json” from this list? The file itself stays where it is."]);
-  expect((await readBoard(page, "Heist.scenes.json")).title).toBe("Heist");
+  expect(asked).toEqual(["Remove “Heist.scenery” from this list? The file itself stays where it is."]);
+  expect((await readBoard(page, "Heist.scenery")).title).toBe("Heist");
 });
 
 test("a file that isn't a board is refused with a message", async ({ served: page }) => {
@@ -508,84 +508,84 @@ test("cancelling a file dialog does nothing", async ({ served: page }) => {
 
 test("Save As, then again: each copy keeps its own version", async ({ served: page }) => {
   await openSampleBoard(page);
-  await controls(page, { save: "Fare.scenes.json" });
+  await controls(page, { save: "Fare.scenery" });
   await page.keyboard.press("Control+Shift+s");
-  await saved(page, "Fare.scenes.json");
-  expect((await readBoard(page, "Fare.scenes.json")).timeline).toHaveLength(15);
-  expect((await getControls(page)).suggested).toBe("The Last Fare.scenes.json");
+  await saved(page, "Fare.scenery");
+  expect((await readBoard(page, "Fare.scenery")).timeline).toHaveLength(15);
+  expect((await getControls(page)).suggested).toBe("The Last Fare.scenery");
 
-  await controls(page, { save: "Fare draft2.scenes.json" });
+  await controls(page, { save: "Fare draft2.scenery" });
   await page.getByRole("button", { name: "File" }).click();
   await page.getByRole("menuitem", { name: /Save As/ }).click();
-  await saved(page, "Fare draft2.scenes.json");
-  expect((await getControls(page)).suggested).toBe("Fare.scenes.json");
+  await saved(page, "Fare draft2.scenery");
+  expect((await getControls(page)).suggested).toBe("Fare.scenery");
 
   await addScene(page, "EXT. PIER - DAWN");
-  await saved(page, "Fare draft2.scenes.json");
-  expect((await readBoard(page, "Fare draft2.scenes.json")).timeline).toHaveLength(16);
-  expect((await readBoard(page, "Fare.scenes.json")).timeline).toHaveLength(15);
+  await saved(page, "Fare draft2.scenery");
+  expect((await readBoard(page, "Fare draft2.scenery")).timeline).toHaveLength(16);
+  expect((await readBoard(page, "Fare.scenery")).timeline).toHaveLength(15);
 });
 
 test("renaming the board is saved", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await page.locator(".board-title").click();
   await page.keyboard.press("Control+a");
   await page.keyboard.type("The Heist");
   await page.keyboard.press("Enter");
   await expect(page.locator(".board-title")).toHaveText("The Heist");
-  await saved(page, "Heist.scenes.json");
-  expect((await readBoard(page, "Heist.scenes.json")).title).toBe("The Heist");
+  await saved(page, "Heist.scenery");
+  expect((await readBoard(page, "Heist.scenery")).title).toBe("The Heist");
   await page.keyboard.press("Control+z");
   await expect(page.locator(".board-title")).toHaveText("Heist");
 });
 
 test.describe("the file is changed somewhere else", () => {
   test("with changes here too: asks; Keep mine overwrites the file", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare());
-    await openFile(page, "Fare.scenes.json");
-    await saved(page, "Fare.scenes.json");
-    await writeFile(page, "Fare.scenes.json", fare("Their title"));
+    await writeFile(page, "Fare.scenery", fare());
+    await openFile(page, "Fare.scenery");
+    await saved(page, "Fare.scenery");
+    await writeFile(page, "Fare.scenery", fare("Their title"));
     await addScene(page, "EXT. PIER - DAWN");
 
     const banner = page.locator(".banner");
-    await expect(banner).toContainText("Fare.scenes.json was changed outside Scenery");
+    await expect(banner).toContainText("Fare.scenery was changed outside Scenery");
     await expect(status(page)).toHaveAttribute("data-state", "stopped");
     await expect(unsavedDot(page)).toBeVisible();
     await kept(page);
-    expect((await readBoard(page, "Fare.scenes.json")).title).toBe("Their title");
+    expect((await readBoard(page, "Fare.scenery")).title).toBe("Their title");
     await page.screenshot({ path: "test-results/conflict.png" });
 
     await banner.getByRole("button", { name: /Keep mine/ }).click();
-    await saved(page, "Fare.scenes.json");
+    await saved(page, "Fare.scenery");
     await expect(banner).toHaveCount(0);
-    const file = await readBoard(page, "Fare.scenes.json");
+    const file = await readBoard(page, "Fare.scenery");
     expect(file.title).toBe("The Last Fare");
     expect(file.timeline).toHaveLength(16);
   });
 
   test("Load the file's version replaces the board; Ctrl+Z brings yours back", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare());
-    await openFile(page, "Fare.scenes.json");
-    await saved(page, "Fare.scenes.json");
-    await writeFile(page, "Fare.scenes.json", fare("Their title"));
+    await writeFile(page, "Fare.scenery", fare());
+    await openFile(page, "Fare.scenery");
+    await saved(page, "Fare.scenery");
+    await writeFile(page, "Fare.scenery", fare("Their title"));
     await addScene(page, "EXT. PIER - DAWN");
 
     await page.locator(".banner").getByRole("button", { name: "Load the file's version" }).click();
     await expect(page.locator(".board-title")).toHaveText("Their title");
     await expect(page.locator(".timeline .card")).toHaveCount(12);
-    await saved(page, "Fare.scenes.json");
+    await saved(page, "Fare.scenery");
 
     await page.keyboard.press("Control+z");
     await expect(page.locator(".timeline .card")).toHaveCount(13);
-    await saved(page, "Fare.scenes.json");
-    expect((await readBoard(page, "Fare.scenes.json")).timeline).toHaveLength(16);
+    await saved(page, "Fare.scenery");
+    expect((await readBoard(page, "Fare.scenery")).timeline).toHaveLength(16);
   });
 
   test("with nothing unsaved here: coming back to the page picks up the change", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare());
-    await openFile(page, "Fare.scenes.json");
-    await saved(page, "Fare.scenes.json");
-    await writeFile(page, "Fare.scenes.json", fare("Edited in another program"));
+    await writeFile(page, "Fare.scenery", fare());
+    await openFile(page, "Fare.scenery");
+    await saved(page, "Fare.scenery");
+    await writeFile(page, "Fare.scenery", fare("Edited in another program"));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.locator(".board-title")).toHaveText("Edited in another program");
     await expect(page.locator(".banner")).toHaveCount(0);
@@ -594,13 +594,13 @@ test.describe("the file is changed somewhere else", () => {
 
 test.describe("the board is open in two tabs", () => {
   test("a change in one shows in the other when you come back to it", async ({ served: page, context }) => {
-    await newBoard(page, "Heist.scenes.json");
+    await newBoard(page, "Heist.scenery");
     const other = await context.newPage();
     const otherErrors = errorsIn(other);
     await other.goto(page.url());
     await reopenButton(other).click();
     await addScene(other, "INT. BANK - DAY");
-    await saved(other, "Heist.scenes.json");
+    await saved(other, "Heist.scenery");
     await page.bringToFront();
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.locator(".timeline .card")).toHaveCount(1);
@@ -640,11 +640,11 @@ test.describe("the board is open in two tabs", () => {
 });
 
 test("when Chrome stops allowing writes: saving to the file waits, and Allow saving fixes it", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await controls(page, { failWrite: "NotAllowedError" });
   await addScene(page, "INT. BANK - DAY");
   const banner = page.locator(".banner");
-  await expect(banner).toContainText("The browser isn't letting Scenery save to Heist.scenes.json");
+  await expect(banner).toContainText("The browser isn't letting Scenery save to Heist.scenery");
   await expect(status(page)).toHaveAttribute("data-state", "stopped");
   await expect(unsavedDot(page)).toBeVisible();
   await kept(page);
@@ -652,18 +652,18 @@ test("when Chrome stops allowing writes: saving to the file waits, and Allow sav
 
   await controls(page, { failWrite: undefined, permission: "prompt" });
   await banner.getByRole("button", { name: "Allow saving" }).click();
-  await saved(page, "Heist.scenes.json");
-  expect((await readBoard(page, "Heist.scenes.json")).timeline).toHaveLength(1);
+  await saved(page, "Heist.scenery");
+  expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(1);
 });
 
 test("any other write error: Try again", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await controls(page, { failWrite: "QuotaExceededError" });
   await addScene(page, "INT. BANK - DAY");
-  await expect(page.locator(".banner")).toContainText("Couldn't save to Heist.scenes.json");
+  await expect(page.locator(".banner")).toContainText("Couldn't save to Heist.scenery");
   await controls(page, { failWrite: undefined });
   await page.locator(".banner").getByRole("button", { name: "Try again" }).click();
-  await saved(page, "Heist.scenes.json");
+  await saved(page, "Heist.scenery");
 });
 
 test("closing the page right after a change warns only until it's kept in the browser", async ({ served: page }) => {
@@ -677,21 +677,21 @@ test("closing the page right after a change warns only until it's kept in the br
 });
 
 test("clicking the app's name closes the board, back to the start screen, offering to reopen it", async ({ served: page }) => {
-  await newBoard(page, "Heist.scenes.json");
+  await newBoard(page, "Heist.scenery");
   await addScene(page, "INT. BANK - DAY");
   await appName(page).click();
   await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
-  await expect(reopenButton(page)).toContainText("Heist.scenes.json");
+  await expect(reopenButton(page)).toContainText("Heist.scenery");
   // Saved on the way out, without waiting for autosave.
-  expect(JSON.parse(await readFile(page, "Heist.scenes.json")).timeline).toHaveLength(1);
+  expect(JSON.parse(await readFile(page, "Heist.scenery")).timeline).toHaveLength(1);
   await reopenButton(page).click();
   await expect(page.locator(".timeline .card")).toHaveCount(1);
 });
 
 test("screenshot for review: a board with a file", async ({ served: page }) => {
-  await writeFile(page, "The Last Fare.scenes.json", fare());
-  await openFile(page, "The Last Fare.scenes.json");
-  await saved(page, "The Last Fare.scenes.json");
+  await writeFile(page, "The Last Fare.scenery", fare());
+  await openFile(page, "The Last Fare.scenery");
+  await saved(page, "The Last Fare.scenery");
   await page.getByRole("button", { name: "File" }).click();
   await page.screenshot({ path: "test-results/file-menu.png" });
 });

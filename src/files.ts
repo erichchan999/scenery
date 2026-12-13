@@ -13,7 +13,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import type { Board } from "./model";
-import { board, camera, loadBoard, replaceBoard, split } from "./store";
+import { board, boardToSave, camera, loadBoard, replaceBoard, split } from "./store";
 import {
   BoardFileError,
   DEFAULT_VIEW,
@@ -49,8 +49,9 @@ import { APP_NAME } from "./appName";
 /** Autosave waits this long after the last change. */
 export const SAVE_DELAY = 800;
 
+// The app's old name, kept so the file dialogs still open in the folder they remember.
 const PICKER_ID = "scene-cards";
-const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} board`, accept: { "application/json": [FILE_EXTENSION] } }];
+const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} board`, accept: { "application/x-scenery+json": [FILE_EXTENSION] } }];
 
 /** This browser can write into files on disk (Chrome, Edge...). */
 export const savesToDisk = typeof window !== "undefined" && "showSaveFilePicker" in window && "showOpenFilePicker" in window;
@@ -80,6 +81,7 @@ export const keepState = signal<KeepState>("kept");
 /** The board has changes its file (or last copy) doesn't. Where you've scrolled and zoomed doesn't count. */
 export const changedSinceSave = signal(false);
 
+// The app's old name, kept so the Auto save setting stays as you left it.
 const AUTO_SAVE_KEY = "scene-cards.autosave";
 
 /** Whether changes write themselves into the board's file. On unless turned off; remembered in this browser. */
@@ -279,11 +281,13 @@ export async function save(toFile: boolean = autoSave.value): Promise<void> {
   }
   if (keptId === null || holdAll()) return;
   const at = opened;
+  // `b` is what's compared with later; `content` what gets written (see boardToSave).
   const b = board.value;
+  const content = boardToSave();
   const view = currentView();
   writing = (async () => {
-    if (toFile && file && !fileProblem && needsFile() && !(await changedInAnotherTab(at))) await writeFile(b, view, at);
-    if (at === opened && !keptProblem) await keep(b, view, at);
+    if (toFile && file && !fileProblem && needsFile() && !(await changedInAnotherTab(at))) await writeFile(b, content, view, at);
+    if (at === opened && !keptProblem) await keep(b, content, view, at);
   })();
   try {
     await writing;
@@ -311,7 +315,7 @@ async function changedInAnotherTab(at: number): Promise<boolean> {
   return true;
 }
 
-async function writeFile(b: Board, view: SavedView, at: number) {
+async function writeFile(b: Board, content: Board, view: SavedView, at: number) {
   const f = file!;
   // With Auto save off, a change of view alone never counted as unsaved, so
   // writing it shouldn't show as saving either.
@@ -325,7 +329,7 @@ async function writeFile(b: Board, view: SavedView, at: number) {
       if (at === opened && f === file) stop("file", "conflict", `${f.name} was changed outside ${APP_NAME} since it was last saved here.`);
       return;
     }
-    await writeTo(f, b, view);
+    await writeTo(f, content, view);
     const after = await f.getFile();
     if (at !== opened || f !== file) return;
     fileModified = after.lastModified;
@@ -339,10 +343,10 @@ async function writeFile(b: Board, view: SavedView, at: number) {
 }
 
 /** Store the board in the browser, with what's known about its file, unless another tab changed it meanwhile. */
-async function keep(b: Board, view: SavedView, at: number) {
+async function keep(b: Board, content: Board, view: SavedView, at: number) {
   const state = fileStateFor(b);
   if (b === keptBoard && sameView(view, keptView) && state === keptFileState) return;
-  const fields: KeptFields = { id: keptId!, title: b.title, text: serialize(b, view), fileModified, inFile: b === fileBoard };
+  const fields: KeptFields = { id: keptId!, title: content.title, text: serialize(content, view), fileModified, inFile: b === fileBoard };
   if (file) fields.file = file;
   try {
     const k = await writeKept(fields, keptModified);
@@ -393,13 +397,15 @@ export async function checkOutside() {
   const at = opened;
   if (keptId === null || writing) return;
   if (!keptProblem) {
+    // A save that starts and finishes during the read makes what was read out of date.
+    const known = keptModified;
     let k: Kept | undefined;
     try {
       k = await readKept(keptId);
     } catch {
       return; // storage trouble: the next save says so
     }
-    if (at !== opened || writing || keptProblem) return;
+    if (at !== opened || writing || keptProblem || keptModified !== known) return;
     if (!k) return stop("browser", "missing", `${board.value.title} has been removed from this browser (in another tab), so changes can't be kept.`);
     if (k.modified !== keptModified) {
       if (board.value !== keptBoard) {
@@ -412,6 +418,7 @@ export async function checkOutside() {
   }
   const f = file;
   if (!f || fileProblem || holdAll()) return;
+  const known = fileModified;
   let onDisk: File;
   try {
     onDisk = await f.getFile();
@@ -419,7 +426,7 @@ export async function checkOutside() {
     if (at === opened && f === file) fileFailed(e);
     return;
   }
-  if (at !== opened || f !== file || writing || onDisk.lastModified === fileModified) return;
+  if (at !== opened || f !== file || writing || fileModified !== known || onDisk.lastModified === fileModified) return;
   if (behindFile()) {
     stop("file", "conflict", `${f.name} was changed outside ${APP_NAME}, and you have changes here that aren't saved to it yet.`);
     return;
@@ -431,7 +438,7 @@ export async function checkOutside() {
 function takeKeptVersion(k: Kept) {
   let parsed;
   try {
-    parsed = parseBoardFile(k.text);
+    parsed = parseBoardFile(k.text, { keptInBrowser: true });
   } catch (e) {
     stop("browser", "unreadable", `${board.value.title} was changed in another tab and can't be read any more. ${errorText(e)}`);
     return;
@@ -592,7 +599,7 @@ export async function saveNow() {
 export async function saveAs() {
   if (keptId === null) return;
   if (!savesToDisk) return downloadCopy();
-  const suggestedName = file?.name ?? fileNameFromTitle(board.value.title);
+  const suggestedName = file?.name.toLowerCase().endsWith(FILE_EXTENSION) ? file.name : fileNameFromTitle(board.value.title);
   const h = await pick(() => window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
   if (h) await saveAsHandle(h);
 }
@@ -604,7 +611,7 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
   const b = board.value;
   const view = currentView();
   try {
-    await writeTo(h, b, view);
+    await writeTo(h, boardToSave(), view);
     const modified = (await h.getFile()).lastModified;
     clearTimeout(timer);
     if (writing) await writing;
@@ -633,7 +640,7 @@ export function downloadCopy() {
   if (keptId === null) return;
   const b = board.value;
   const view = currentView();
-  download(fileNameFromTitle(b.title), serialize(b, view));
+  download(fileNameFromTitle(b.title), serialize(boardToSave(), view));
   if (!file) {
     fileBoard = b;
     fileView = view;
@@ -704,7 +711,7 @@ async function remember(id: string, name: string) {
 
 const readable = (k: Kept) => {
   try {
-    parseBoardFile(k.text);
+    parseBoardFile(k.text, { keptInBrowser: true });
     return true;
   } catch {
     return false;
@@ -718,7 +725,7 @@ const readable = (k: Kept) => {
 async function openKept(k: Kept): Promise<boolean> {
   let parsed;
   try {
-    parsed = parseBoardFile(k.text);
+    parsed = parseBoardFile(k.text, { keptInBrowser: true });
   } catch (e) {
     notice.value = `Couldn't open ${k.title}. ${errorText(e)}`;
     return false;

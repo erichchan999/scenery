@@ -10,7 +10,7 @@ import { SCRATCH_CARD, TIMELINE_CARD, type Point } from "./model";
 import { toWorld } from "./geometry";
 import { moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
 import { timelineInsertion, type Marker } from "./dropTarget";
-import { board, camera, change, selectOnly, selection } from "./store";
+import { board, camera, change, selection } from "./store";
 
 /** How far the pointer must move before a press becomes a drag. */
 const THRESHOLD = 4;
@@ -99,7 +99,9 @@ function onMove(e: PointerEvent) {
 }
 
 function begin(s: Session) {
-  if (!selection.value.has(s.anchor)) selectOnly(s.anchor);
+  // Shift+press on a selected item took it out of the selection; dragging
+  // it means moving it with the rest, so it goes back in.
+  if (!selection.value.has(s.anchor)) selection.value = new Set([...selection.value, s.anchor]);
   s.ids = orderedDragIds(board.value, selection.value);
   draggingIds.value = new Set(s.ids);
   document.body.classList.add("dragging");

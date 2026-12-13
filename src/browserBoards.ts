@@ -141,8 +141,7 @@ export function chooseFile(): Promise<File | null> {
     const input = document.createElement("input");
     input.type = "file";
     input.className = "file-chooser";
-    // Just ".json": some systems can't filter on a double extension like ".scenes.json".
-    input.accept = ".json,application/json";
+    input.accept = ".scenery";
     input.hidden = true;
     const finish = (file: File | null) => {
       input.remove();
@@ -157,7 +156,8 @@ export function chooseFile(): Promise<File | null> {
 
 /** Save `text` as a file, the browser's usual way: into Downloads, or wherever it asks. */
 export function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  // Not "application/json": a browser could add ".json" to the name to match.
+  const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

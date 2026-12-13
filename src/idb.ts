@@ -5,6 +5,7 @@
 // remembered. The *Strict calls say so instead, for the boards, where a lost
 // write mustn't pass unnoticed. Writes resolve once they're committed.
 
+// The app's old name, kept: renaming the database would lose every board kept in it.
 const DB_NAME = "scene-cards";
 const STORE = "kv";
 

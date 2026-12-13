@@ -43,7 +43,7 @@ describe("clipboard formats", () => {
     expect(parseClip("")).toBeNull();
     expect(parseClip("hello")).toBeNull();
     expect(parseClip('{"format":"other"}')).toBeNull();
-    expect(parseClip('{"format":"scene-cards-clip","items":[{"type":"card","card":{"heading":3,"color":"mauve"},"at":{"x":"no"}},{"type":"x"}]}')).toEqual([
+    expect(parseClip('{"format":"scenery-clip","items":[{"type":"card","card":{"heading":3,"color":"mauve"},"at":{"x":"no"}},{"type":"x"}]}')).toEqual([
       { type: "card", card: { heading: "", summary: "", color: null } },
     ]);
   });
@@ -58,6 +58,17 @@ describe("clipboard formats", () => {
       { type: "card", card: { heading: "INT. A", summary: "Sum A", color: null } },
       { type: "card", card: { heading: "INT. B", summary: "", color: null } },
       { type: "card", card: { heading: "Idea S", summary: "", color: null } },
+    ]);
+  });
+
+  it("plain text keeps a summary with blank lines in one card, and an unnamed act break", () => {
+    const tricky: ClipItem[] = [
+      { type: "divider", label: "" },
+      { type: "card", card: { heading: "INT. A", summary: "One\n\n  \nTwo\n", color: null } },
+    ];
+    expect(textToClip(clipToText(tricky))).toEqual([
+      { type: "divider", label: "" },
+      { type: "card", card: { heading: "INT. A", summary: "One\nTwo", color: null } },
     ]);
   });
 

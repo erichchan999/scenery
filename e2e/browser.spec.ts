@@ -180,7 +180,7 @@ test("several boards: the others are listed on the start screen, to open or remo
 });
 
 test("Open board… keeps a copy of the file; opening it again unchanged doesn't keep it twice", async ({ kept: page }) => {
-  await openFile(page, "Fare.scenes.json", fare());
+  await openFile(page, "Fare.scenery", fare());
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(title(page)).toHaveText("The Last Fare");
   await expect(page.locator(".zoom-controls .pct")).toHaveText("80%");
@@ -192,7 +192,7 @@ test("Open board… keeps a copy of the file; opening it again unchanged doesn't
   await (await chooser).setFiles([]);
   await expect(title(page)).toHaveText("The Last Fare");
   await closeBoard(page);
-  await openFile(page, "Fare.scenes.json", fare());
+  await openFile(page, "Fare.scenery", fare());
   await expect(title(page)).toHaveText("The Last Fare");
   expect(await stored(page)).toHaveLength(1);
 
@@ -203,7 +203,7 @@ test("Open board… keeps a copy of the file; opening it again unchanged doesn't
 });
 
 test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carries on in the browser", async ({ kept: page }) => {
-  await openFile(page, "Fare.scenes.json", fare());
+  await openFile(page, "Fare.scenery", fare());
   await kept(page);
   await expect(unsavedDot(page)).toHaveCount(0);
   await addScene(page, "EXT. PIER - DAWN");
@@ -213,9 +213,9 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
   const viaKeys = page.waitForEvent("download");
   await page.keyboard.press("Control+s");
   const file = await viaKeys;
-  expect(file.suggestedFilename()).toBe("The Last Fare.scenes.json");
+  expect(file.suggestedFilename()).toBe("The Last Fare.scenery");
   const text = await readFile(await file.path(), "utf8");
-  expect(JSON.parse(text)).toMatchObject({ format: "scene-cards", title: "The Last Fare", timeline: expect.any(Array) });
+  expect(JSON.parse(text)).toMatchObject({ format: "scenery", title: "The Last Fare", timeline: expect.any(Array) });
   expect(JSON.parse(text).timeline).toHaveLength(16);
   await kept(page);
   await expect(unsavedDot(page)).toHaveCount(0);
@@ -231,11 +231,11 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
   await page.screenshot({ path: "test-results/kept-file-menu.png" });
   const viaMenu = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /Download a copy/ }).click();
-  expect((await viaMenu).suggestedFilename()).toBe("The Last Fare.scenes.json");
+  expect((await viaMenu).suggestedFilename()).toBe("The Last Fare.scenery");
 
   // The copy opens again as the same board, still kept just once.
   await closeBoard(page);
-  await openFile(page, "The Last Fare.scenes.json", text);
+  await openFile(page, "The Last Fare.scenery", text);
   await expect(page.locator(".timeline .card")).toHaveCount(13);
   expect(await stored(page)).toHaveLength(1);
 
@@ -256,7 +256,7 @@ test("Auto save is shown off and greyed out, saying why", async ({ kept: page })
 });
 
 test("a change made in another tab is picked up on coming back to this one", async ({ kept: page, context }) => {
-  await openFile(page, "Fare.scenes.json", fare());
+  await openFile(page, "Fare.scenery", fare());
   await kept(page);
 
   const other = await context.newPage();
@@ -277,7 +277,7 @@ test("a change made in another tab is picked up on coming back to this one", asy
 
 test.describe("changed in another tab while you have changes here too", () => {
   test("asks; Keep mine keeps yours", async ({ kept: page }) => {
-    await openFile(page, "Fare.scenes.json", fare());
+    await openFile(page, "Fare.scenery", fare());
     await kept(page);
     await otherTab(page, { title: "Their title" });
     await addScene(page, "EXT. PIER - DAWN");
@@ -293,7 +293,7 @@ test.describe("changed in another tab while you have changes here too", () => {
   });
 
   test("Load the other tab's version replaces the board; Ctrl+Z brings yours back", async ({ kept: page }) => {
-    await openFile(page, "Fare.scenes.json", fare());
+    await openFile(page, "Fare.scenery", fare());
     await kept(page);
     await otherTab(page, { title: "Their title" });
     await addScene(page, "EXT. PIER - DAWN");

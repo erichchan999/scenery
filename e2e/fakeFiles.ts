@@ -48,7 +48,7 @@ export function install() {
   w.showSaveFilePicker = async (opts?: { suggestedName?: string }) => {
     ctl().suggested = opts?.suggestedName;
     if (ctl().cancel) throw cancelled();
-    const name = ctl().save ?? opts?.suggestedName ?? "Untitled.scenes.json";
+    const name = ctl().save ?? opts?.suggestedName ?? "Untitled.scenery";
     ctl().save = undefined;
     const h = await (await root()).getFileHandle(name, { create: true });
     // Like the real dialog: the chosen file starts out empty.
@@ -113,7 +113,7 @@ export const readFile = (page: Page, name: string) =>
 
 export const readBoard = async (page: Page, name: string) => JSON.parse(await readFile(page, name));
 
-export const SAMPLE_FILE = "The Last Fare.scenes.json";
+export const SAMPLE_FILE = "The Last Fare.scenery";
 
 /** Put the made-up sample board in a file and open it from the start screen, as you would with Open board…. */
 export async function openSampleBoard(page: Page, name = SAMPLE_FILE) {

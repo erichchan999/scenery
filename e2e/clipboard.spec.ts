@@ -128,7 +128,7 @@ test("copy from one board, paste into another", async ({ app: page, context }) =
   await page.keyboard.press("Control+c");
 
   const other = await context.newPage();
-  await loadSample(other, "Another board.scenes.json");
+  await loadSample(other, "Another board.scenery");
   await card(other, "c1").click();
   await other.keyboard.press("Control+v");
   const copy = other.locator(".timeline .card.selected");

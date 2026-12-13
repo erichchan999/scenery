@@ -27,6 +27,7 @@ import {
 } from "../files";
 import { printBeatSheet } from "../print";
 import { titleEditing } from "../dialogs";
+import { composing } from "./CardView";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
 const SAVE_AS_LABEL = downloadsOnly ? "Download a copy" : "Save As…";
@@ -135,6 +136,7 @@ export function BoardTitle() {
       defaultValue={title}
       size={Math.max(title.length, 8)}
       onKeyDown={(e) => {
+        if (composing(e)) return;
         if (e.key === "Enter") finish(true);
         else if (e.key === "Escape") {
           e.stopPropagation();

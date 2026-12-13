@@ -3,6 +3,7 @@ import type { Board } from "./model";
 import { updateCard } from "./ops";
 import {
   board,
+  boardToSave,
   canRedo,
   canUndo,
   colorSelection,
@@ -115,6 +116,15 @@ describe("creating", () => {
     expect(board.value.scratch[id]).toBeUndefined();
     expect(selection.value.size).toBe(0);
     expect(canUndo.value).toBe(false);
+  });
+
+  it("what gets saved leaves out a new card while it's still blank", () => {
+    const before = board.value;
+    const id = newScratchCard({ x: 0, y: 0 });
+    expect(boardToSave()).toEqual(before);
+    editChange((b) => updateCard(b, id, { heading: "N" }));
+    expect(boardToSave()).toBe(board.value);
+    expect(boardToSave().cards[id].heading).toBe("N");
   });
 
   it("creating and typing is one undo step", () => {

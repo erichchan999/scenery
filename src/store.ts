@@ -116,6 +116,18 @@ export function redo() {
   syncHistory();
 }
 
+/**
+ * The board as it should be written out (to the browser or a file). A new
+ * card that's still blank is left out: it's dropped if the edit ends that
+ * way, and closing the tab mid-edit mustn't leave it behind.
+ */
+export function boardToSave(): Board {
+  const b = board.value;
+  const id = group?.newId;
+  const card = id ? b.cards[id] : undefined;
+  return id && card && isBlank(card) ? removeItems(b, [id]) : b;
+}
+
 /** Replace the whole board (opening a file): forgets history and selection. */
 export function loadBoard(b: Board) {
   editing.value = null;
