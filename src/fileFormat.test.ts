@@ -116,6 +116,10 @@ describe("fileNameFromTitle", () => {
     expect(titleFromFileName(fileNameFromTitle("Heist"))).toBe("Heist");
   });
 
+  it("keeps a long name short without splitting a character in two", () => {
+    expect(fileNameFromTitle("a".repeat(119) + "🎬🎬")).toBe("a".repeat(119) + "🎬.scenery");
+  });
+
   it("is never empty", () => {
     expect(fileNameFromTitle("")).toBe("Untitled.scenery");
     expect(fileNameFromTitle("???")).toBe("Untitled.scenery");

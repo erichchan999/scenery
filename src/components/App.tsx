@@ -23,7 +23,11 @@ function finishTitle() {
 
 function onKeyDown(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey;
-  const key = e.key.toLowerCase();
+  // On a non-Latin layout Ctrl+S types "Ctrl+ы" (and on AZERTY Ctrl+0 is
+  // "Ctrl+à"): go by where the key is instead. Not with Alt: on Windows AltGr
+  // is Ctrl+Alt, and AltGr+S is how Polish types "ś".
+  const byPlace = mod && !e.altKey && !/^[a-z0-9]$/i.test(e.key) && /^(Key[A-Z]|Digit\d)$/.test(e.code);
+  const key = byPlace ? e.code.slice(-1).toLowerCase() : e.key.toLowerCase();
 
   // Dialogs have their own keys.
   if (dialogOpen()) {

@@ -172,6 +172,28 @@ test.describe("selection actions", () => {
     await expect(page.locator(".app")).toHaveAttribute("data-can-redo", "true");
   });
 
+  test("shortcuts work on a non-Latin keyboard layout too, by the key's place; AltGr still types", async ({ app: page }) => {
+    /** Press a key as a layout reports it; true if the app took it (prevented the browser's own). */
+    const press = (key: string, code: string, altKey = false) =>
+      page.evaluate(
+        ([key, code, altKey]) => !window.dispatchEvent(new KeyboardEvent("keydown", { key, code, ctrlKey: true, altKey, cancelable: true })),
+        [key, code, altKey] as const,
+      );
+    // Ctrl+Z on a Russian layout: the key says "я", its place is still Z.
+    await card(page, "c2").click();
+    await page.keyboard.press("Delete");
+    await expect(page.locator(".timeline .card")).toHaveCount(11);
+    await press("я", "KeyZ");
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+    await press("н", "KeyY");
+    await expect(page.locator(".timeline .card")).toHaveCount(11);
+    // Ctrl+0 (fit) on AZERTY, where that key types "à".
+    expect(await press("à", "Digit0")).toBe(true);
+    // AltGr+S is Ctrl+Alt+S on Windows, and types "ś" on a Polish layout: not Ctrl+S.
+    expect(await press("ś", "KeyS", true)).toBe(false);
+    expect(await press("đ", "KeyD", true)).toBe(false);
+  });
+
   test("colour swatches recolour the selection; undo restores", async ({ app: page }) => {
     await card(page, "c8").click();
     await expect(page.getByRole("button", { name: "No colour" })).toHaveAttribute("aria-pressed", "true");

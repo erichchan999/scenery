@@ -38,10 +38,10 @@ export function fileNameFromTitle(title: string): string {
   const base = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
     .replace(/\s+/g, " ")
-    .replace(/^[\s.]+|[\s.]+$/g, "")
-    .slice(0, 120)
-    .trim();
-  return (base || UNTITLED) + FILE_EXTENSION;
+    .replace(/^[\s.]+|[\s.]+$/g, "");
+  // By characters, not UTF-16 units: a cut mustn't split an emoji in two.
+  const short = Array.from(base).slice(0, 120).join("").trim();
+  return (short || UNTITLED) + FILE_EXTENSION;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
