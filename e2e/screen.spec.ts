@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test as base } from "@playwright/test";
-import { test, expect, box, timelineEndSpot } from "./fixtures";
+import { test, expect, box, cutFirstLines, timelineEndSpot } from "./fixtures";
 import { test as servedTest, loadSample } from "./fakeFiles";
 
 /** A spot in the scratch area with no card under it (top right). */
@@ -27,11 +27,8 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   expect(scene5.x).toBeLessThan(scene4.x);
 });
 
-test("sample sluglines show in full on every card", async ({ app: page }) => {
-  const clipped = await page.locator(".card .heading").evaluateAll((els) =>
-    els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
-  );
-  expect(clipped).toEqual([]);
+test("sample sluglines (each card's first line) show in full on every card", async ({ app: page }) => {
+  expect(await cutFirstLines(page)).toEqual([]);
 });
 
 test("scratch area shows its loose cards", async ({ app: page }) => {
@@ -83,8 +80,8 @@ test("middle-dragging pans the scratch area, even starting on a card", async ({ 
   // last text selected, which must not become a new card. (The browser keeps
   // it between tests, so without this the check below would depend on which
   // tests ran before this one.)
-  await page.locator('.timeline [data-card-id="c1"] .heading .text').dblclick();
-  await expect(page.locator(".timeline textarea.heading")).toBeFocused();
+  await page.locator('.timeline [data-card-id="c1"] .text').dblclick();
+  await expect(page.locator(".timeline textarea.edit")).toBeFocused();
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Escape");
   await expect(page.locator("textarea")).toHaveCount(0);
@@ -315,10 +312,9 @@ test("Fit doesn't count a card grown while it's edited, and leaves a timeline wi
   const fitted = (await pct.textContent())!;
   await pct.click();
 
-  // Typing a long summary into the last scene grows it past the bottom row; Ctrl+0 fits the rows as they are.
+  // Typing more into the last scene grows it past the bottom row; Ctrl+0 fits the rows as they are.
   await page.locator('.timeline [data-card-id="c12"]').dblclick();
-  await page.locator('.timeline [data-card-id="c12"] textarea.summary').focus();
-  await page.keyboard.press("End");
+  await page.keyboard.press("Control+End");
   await page.keyboard.type(" And then, line after line, everything else that happens on the long drive home.".repeat(3));
   const pane = await box(page, ".pane.timeline");
   await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 10);
@@ -364,7 +360,7 @@ servedTest("a new, empty board says how to begin", async ({ served: page }) => {
   await page.keyboard.type("INT. BANK - DAY");
   await page.keyboard.press("Escape");
   await expect(page.locator(".flow-empty")).toHaveCount(0);
-  await expect(page.locator(".timeline .card .heading .text")).toHaveText(["INT. BANK - DAY"]);
+  await expect(page.locator(".timeline .card .text")).toHaveText(["INT. BANK - DAY"]);
 });
 
 test("? opens the mouse and keyboard sheet; Esc closes it", async ({ app: page }) => {

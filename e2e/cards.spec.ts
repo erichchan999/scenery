@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box, timelineEndSpot } from "./fixtures";
+import { test, expect, box, firstLines, timelineEndSpot } from "./fixtures";
 
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
-const timelineHeadings = (page: Page) => page.locator(".timeline .card .heading .text").allTextContents();
+const C1 = "INT. TAXI - NIGHT\nRuth drives the empty city, listening to her late husband's voice notes.";
 const editingCard = (page: Page) => page.locator(".card.editing");
 const actLabels = (page: Page) => page.locator(".act-label");
 
@@ -24,27 +24,41 @@ test("after clicking a button, Enter edits the card selected with a box instead 
   await page.mouse.up();
   await expect(page.locator(".card.selected")).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-card-id="s1"] textarea.heading')).toBeFocused();
+  await expect(page.locator('[data-card-id="s1"] textarea.edit')).toBeFocused();
   await expect(pct).toHaveText("100%");
 });
 
 test.describe("creating", () => {
-  test("double-click the scratch area makes a card to type into", async ({ app: page }) => {
+  test("double-click the scratch area makes a card to type into; Enter starts a new line", async ({ app: page }) => {
     const spot = await emptyScratchSpot(page);
     await page.mouse.dblclick(spot.x, spot.y);
     await expect(page.locator(".scratch .card")).toHaveCount(6);
-    await expect(editingCard(page).locator("textarea.heading")).toBeFocused();
+    const field = editingCard(page).locator("textarea.edit");
+    await expect(field).toBeFocused();
 
     await page.keyboard.type("INT. BUS STATION - NIGHT");
     await page.keyboard.press("Enter");
-    await expect(editingCard(page).locator("textarea.summary")).toBeFocused();
     await page.keyboard.type("Ama buys a ticket she can't use.");
+    await expect(field).toHaveValue("INT. BUS STATION - NIGHT\nAma buys a ticket she can't use.");
     await page.keyboard.press("Escape");
 
     await expect(editingCard(page)).toHaveCount(0);
     const created = page.locator(".scratch .card.selected");
-    await expect(created.locator(".heading")).toHaveText("INT. BUS STATION - NIGHT");
-    await expect(created.locator(".summary")).toHaveText("Ama buys a ticket she can't use.");
+    const text = created.locator(".text");
+    expect(await text.textContent()).toBe("INT. BUS STATION - NIGHT\nAma buys a ticket she can't use.");
+    // The line break shows: the second line starts at the left, below the first.
+    const second = await text.evaluate((e) => {
+      const t = e.firstChild as Text;
+      const at = t.data.indexOf("\n") + 1;
+      const r = document.createRange();
+      r.setStart(t, at);
+      r.setEnd(t, at + 1);
+      const box = e.getBoundingClientRect();
+      const ch = r.getBoundingClientRect();
+      return { dx: ch.left - box.left, dy: ch.top - box.top, line: parseFloat(getComputedStyle(e).lineHeight) };
+    });
+    expect(second.dx).toBeCloseTo(0, 0);
+    expect(second.dy).toBeGreaterThanOrEqual(second.line - 1);
     // Centred on where you double-clicked.
     const b = (await created.boundingBox())!;
     expect(b.x + b.width / 2).toBeCloseTo(spot.x, 0);
@@ -64,12 +78,12 @@ test.describe("creating", () => {
     const spot = await timelineEndSpot(page);
     await page.mouse.dblclick(spot.x, spot.y);
     await expect(editingCard(page).locator(".num")).toHaveText("13");
-    await expect(editingCard(page).locator("textarea.heading")).toHaveAttribute("placeholder", "Heading");
-    await expect(editingCard(page).locator("textarea.summary")).toHaveAttribute("placeholder", "Summary");
+    await expect(editingCard(page).locator("textarea")).toHaveCount(1);
+    await expect(editingCard(page).locator("textarea.edit")).toHaveAttribute("placeholder", "Write something");
     await page.keyboard.type("EXT. CLIFF TOP - DAY");
     await page.keyboard.press("Control+Enter");
     await expect(page.locator(".timeline .card")).toHaveCount(13);
-    expect((await timelineHeadings(page)).at(-1)).toBe("EXT. CLIFF TOP - DAY");
+    expect((await firstLines(page)).at(-1)).toBe("EXT. CLIFF TOP - DAY");
   });
 
   test("double-click between two scenes inserts one there and renumbers", async ({ app: page }) => {
@@ -79,7 +93,7 @@ test.describe("creating", () => {
     await page.mouse.dblclick((c2.x + c2.width + c3.x) / 2, c2.y + c2.height / 2);
     await page.keyboard.type("INSERTED");
     await page.keyboard.press("Escape");
-    expect((await timelineHeadings(page))[2]).toBe("INSERTED");
+    expect((await firstLines(page))[2]).toBe("INSERTED");
     await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 13 }, (_, i) => String(i + 1)));
   });
 
@@ -93,58 +107,63 @@ test.describe("creating", () => {
 
 test.describe("editing", () => {
   test("click a selected card's text to edit; undo reverts the whole edit", async ({ app: page }) => {
-    const heading = card(page, "c1").locator(".heading .text");
-    await heading.click();
+    const text = card(page, "c1").locator(".text");
+    await text.click();
     await expect(card(page, "c1")).toHaveClass(/selected/);
     await expect(editingCard(page)).toHaveCount(0);
 
-    await heading.click();
-    const field = editingCard(page).locator("textarea.heading");
+    await text.click();
+    const field = editingCard(page).locator("textarea.edit");
     await expect(field).toBeFocused();
-    await page.keyboard.press("End");
+    await page.keyboard.press("Control+End");
     await page.keyboard.type(" (rev)");
     await page.keyboard.press("Escape");
-    await expect(card(page, "c1").locator(".heading .text")).toHaveText("INT. TAXI - NIGHT (rev)");
+    await expect(text).toHaveText(`${C1} (rev)`);
 
     await page.keyboard.press("Control+z");
-    await expect(card(page, "c1").locator(".heading .text")).toHaveText("INT. TAXI - NIGHT");
+    await expect(text).toHaveText(C1);
     await page.keyboard.press("Control+y");
-    await expect(card(page, "c1").locator(".heading .text")).toHaveText("INT. TAXI - NIGHT (rev)");
+    await expect(text).toHaveText(`${C1} (rev)`);
   });
 
-  test("double-clicking the summary edits the summary at that spot", async ({ app: page }) => {
-    await card(page, "c3").locator(".summary .text").dblclick();
-    const field = editingCard(page).locator("textarea.summary");
+  test("double-clicking a card's text edits it at that spot, and the text stays put", async ({ app: page }) => {
+    const text = card(page, "c3").locator(".text");
+    const before = (await text.boundingBox())!;
+    await text.dblclick();
+    const field = editingCard(page).locator("textarea.edit");
     await expect(field).toBeFocused();
     const caret = await field.evaluate((el: HTMLTextAreaElement) => el.selectionStart);
-    expect(caret).toBeGreaterThan(0);
-    expect(caret).toBeLessThan("Destination: the coast. Cash up front. Far too much cash.".length);
+    expect(caret).toBeGreaterThan("INT. TAXI - CONTINUOUS".length);
+    expect(caret).toBeLessThan("INT. TAXI - CONTINUOUS\nDestination: the coast. Cash up front. Far too much cash.".length);
+    const after = (await field.boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.y).toBeCloseTo(before.y, 0);
   });
 
   test("Enter edits the selected card; Delete while typing only deletes text", async ({ app: page }) => {
     await card(page, "c1").click();
     await page.keyboard.press("Enter");
-    await expect(editingCard(page).locator("textarea.heading")).toBeFocused();
+    await expect(editingCard(page).locator("textarea.edit")).toBeFocused();
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Delete");
     await expect(page.locator(".timeline .card")).toHaveCount(12);
     await page.keyboard.press("Escape");
-    await expect(card(page, "c1").locator(".heading .text")).toHaveText("INT. TAXI - NIGH");
+    await expect(card(page, "c1").locator(".text")).toHaveText(C1.slice(0, -1));
   });
 
   test("clicking another card finishes the edit", async ({ app: page }) => {
-    await card(page, "c1").locator(".heading .text").dblclick();
-    await page.keyboard.press("End");
+    await card(page, "c1").locator(".text").dblclick();
+    await page.keyboard.press("Control+End");
     await page.keyboard.type("!");
     await card(page, "c5").click();
     await expect(editingCard(page)).toHaveCount(0);
-    await expect(card(page, "c1").locator(".heading .text")).toHaveText("INT. TAXI - NIGHT!");
+    await expect(card(page, "c1").locator(".text")).toHaveText(`${C1}!`);
     await expect(card(page, "c5")).toHaveClass(/selected/);
   });
 
   test("a growing card covers its neighbours instead of pushing them", async ({ app: page }) => {
     const before = await box(page, '[data-card-id="c5"]');
-    await card(page, "c1").locator(".summary .text").dblclick();
+    await card(page, "c1").locator(".text").dblclick();
     await page.keyboard.press("Control+End");
     await page.keyboard.type("\nMore.\nAnd more.\nAnd more still.\nAnd yet more.");
     const editingBox = await box(page, ".card.editing");
@@ -159,12 +178,12 @@ test.describe("selection actions", () => {
     await card(page, "c2").click();
     await card(page, "c3").click({ modifiers: ["Shift"] });
     await expect(page.locator(".sel-count")).toHaveText("2 selected");
-    const original = await timelineHeadings(page);
+    const original = await firstLines(page);
 
     await page.keyboard.press("Delete");
     await expect(page.locator(".timeline .card")).toHaveCount(10);
     await page.keyboard.press("Control+z");
-    expect(await timelineHeadings(page)).toEqual(original);
+    expect(await firstLines(page)).toEqual(original);
     await page.keyboard.press("Control+y");
     await expect(page.locator(".timeline .card")).toHaveCount(10);
     await page.keyboard.press("Control+z");
@@ -208,8 +227,8 @@ test.describe("selection actions", () => {
     await card(page, "c1").click();
     await page.keyboard.press("Control+d");
     await expect(page.locator(".timeline .card")).toHaveCount(13);
-    const headings = await timelineHeadings(page);
-    expect(headings[1]).toBe(headings[0]);
+    const lines = await firstLines(page);
+    expect(lines[1]).toBe(lines[0]);
     await expect(page.locator(".timeline .card").nth(1)).toHaveClass(/selected/);
 
     const orig = await box(page, '[data-card-id="s1"]');

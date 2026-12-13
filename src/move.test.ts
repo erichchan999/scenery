@@ -5,7 +5,7 @@ import { timelineInsertion, type FlowItem } from "./dropTarget";
 
 const board = (): Board => ({
   title: "T",
-  cards: Object.fromEntries(["a", "b", "c", "d", "s", "t"].map((id) => [id, { heading: id, summary: "", color: null }])),
+  cards: Object.fromEntries(["a", "b", "c", "d", "s", "t"].map((id) => [id, { text: id, color: null }])),
   timeline: [
     { type: "divider", id: "d1", label: "Act I" },
     { type: "card", id: "a" },

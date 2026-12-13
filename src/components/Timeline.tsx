@@ -336,7 +336,7 @@ export function Timeline() {
 function ActBreak({ id, label }: { id: string; label: string }) {
   const target = editing.value?.id === id ? editing.value : null;
   const selected = selection.value.has(id);
-  const press = useSelectable(id, !!target, () => startEditing({ id, field: "label" }));
+  const press = useSelectable(id, !!target, () => startEditing({ id }));
   const input = useRef<HTMLInputElement>(null);
 
   // Focus before the next keystroke arrives (see CardEditor).
@@ -352,7 +352,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
       class={`act${selected ? " selected" : ""}${dragged ? " dragged" : ""}`}
       data-divider-id={id}
       {...press}
-      onDblClick={() => !target && startEditing({ id, field: "label" })}
+      onDblClick={() => !target && startEditing({ id })}
     >
       {target ? (
         <input

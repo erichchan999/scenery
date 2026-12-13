@@ -26,8 +26,8 @@ import {
 const fresh = (): Board => ({
   title: "T",
   cards: {
-    a: { heading: "A", summary: "", color: null },
-    b: { heading: "B", summary: "", color: null },
+    a: { text: "A", color: null },
+    b: { text: "B", color: null },
   },
   timeline: [
     { type: "card", id: "a" },
@@ -79,30 +79,30 @@ describe("undo and redo", () => {
 
 describe("editing", () => {
   it("makes all the typing in one edit a single undo step", () => {
-    startEditing({ id: "a", field: "heading" });
-    editChange((b) => updateCard(b, "a", { heading: "A1" }));
-    editChange((b) => updateCard(b, "a", { heading: "A12" }));
-    startEditing({ id: "a", field: "summary" });
-    editChange((b) => updateCard(b, "a", { summary: "S" }));
+    startEditing({ id: "a" });
+    editChange((b) => updateCard(b, "a", { text: "A1" }));
+    editChange((b) => updateCard(b, "a", { text: "A12" }));
+    startEditing({ id: "a", caret: 0 }); // clicking elsewhere in the card being edited
+    editChange((b) => updateCard(b, "a", { text: "0A12" }));
     stopEditing();
-    expect(board.value.cards.a).toMatchObject({ heading: "A12", summary: "S" });
+    expect(board.value.cards.a).toMatchObject({ text: "0A12" });
     undo();
-    expect(board.value.cards.a).toMatchObject({ heading: "A", summary: "" });
+    expect(board.value.cards.a).toMatchObject({ text: "A" });
     expect(canUndo.value).toBe(false);
   });
 
   it("an edit that changes nothing leaves no undo step", () => {
-    startEditing({ id: "a", field: "heading" });
+    startEditing({ id: "a" });
     stopEditing();
     expect(canUndo.value).toBe(false);
   });
 
   it("undo while editing finishes the edit first, then undoes it", () => {
-    startEditing({ id: "a", field: "heading" });
-    editChange((b) => updateCard(b, "a", { heading: "changed" }));
+    startEditing({ id: "a" });
+    editChange((b) => updateCard(b, "a", { text: "changed" }));
     undo();
     expect(editing.value).toBeNull();
-    expect(board.value.cards.a.heading).toBe("A");
+    expect(board.value.cards.a.text).toBe("A");
   });
 });
 
@@ -110,7 +110,7 @@ describe("creating", () => {
   it("a new card left blank disappears without an undo step", () => {
     const id = newScratchCard({ x: 0, y: 0 });
     expect(board.value.cards[id]).toBeDefined();
-    expect(editing.value).toMatchObject({ id, field: "heading" });
+    expect(editing.value).toMatchObject({ id });
     stopEditing();
     expect(board.value.cards[id]).toBeUndefined();
     expect(board.value.scratch[id]).toBeUndefined();
@@ -122,16 +122,16 @@ describe("creating", () => {
     const before = board.value;
     const id = newScratchCard({ x: 0, y: 0 });
     expect(boardToSave()).toEqual(before);
-    editChange((b) => updateCard(b, id, { heading: "N" }));
+    editChange((b) => updateCard(b, id, { text: "N" }));
     expect(boardToSave()).toBe(board.value);
-    expect(boardToSave().cards[id].heading).toBe("N");
+    expect(boardToSave().cards[id].text).toBe("N");
   });
 
   it("creating and typing is one undo step", () => {
     const id = newScratchCard({ x: 0, y: 0 });
-    editChange((b) => updateCard(b, id, { heading: "New" }));
+    editChange((b) => updateCard(b, id, { text: "New" }));
     stopEditing();
-    expect(board.value.cards[id].heading).toBe("New");
+    expect(board.value.cards[id].text).toBe("New");
     undo();
     expect(board.value.cards[id]).toBeUndefined();
   });
@@ -140,7 +140,7 @@ describe("creating", () => {
     selectOnly("a");
     const id = newTimelineCard();
     expect(order()).toEqual(["a", id, "b"]);
-    editChange((b) => updateCard(b, id, { heading: "x" }));
+    editChange((b) => updateCard(b, id, { text: "x" }));
     stopEditing();
     const first = newTimelineCard(0);
     expect(order()).toEqual([first, "a", id, "b"]);
@@ -150,7 +150,7 @@ describe("creating", () => {
     selectOnly("b");
     const id = newActBreak();
     expect(order()).toEqual(["a", id, "b"]);
-    expect(editing.value).toMatchObject({ id, field: "label", selectAll: true });
+    expect(editing.value).toMatchObject({ id, selectAll: true });
     stopEditing();
     expect(board.value.timeline[1]).toMatchObject({ type: "divider", label: "New section" });
   });

@@ -40,10 +40,34 @@ export async function timelineEndSpot(page: Page) {
   return { x: b.x + b.width + 80, y: b.y + b.height / 2 };
 }
 
-/** Double-click the end of the timeline and type a new scene's heading. */
-export async function addSceneAtEnd(page: Page, heading: string) {
+/** The first line of each timeline card's text (a scene's slugline, in the sample). */
+export const firstLines = (page: Page) =>
+  page.locator(".timeline .card").evaluateAll((els) => els.map((e) => (e.querySelector(".text")?.textContent ?? "").split("\n")[0]));
+
+/**
+ * Cards whose first line doesn't show in full (cut off by the card, or by
+ * the "…" after its last line).
+ */
+export const cutFirstLines = (page: Page) =>
+  page.locator(".card .text").evaluateAll((els) =>
+    els
+      .filter((e) => {
+        const text = e.firstChild as Text;
+        const end = text.data.indexOf("\n");
+        const line = document.createRange();
+        line.setStart(text, 0);
+        line.setEnd(text, end < 0 ? text.length : end);
+        const r = line.getBoundingClientRect();
+        const box = e.getBoundingClientRect();
+        return r.bottom > box.bottom + 1 || r.right > box.right + 1 || e.scrollWidth > e.clientWidth + 1;
+      })
+      .map((e) => e.textContent),
+  );
+
+/** Double-click the end of the timeline and type a new scene's text. */
+export async function addSceneAtEnd(page: Page, text: string) {
   const spot = await timelineEndSpot(page);
   await page.mouse.dblclick(spot.x, spot.y);
-  await page.keyboard.type(heading);
+  await page.keyboard.type(text);
   await page.keyboard.press("Escape");
 }

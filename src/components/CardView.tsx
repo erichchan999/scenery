@@ -82,37 +82,23 @@ export function CardView({ id, card, variant, number }: Props) {
   );
 }
 
-/** What's written on a card: heading (with scene number) and summary. */
+/** What's written on a card, with its scene number beside it in the timeline. */
 export function CardFace({ card, number }: { card: Card; number?: number }) {
   return (
-    <>
-      <h3 class="heading" title={card.heading}>
-        {number !== undefined && <span class="num">{number}</span>}
-        {card.heading ? <span class="text">{card.heading}</span> : <span class="placeholder">{UNTITLED}</span>}
-      </h3>
-      <p class="summary">
-        <span class="text">{card.summary}</span>
-      </p>
-    </>
+    <p class="body" title={card.text}>
+      {number !== undefined && <span class="num">{number}</span>}
+      {card.text ? <span class="text">{card.text}</span> : <span class="placeholder">{UNTITLED}</span>}
+    </p>
   );
 }
 
-/** Which field was clicked, and where in its text. */
+/** The card, with the caret where in its text was clicked (the end, if past it). */
 function editTargetAt(e: MouseEvent, id: string): EditTarget {
-  const cardEl = e.currentTarget as HTMLElement;
-  const heading = cardEl.querySelector(".heading")!;
-  let fieldEl = (e.target as Element).closest(".heading, .summary");
-  if (!fieldEl) {
-    // Clicked the card's empty space: below the heading means the summary.
-    fieldEl = e.clientY > heading.getBoundingClientRect().bottom ? cardEl.querySelector(".summary") : heading;
-  }
-  const field = fieldEl?.classList.contains("summary") ? "summary" : "heading";
-  const textEl = fieldEl?.querySelector(".text");
+  const textEl = (e.currentTarget as HTMLElement).querySelector(".text");
   const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
   const caret = range && textEl && textEl.contains(range.startContainer) ? range.startOffset : undefined;
-  return { id, field, caret };
+  return { id, caret };
 }
-
 
 /** Grow a textarea to fit its text. */
 function fit(el: HTMLTextAreaElement | null) {
@@ -122,74 +108,41 @@ function fit(el: HTMLTextAreaElement | null) {
 }
 
 function CardEditor({ id, card, target, number }: { id: CardId; card: Card; target: EditTarget; number?: number }) {
-  const headingRef = useRef<HTMLTextAreaElement>(null);
-  const summaryRef = useRef<HTMLTextAreaElement>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
 
-  useLayoutEffect(() => {
-    fit(headingRef.current);
-    fit(summaryRef.current);
-  });
+  useLayoutEffect(() => fit(ref.current));
 
   // Layout effect, not a plain effect: focus must land before the next
   // keystroke, or typing straight after creating a card loses letters.
   useLayoutEffect(() => {
-    const el = target.field === "summary" ? summaryRef.current : headingRef.current;
+    const el = ref.current;
     if (!el) return;
     el.focus();
     const at = target.caret ?? el.value.length;
     el.setSelectionRange(at, at);
-  }, [target.field, target.caret]);
-
-  // Leaving the card (not just moving between its two fields) finishes the edit.
-  const onBlur = (e: FocusEvent) => {
-    const next = e.relatedTarget as Node | null;
-    const cardEl = (e.currentTarget as HTMLElement).closest(".card");
-    if (next && cardEl?.contains(next)) return;
-    if (editing.value?.id === id) stopEditing();
-  };
+  }, [target]);
 
   return (
-    <>
-      <div class="heading-row">
-        {number !== undefined && <span class="num">{number}</span>}
-        <textarea
-          ref={headingRef}
-          class="heading edit"
-          rows={1}
-          value={card.heading}
-          placeholder="Heading"
-          aria-label="Heading"
-          onInput={(e) => editChange((b) => updateCard(b, id, { heading: e.currentTarget.value.replace(/\s*\n\s*/g, " ") }))}
-          onKeyDown={(e) => {
-            if (composing(e)) return;
-            if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
-              e.preventDefault();
-              stopEditing();
-            } else if (e.key === "Enter") {
-              e.preventDefault(); // headings are one line: Enter moves on to the summary
-              startEditing({ id, field: "summary" });
-            }
-          }}
-          onBlur={onBlur}
-        />
-      </div>
+    <div class="body">
+      {number !== undefined && <span class="num">{number}</span>}
       <textarea
-        ref={summaryRef}
-        class="summary edit"
-        rows={2}
-        value={card.summary}
-        placeholder="Summary"
-        aria-label="Summary"
-        onInput={(e) => editChange((b) => updateCard(b, id, { summary: e.currentTarget.value }))}
+        ref={ref}
+        class="edit"
+        rows={1}
+        value={card.text}
+        placeholder="Write something"
+        aria-label="Card text"
+        onInput={(e) => editChange((b) => updateCard(b, id, { text: e.currentTarget.value }))}
         onKeyDown={(e) => {
           if (composing(e)) return;
+          // Enter is a new line; Escape or Ctrl+Enter finishes.
           if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
             e.preventDefault();
             stopEditing();
           }
         }}
-        onBlur={onBlur}
+        onBlur={() => editing.value?.id === id && stopEditing()}
       />
-    </>
+    </div>
   );
 }

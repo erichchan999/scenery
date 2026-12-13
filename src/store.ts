@@ -33,10 +33,8 @@ export const timelineZoom = signal(1);
 /** Selected card and divider ids. */
 export const selection = signal<ReadonlySet<string>>(new Set());
 
-export type EditField = "heading" | "summary" | "label";
 export interface EditTarget {
   id: string;
-  field: EditField;
   /** Caret position to start at; end of the text if absent. */
   caret?: number;
   /** Select the whole text on start (used when naming a new act break). */
@@ -191,7 +189,7 @@ function pruneSelection() {
 
 export function startEditing(target: EditTarget) {
   if (editing.value?.id === target.id) {
-    editing.value = target; // moving between heading and summary of the same card
+    editing.value = target; // already editing it: just move the caret
     return;
   }
   stopEditing();
@@ -228,7 +226,7 @@ function createAndEdit(id: string, create: (b: Board) => Board, target: Omit<Edi
 
 export function newScratchCard(at: Point): CardId {
   const id = newId("card");
-  createAndEdit(id, (b) => addScratchCard(b, id, at), { field: "heading" }, true);
+  createAndEdit(id, (b) => addScratchCard(b, id, at), {}, true);
   return id;
 }
 
@@ -247,7 +245,7 @@ export function afterSelectedInTimeline(): number | null {
 /** New scene at a timeline position; by default after the selected timeline item, or at the end. */
 export function newTimelineCard(index = afterSelectedInTimeline() ?? board.value.timeline.length): CardId {
   const id = newId("card");
-  createAndEdit(id, (b) => addTimelineCard(b, id, index), { field: "heading" }, true);
+  createAndEdit(id, (b) => addTimelineCard(b, id, index), {}, true);
   return id;
 }
 
@@ -256,7 +254,7 @@ export function newActBreak(): string {
   const indexes = selectedTimelineIndexes();
   const index = indexes.length ? Math.min(...indexes) : board.value.timeline.length;
   const id = newId("divider");
-  createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { field: "label", selectAll: true }, false);
+  createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { selectAll: true }, false);
   return id;
 }
 

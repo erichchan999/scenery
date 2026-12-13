@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { test, expect, cutFirstLines } from "./fixtures";
 import { SERVED, test as servedTest } from "./fakeFiles";
 
 const html = (page: Page) => page.locator("html");
@@ -55,10 +55,7 @@ for (const name of ["Light", "Sketch"]) {
   test(`${name}: the sample's sluglines still show in full on every card`, async ({ app: page }) => {
     await pickTheme(page, name);
     await page.evaluate(() => document.fonts.ready);
-    const clipped = await page.locator(".card .heading").evaluateAll((els) =>
-      els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
-    );
-    expect(clipped).toEqual([]);
+    expect(await cutFirstLines(page)).toEqual([]);
   });
 }
 

@@ -7,10 +7,10 @@ import { clipToText, copyItems, parseClip, pasteIntoScratch, pasteIntoTimeline, 
 const board = (): Board => ({
   title: "T",
   cards: {
-    a: { heading: "INT. A", summary: "Sum A", color: "red" },
-    b: { heading: "INT. B", summary: "", color: null },
-    s: { heading: "Idea S", summary: "", color: "blue" },
-    t: { heading: "Idea T", summary: "", color: null },
+    a: { text: "INT. A\nSum A", color: "red" },
+    b: { text: "INT. B", color: null },
+    s: { text: "Idea S", color: "blue" },
+    t: { text: "Idea T", color: null },
   },
   timeline: [
     { type: "divider", id: "d1", label: "Act I" },
@@ -26,8 +26,8 @@ describe("copyItems", () => {
   it("copies in story order, with scratch positions", () => {
     expect(copyItems(board(), ["t", "a", "d1"])).toEqual([
       { type: "divider", label: "Act I" },
-      { type: "card", card: { heading: "INT. A", summary: "Sum A", color: "red" } },
-      { type: "card", card: { heading: "Idea T", summary: "", color: null }, at: { x: 300, y: 250 } },
+      { type: "card", card: { text: "INT. A\nSum A", color: "red" } },
+      { type: "card", card: { text: "Idea T", color: null }, at: { x: 300, y: 250 } },
     ]);
   });
 });
@@ -39,12 +39,17 @@ describe("clipboard formats", () => {
     expect(parseClip(serializeClip(items))).toEqual(items);
   });
 
+  it("reads a copy made before cards were one text: heading, then summary", () => {
+    const old = '{"format":"scenery-clip","version":1,"items":[{"type":"card","card":{"heading":"INT. A","summary":"Sum A","color":"red"}}]}';
+    expect(parseClip(old)).toEqual([{ type: "card", card: { text: "INT. A\nSum A", color: "red" } }]);
+  });
+
   it("ignores anything else, and repairs damaged items", () => {
     expect(parseClip("")).toBeNull();
     expect(parseClip("hello")).toBeNull();
     expect(parseClip('{"format":"other"}')).toBeNull();
-    expect(parseClip('{"format":"scenery-clip","items":[{"type":"card","card":{"heading":3,"color":"mauve"},"at":{"x":"no"}},{"type":"x"}]}')).toEqual([
-      { type: "card", card: { heading: "", summary: "", color: null } },
+    expect(parseClip('{"format":"scenery-clip","items":[{"type":"card","card":{"text":3,"color":"mauve"},"at":{"x":"no"}},{"type":"x"}]}')).toEqual([
+      { type: "card", card: { text: "", color: null } },
     ]);
   });
 
@@ -55,27 +60,27 @@ describe("clipboard formats", () => {
   it("plain text pastes back as the same cards and act breaks (without colours)", () => {
     expect(textToClip(clipToText(items))).toEqual([
       { type: "divider", label: "Act I" },
-      { type: "card", card: { heading: "INT. A", summary: "Sum A", color: null } },
-      { type: "card", card: { heading: "INT. B", summary: "", color: null } },
-      { type: "card", card: { heading: "Idea S", summary: "", color: null } },
+      { type: "card", card: { text: "INT. A\nSum A", color: null } },
+      { type: "card", card: { text: "INT. B", color: null } },
+      { type: "card", card: { text: "Idea S", color: null } },
     ]);
   });
 
-  it("plain text keeps a summary with blank lines in one card, and an unnamed act break", () => {
+  it("plain text keeps a card with blank lines in it as one card, and an unnamed act break", () => {
     const tricky: ClipItem[] = [
       { type: "divider", label: "" },
-      { type: "card", card: { heading: "INT. A", summary: "One\n\n  \nTwo\n", color: null } },
+      { type: "card", card: { text: "INT. A\nOne\n\n  \nTwo\n", color: null } },
     ];
     expect(textToClip(clipToText(tricky))).toEqual([
       { type: "divider", label: "" },
-      { type: "card", card: { heading: "INT. A", summary: "One\nTwo", color: null } },
+      { type: "card", card: { text: "INT. A\nOne\nTwo", color: null } },
     ]);
   });
 
   it("text from elsewhere: Windows line ends, extra blank lines, a single line", () => {
     expect(textToClip("EXT. ROOF - NIGHT\r\nThey argue.\r\n\r\n\r\n  INT. CAR - LATER  \r\n")).toEqual([
-      { type: "card", card: { heading: "EXT. ROOF - NIGHT", summary: "They argue.", color: null } },
-      { type: "card", card: { heading: "INT. CAR - LATER", summary: "", color: null } },
+      { type: "card", card: { text: "EXT. ROOF - NIGHT\nThey argue.", color: null } },
+      { type: "card", card: { text: "INT. CAR - LATER", color: null } },
     ]);
     expect(textToClip("   \n\n ")).toEqual([]);
   });
@@ -88,7 +93,7 @@ describe("pasteIntoTimeline", () => {
     expect(created).toHaveLength(2);
     expect(b.timeline.map((i) => i.id)).toEqual(["d1", "a", ...created, "b"]);
     expect(b.timeline[2]).toMatchObject({ type: "divider", label: "Act I" });
-    expect(b.cards[created[1]]).toEqual({ heading: "Idea S", summary: "", color: "blue" });
+    expect(b.cards[created[1]]).toEqual({ text: "Idea S", color: "blue" });
     expect(b.scratch[created[1]]).toBeUndefined();
     expect(b.cards.s).toBeDefined(); // the original stays
   });

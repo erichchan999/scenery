@@ -154,9 +154,9 @@ test.describe("Ctrl+A", () => {
   });
 
   test("while typing: selects the text, as usual", async ({ app: page }) => {
-    await card(page, "c1").locator(".heading .text").dblclick();
+    await card(page, "c1").locator(".text").dblclick();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("INT. NEW PLACE - DAY");
-    await expect(card(page, "c1").locator("textarea.heading")).toHaveValue("INT. NEW PLACE - DAY");
+    await expect(card(page, "c1").locator("textarea.edit")).toHaveValue("INT. NEW PLACE - DAY");
   });
 });

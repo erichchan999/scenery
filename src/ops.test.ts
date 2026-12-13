@@ -15,9 +15,9 @@ import {
 const board = (): Board => ({
   title: "T",
   cards: {
-    a: { heading: "A", summary: "", color: null },
-    b: { heading: "B", summary: "", color: "red" },
-    s: { heading: "S", summary: "loose", color: null },
+    a: { text: "A", color: null },
+    b: { text: "B", color: "red" },
+    s: { text: "S\nloose", color: null },
   },
   timeline: [
     { type: "divider", id: "d1", label: "Act I" },
@@ -33,7 +33,7 @@ describe("adding", () => {
   it("adds a scratch card at a point", () => {
     const b = addScratchCard(board(), "n", { x: 5, y: 6 });
     expect(b.scratch.n).toEqual({ x: 5, y: 6 });
-    expect(b.cards.n.heading).toBe("");
+    expect(b.cards.n.text).toBe("");
   });
 
   it("inserts timeline cards and dividers at an index, clamped", () => {
@@ -53,9 +53,9 @@ describe("adding", () => {
 describe("editing", () => {
   it("updates a card and returns the same board when nothing changed", () => {
     const b = board();
-    expect(updateCard(b, "a", { heading: "A2" }).cards.a.heading).toBe("A2");
-    expect(updateCard(b, "a", { heading: "A" })).toBe(b);
-    expect(updateCard(b, "missing", { heading: "x" })).toBe(b);
+    expect(updateCard(b, "a", { text: "A2" }).cards.a.text).toBe("A2");
+    expect(updateCard(b, "a", { text: "A" })).toBe(b);
+    expect(updateCard(b, "missing", { text: "x" })).toBe(b);
   });
 
   it("renames a divider", () => {
@@ -114,6 +114,6 @@ describe("duplicateItems", () => {
     const { board: b, created } = duplicateItems(board(), ["s"], newId);
     expect(created).toEqual(["card1"]);
     expect(b.scratch.card1).toEqual({ x: 10 + DUPLICATE_OFFSET, y: 20 + DUPLICATE_OFFSET });
-    expect(b.cards.card1.summary).toBe("loose");
+    expect(b.cards.card1.text).toBe("S\nloose");
   });
 });

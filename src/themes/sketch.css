@@ -56,7 +56,6 @@
   --card-line: #1e1e1e;
   --card-tint: 100%;
   --card-text: #1e1e1e;
-  --card-text-2: #3a3a40;
   --card-muted: #6f6f78;
   --swatch-edge: rgb(30 30 30 / 0.3);
 
@@ -124,13 +123,11 @@
 :root[data-theme="sketch"] .pane.timeline .card.editing { outline-width: calc(1.5px / var(--tl-zoom, 1)); outline-offset: 0; }
 :root[data-theme="sketch"] .ghost .card { box-shadow: none; filter: drop-shadow(0 12px 16px rgb(30 30 60 / 0.2)); }
 
-/* Virgil has one weight: no made-up bold or slant. Its capitals are wide, so
-   headings are a size smaller than you might expect: the longest usual
-   slugline line ("LAUNDROMAT - NIGHT") still fits a timeline card. */
-:root[data-theme="sketch"] .card .heading,
-:root[data-theme="sketch"] .card textarea.heading { font-size: 13px; font-weight: 400; line-height: 1.25; }
-:root[data-theme="sketch"] .card .summary,
-:root[data-theme="sketch"] .card textarea.summary { font-size: 12.5px; line-height: 1.3; }
+/* Virgil has one weight: no made-up bold or slant. Its lines sit closer, so
+   a card holds as many as in the other themes. */
+:root[data-theme="sketch"] .card .text,
+:root[data-theme="sketch"] .card .placeholder,
+:root[data-theme="sketch"] .card textarea.edit { line-height: 1.3; }
 :root[data-theme="sketch"] .card .placeholder,
 :root[data-theme="sketch"] .card textarea::placeholder { font-style: normal; }
 

@@ -143,7 +143,7 @@ test("New board: named straight away, saved as you go, and reopened after the pa
   await page.reload();
   await expect(reopen(page)).toContainText("Heist");
   await reopen(page).click();
-  await expect(page.locator(".timeline .card .heading")).toContainText(["INT. BANK - DAY"]);
+  await expect(page.locator(".timeline .card .text")).toContainText(["INT. BANK - DAY"]);
   await kept(page);
 });
 

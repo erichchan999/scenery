@@ -4,8 +4,8 @@
 import type { Board, Card, CardId, ColorName, Point } from "./model";
 import { clamp } from "./geometry";
 
-const BLANK_CARD: Card = { heading: "", summary: "", color: null };
-export const isBlank = (c: Card) => c.heading.trim() === "" && c.summary.trim() === "";
+const BLANK_CARD: Card = { text: "", color: null };
+export const isBlank = (c: Card) => c.text.trim() === "";
 
 export type NewId = (kind: "card" | "divider") => string;
 
@@ -49,7 +49,7 @@ export function updateCard(b: Board, id: CardId, patch: Partial<Card>): Board {
   const card = b.cards[id];
   if (!card) return b;
   const next = { ...card, ...patch };
-  if (next.heading === card.heading && next.summary === card.summary && next.color === card.color) return b;
+  if (next.text === card.text && next.color === card.color) return b;
   return { ...b, cards: { ...b.cards, [id]: next } };
 }
 

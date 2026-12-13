@@ -18,7 +18,7 @@ that off).
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
 | Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
 | Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
-| Card content | Heading (slugline or short title) + summary. Nothing else |
+| Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
@@ -62,18 +62,20 @@ that off).
   remembered in the file.
 
 ### Cards
-- Fixed size, like a real index card. Face shows the heading (bold, up to
-  two lines, scene number in front of it in the timeline) and the summary
-  (clipped to a few lines). While editing, the card grows to show all of it.
+- Fixed size, like a real index card. Face shows the card's text, line
+  breaks and all (scene number in front of it in the timeline), as many
+  lines as fit (5 in the timeline, 6 in the scratch area), then "…". There
+  is no separate heading: how to use the lines is up to you. While editing,
+  the card grows to show all of it.
 - Create: double-click empty space. In scratch the card appears centred
   there; in the timeline the scene goes in where you double-clicked (the
   same spot a drop there would choose: between two scenes, or after the
-  last). You're typing the heading straight away; the empty boxes just say
-  "Heading" and "Summary". A new card left completely empty is
-  dropped when you finish, with nothing to undo.
+  last). You're typing straight away; the empty card just says "Write
+  something". A new card left completely empty is dropped when you finish,
+  with nothing to undo.
 - Edit: click selects a card; click its text again (or double-click, or
-  press Enter) to edit in place, caret where you clicked. Enter in the
-  heading moves to the summary; Esc, Ctrl+Enter or clicking elsewhere
+  press Enter) to edit in place, caret where you clicked; the text doesn't
+  move. Enter starts a new line; Esc, Ctrl+Enter or clicking elsewhere
   finishes. The editing card grows over its neighbours, not pushing them.
 - Selection toolbar (top bar, appears when something is selected): colour
   swatches (8 colours + none), **Duplicate** (Ctrl+D), **Delete**.
@@ -91,7 +93,7 @@ that off).
   Act breaks only go into the timeline. A paste never lands exactly on top
   of a card already there. Copies can be pasted into another board (colour
   and layout come along), and into other programs as plain text: a
-  paragraph per card (heading line, then summary), act breaks as
+  paragraph per card (its lines, without blank ones), act breaks as
   `# Act II`. Plain text pasted onto a board becomes cards the same way.
   While typing in a card, these keys work on the text as usual.
 - Colour: pick from 8 swatches; the colour shows wherever the card is.
@@ -264,7 +266,7 @@ works, except what needs a file:
 - **Export** (Ctrl+P, or File → Export…) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
   **beat sheet**: the title, date and scene count, then each section with
-  its numbered scenes: colour dot, heading in bold, summary after it. Only
+  its numbered scenes: colour dot, then the card's text, line by line. Only
   the timeline prints, not the scratch area. 12 scenes fit easily on one
   page; a long story runs on, with margins on every page.
 - With no scenes in the timeline it says there's nothing to print.
@@ -300,11 +302,11 @@ the Auto save setting and the folder the file dialogs remember.
 ```json
 {
   "format": "scenery",
-  "version": 1,
+  "version": 2,
   "title": "Heist",
   "cards": {
-    "c1": { "heading": "INT. DINER - NIGHT", "summary": "Maya meets the fixer.", "color": "yellow" },
-    "c2": { "heading": "Rooftop idea", "summary": "", "color": null }
+    "c1": { "text": "INT. DINER - NIGHT\nMaya meets the fixer.", "color": "yellow" },
+    "c2": { "text": "Rooftop idea", "color": null }
   },
   "timeline": [
     { "type": "divider", "id": "d1", "label": "ACT I" },
@@ -314,6 +316,11 @@ the Auto save setting and the folder the file dialogs remember.
   "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1 }
 }
 ```
+
+A card is its `text` and `color`. Version 1 files gave a card a
+`heading` and a `summary` instead; they open with the heading as the
+text's first line and the summary after it, and are saved as version 2
+(which the app before this change can't open).
 
 `view` is where you were looking: `split` is the timeline's share of the
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's

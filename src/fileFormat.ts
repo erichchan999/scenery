@@ -8,7 +8,8 @@ import { DEFAULT_SPLIT, clampSplit, clampZoom } from "./geometry";
 import { APP_NAME } from "./appName";
 
 const FORMAT = "scenery";
-const VERSION = 1;
+/** 2: a card is one `text` (it was a `heading` and a `summary`), so the app before that can't open it. */
+const VERSION = 2;
 export const FILE_EXTENSION = ".scenery";
 
 /** View state saved alongside the board. */
@@ -72,6 +73,16 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 /**
+ * A card as saved, in a file or a copy on the clipboard. Version 1 gave a
+ * card a heading and a summary: they become its text's first line and the rest.
+ */
+export function readCard(c: Record<string, unknown>): Card {
+  const color = COLORS.includes(c.color as ColorName) ? (c.color as ColorName) : null;
+  const text = typeof c.text === "string" ? c.text : [str(c.heading), str(c.summary)].filter((part) => part.trim()).join("\n");
+  return { text, color };
+}
+
+/**
  * An id that's also the name of something every object has ("constructor",
  * "__proto__"...) would be mistaken for it when looking cards up. Such ids
  * get a "~" added, the same way everywhere, so references still match.
@@ -104,9 +115,7 @@ export function parseBoardFile(text: string): BoardFile {
 
   const cards: Record<string, Card> = {};
   for (const [raw, c] of Object.entries(isObject(data.cards) ? data.cards : {})) {
-    if (!isObject(c)) continue;
-    const color = COLORS.includes(c.color as ColorName) ? (c.color as ColorName) : null;
-    cards[safeId(raw)] = { heading: str(c.heading), summary: str(c.summary), color };
+    if (isObject(c)) cards[safeId(raw)] = readCard(c);
   }
 
   // Each card in at most one place; unknown references dropped.

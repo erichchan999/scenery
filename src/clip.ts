@@ -4,8 +4,9 @@
 // pasting into this or another board) and plain text (for pasting into
 // anything else). Plain text pasted onto a board becomes cards too.
 
-import { COLORS, SCRATCH_CARD, UNTITLED, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
+import { SCRATCH_CARD, UNTITLED, type Board, type Card, type Point, type TimelineItem } from "./model";
 import { CASCADE_STEP, clampIndex, orderedDragIds, uniqueIds, type NewId } from "./ops";
+import { readCard } from "./fileFormat";
 
 /** Clipboard type for our own format. */
 export const CLIP_TYPE = "application/x-scenery";
@@ -25,7 +26,8 @@ export function copyItems(b: Board, ids: Iterable<string>): ClipItem[] {
   });
 }
 
-export const serializeClip = (items: ClipItem[]) => JSON.stringify({ format: CLIP_FORMAT, version: 1, items });
+/** 2: a card is one `text`, as in board files (see readCard). */
+export const serializeClip = (items: ClipItem[]) => JSON.stringify({ format: CLIP_FORMAT, version: 2, items });
 
 /** Our own clipboard format back into items; null if it isn't ours or is damaged. */
 export function parseClip(text: string): ClipItem[] | null {
@@ -44,22 +46,20 @@ export function parseClip(text: string): ClipItem[] | null {
     const i = raw as { type?: unknown; card?: Record<string, unknown>; at?: { x?: unknown; y?: unknown }; label?: unknown };
     if (i?.type === "divider") return [{ type: "divider", label: str(i.label) }];
     if (i?.type !== "card" || typeof i.card !== "object" || !i.card) return [];
-    const color = COLORS.includes(i.card.color as ColorName) ? (i.card.color as ColorName) : null;
-    const card: Card = { heading: str(i.card.heading), summary: str(i.card.summary), color };
+    const card = readCard(i.card);
     return [i.at && num(i.at.x) && num(i.at.y) ? { type: "card", card, at: { x: i.at.x as number, y: i.at.y as number } } : { type: "card", card }];
   });
 }
 
 /**
- * Plain text: one paragraph per card (heading line, then summary), act
- * breaks as "# Act II". Readable anywhere, and pastes back as the same cards.
+ * Plain text: one paragraph per card, act breaks as "# Act II". Readable
+ * anywhere, and pastes back as the same cards.
  */
 export function clipToText(items: ClipItem[]): string {
   const blocks = items.map((i) => {
     if (i.type === "divider") return `# ${i.label}`.trimEnd();
-    // A blank line would end the card's paragraph, so the summary has none.
-    const summary = i.card.summary.split("\n").filter((line) => line.trim()).join("\n");
-    return [i.card.heading || UNTITLED, summary].filter(Boolean).join("\n");
+    // A blank line would end the card's paragraph, so it has none.
+    return i.card.text.split("\n").filter((line) => line.trim()).join("\n") || UNTITLED;
   });
   return blocks.join("\n\n") + "\n";
 }
@@ -71,10 +71,10 @@ export function textToClip(text: string): ClipItem[] {
     .map((block) => block.trim())
     .filter(Boolean)
     .map((block): ClipItem => {
-      const [first, ...rest] = block.split("\n").map((line) => line.trim());
+      const lines = block.split("\n").map((line) => line.trim());
       // "# Act II" is an act break; a bare "#" is one without a name.
-      if (rest.length === 0 && /^#+(\s|$)/.test(first)) return { type: "divider", label: first.replace(/^#+\s*/, "") };
-      return { type: "card", card: { heading: first, summary: rest.filter(Boolean).join("\n"), color: null } };
+      if (lines.length === 1 && /^#+(\s|$)/.test(lines[0])) return { type: "divider", label: lines[0].replace(/^#+\s*/, "") };
+      return { type: "card", card: { text: lines.join("\n"), color: null } };
     });
 }
 

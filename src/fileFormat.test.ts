@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BoardFileError, DEFAULT_VIEW, emptyBoard, fileNameFromTitle, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
 import { sampleBoard } from "./sample";
 
-const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 1, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
+const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 2, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
 
 describe("serialize / parseBoardFile", () => {
   it("round-trips a board and its view", () => {
@@ -15,7 +15,7 @@ describe("serialize / parseBoardFile", () => {
 
   it("writes readable JSON with the format marker first", () => {
     const text = serialize(emptyBoard("Heist"), DEFAULT_VIEW);
-    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 1,\n  "title": "Heist"')).toBe(true);
+    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 2,\n  "title": "Heist"')).toBe(true);
   });
 });
 
@@ -38,14 +38,14 @@ describe("parseBoardFile refuses what isn't a board", () => {
 
 describe("parseBoardFile repairs small problems without losing cards", () => {
   it("fills in missing card fields and drops unknown colours", () => {
-    const { board } = parseBoardFile(file({ cards: { a: { heading: 5, color: "chartreuse" } }, timeline: [{ type: "card", id: "a" }] }));
-    expect(board.cards.a).toEqual({ heading: "", summary: "", color: null });
+    const { board } = parseBoardFile(file({ cards: { a: { text: 5, color: "chartreuse" } }, timeline: [{ type: "card", id: "a" }] }));
+    expect(board.cards.a).toEqual({ text: "", color: null });
   });
 
   it("drops timeline entries for missing cards and duplicates", () => {
     const { board } = parseBoardFile(
       file({
-        cards: { a: { heading: "A" } },
+        cards: { a: { text: "A" } },
         timeline: [{ type: "card", id: "a" }, { type: "card", id: "ghost" }, { type: "card", id: "a" }, { type: "divider", id: "d", label: "Act" }, "junk"],
       }),
     );
@@ -82,7 +82,7 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
   it("loads ids that are names every object has, without mixing them up", () => {
     const { board } = parseBoardFile(
       file({
-        cards: { ["__proto__"]: { heading: "P" }, constructor: { heading: "C" } },
+        cards: { ["__proto__"]: { text: "P" }, constructor: { text: "C" } },
         timeline: [{ type: "divider", id: "toString", label: "Act" }, { type: "card", id: "__proto__" }, { type: "card", id: "valueOf" }],
         scratch: { constructor: { x: 1, y: 2 } },
       }),
@@ -92,8 +92,19 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
       { type: "card", id: "__proto__~" },
     ]);
     expect(Object.keys(board.cards).sort()).toEqual(["__proto__~", "constructor~"]);
-    expect(board.cards["__proto__~"].heading).toBe("P");
+    expect(board.cards["__proto__~"].text).toBe("P");
     expect(board.scratch).toEqual({ "constructor~": { x: 1, y: 2 } });
+  });
+
+  it("opens a version 1 board, its cards' headings and summaries as their text", () => {
+    const { board } = parseBoardFile(
+      file({
+        version: 1,
+        cards: { a: { heading: "INT. A", summary: "One\nTwo", color: "red" }, b: { heading: "Idea", summary: "" }, c: { heading: "  ", summary: "Note" } },
+        scratch: { a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, c: { x: 0, y: 0 } },
+      }),
+    );
+    expect(board.cards).toEqual({ a: { text: "INT. A\nOne\nTwo", color: "red" }, b: { text: "Idea", color: null }, c: { text: "Note", color: null } });
   });
 
   it("names an untitled board", () => {

@@ -2,6 +2,7 @@ import type { Board, Card, TimelineItem } from "./model";
 
 // A made-up board for the tests. Not part of the app: nothing the app ships imports it.
 
+// Each card: its first line, then the rest of its text.
 const scenes: [string, string, Card["color"]][] = [
   ["INT. TAXI - NIGHT", "Ruth drives the empty city, listening to her late husband's voice notes.", "yellow"],
   ["EXT. 24-HOUR LAUNDROMAT - NIGHT", "A soaked teenager flags her down, clutching a duffel bag she won't let go of.", "green"],
@@ -30,14 +31,14 @@ const actBreaks: Record<number, string> = { 0: "Act I", 4: "Act II", 9: "Act III
 export function sampleBoard(): Board {
   const cards: Board["cards"] = {};
   const timeline: TimelineItem[] = [];
-  scenes.forEach(([heading, summary, color], i) => {
+  scenes.forEach(([first, rest, color], i) => {
     if (actBreaks[i]) timeline.push({ type: "divider", id: `d${i}`, label: actBreaks[i] });
-    cards[`c${i + 1}`] = { heading, summary, color };
+    cards[`c${i + 1}`] = { text: `${first}\n${rest}`, color };
     timeline.push({ type: "card", id: `c${i + 1}` });
   });
   const scratch: Board["scratch"] = {};
-  loose.forEach(([heading, summary, color, x, y], i) => {
-    cards[`s${i + 1}`] = { heading, summary, color };
+  loose.forEach(([first, rest, color, x, y], i) => {
+    cards[`s${i + 1}`] = { text: `${first}\n${rest}`, color };
     scratch[`s${i + 1}`] = { x, y };
   });
   return { title: "The Last Fare", cards, timeline, scratch };

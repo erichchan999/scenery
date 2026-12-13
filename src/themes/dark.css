@@ -44,7 +44,6 @@
   --card-line: #31363f;
   --card-tint: 9%;          /* how much of the card's colour shows in its background */
   --card-text: var(--text);
-  --card-text-2: #b9bfc8;   /* the summary */
   --card-muted: var(--muted);
   --swatch-edge: transparent;
 

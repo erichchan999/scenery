@@ -98,8 +98,8 @@ test("New board starts Untitled with no file; Ctrl+S asks where to save it, then
   await saved(page, "Heist.scenery");
   const file = await readBoard(page, "Heist.scenery");
   expect(Object.values(file.cards)).toEqual([
-    { heading: "INT. BANK - DAY", summary: "", color: null },
-    { heading: "EXT. ALLEY - NIGHT", summary: "", color: null },
+    { text: "INT. BANK - DAY", color: null },
+    { text: "EXT. ALLEY - NIGHT", color: null },
   ]);
   expect(file.timeline).toHaveLength(2);
 });
@@ -353,7 +353,7 @@ test("reopening after the page was closed: one permission click, then carry on",
   await expect(reopenButton(page)).toContainText("Heist.scenery");
   await reopenButton(page).click();
   await expect(page.locator(".timeline .card")).toHaveCount(1);
-  await expect(page.locator(".timeline .card .heading")).toContainText("INT. BANK - DAY");
+  await expect(page.locator(".timeline .card .text")).toContainText("INT. BANK - DAY");
   expect((await getControls(page)).requests).toBe(1);
 
   await addScene(page, "EXT. ALLEY - NIGHT");
@@ -572,7 +572,7 @@ test.describe("the board is open in two tabs", () => {
     await expect(banner).toContainText("Heist was changed in another tab");
     await expect(banner).toContainText("Changes here are on hold until you choose.");
     await banner.getByRole("button", { name: "Load the other tab's version" }).click();
-    await expect(page.locator(".timeline .card .heading")).toContainText(["INT. BANK - DAY"]);
+    await expect(page.locator(".timeline .card .text")).toContainText(["INT. BANK - DAY"]);
     await expect(banner).toHaveCount(0);
 
     await addScene(other, "INT. VAULT - NIGHT");
@@ -583,7 +583,7 @@ test.describe("the board is open in two tabs", () => {
     await expect(banner).toHaveCount(0);
     await kept(page);
     await other.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(other.locator(".timeline .card .heading")).toContainText(["EXT. ALLEY - NIGHT"]);
+    await expect(other.locator(".timeline .card .text")).toContainText(["EXT. ALLEY - NIGHT"]);
     expect(otherErrors, "no errors in the other tab").toEqual([]);
   });
 });

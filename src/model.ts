@@ -6,8 +6,8 @@ export const COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purp
 export type ColorName = (typeof COLORS)[number];
 
 export interface Card {
-  heading: string;
-  summary: string;
+  /** What's written on it, line breaks and all. */
+  text: string;
   color: ColorName | null;
 }
 
@@ -40,7 +40,7 @@ export const TIMELINE_CARD = { w: 176, h: 112 };
 /** Space between cards in the timeline. */
 export const TIMELINE_GAP = 10;
 
-/** What an empty board title or card heading shows as. */
+/** What an empty board title, or a card with nothing written on it, shows as. */
 export const UNTITLED = "Untitled";
 
 /** What an act break with no name shows as. */

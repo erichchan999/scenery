@@ -126,7 +126,7 @@ const file = (name: string, content = "") => new FakeFile(name, content) as Fake
 const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6 }));
 const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1 });
 
-const heading = (text: string) => change((b) => updateCard(b, "c1", { heading: text }));
+const write = (text: string) => change((b) => updateCard(b, "c1", { text }));
 const retitle = (title: string) => change((b) => ({ ...b, title }));
 async function waitForAutosave() {
   await vi.advanceTimersByTimeAsync(SAVE_DELAY);
@@ -242,13 +242,13 @@ describe("open", () => {
     f.grantOnRequest = false;
     await openHandle(f);
     expect(problem.value).toMatchObject({ place: "file", kind: "permission" });
-    heading("Changed");
+    write("Changed");
     await waitForAutosave();
     expect(f.writes).toBe(0);
     expect(hasUnsavedChanges()).toBe(false); // kept in the browser meanwhile
     f.grantOnRequest = true;
     await allowSaving();
-    expect(f.board.cards.c1.heading).toBe("Changed");
+    expect(f.board.cards.c1.text).toBe("Changed");
     expect(problem.value).toBeNull();
   });
 
@@ -256,12 +256,12 @@ describe("open", () => {
     setAutoSave(false);
     const f = sampleFile();
     await openHandle(f);
-    heading("Kept here");
+    write("Kept here");
     await waitForAutosave();
     await closeBoard();
     await openHandle(f);
     expect(await listKept()).toHaveLength(1);
-    expect(board.value.cards.c1.heading).toBe("Kept here");
+    expect(board.value.cards.c1.text).toBe("Kept here");
     expect(saveState.value).toBe("pending");
   });
 });
@@ -288,16 +288,16 @@ describe("opening a board kept here", () => {
     setAutoSave(false);
     const f = sampleFile();
     await openHandle(f);
-    heading("Kept");
+    write("Kept");
     await waitForAutosave();
     await reload();
     expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, name: "Fare.scenery" });
     await reopen();
-    expect(board.value.cards.c1.heading).toBe("Kept");
+    expect(board.value.cards.c1.text).toBe("Kept");
     expect(saveState.value).toBe("pending");
     expect(f.writes).toBe(0);
     await save(true); // Ctrl+S
-    expect(f.board.cards.c1.heading).toBe("Kept");
+    expect(f.board.cards.c1.text).toBe("Kept");
     expect(saveState.value).toBe("saved");
   });
 
@@ -315,12 +315,12 @@ describe("opening a board kept here", () => {
     setAutoSave(false);
     const f = sampleFile();
     await openHandle(f);
-    heading("Mine");
+    write("Mine");
     await waitForAutosave();
     await reload();
     f.outside(theirs());
     await reopen();
-    expect(board.value.cards.c1.heading).toBe("Mine");
+    expect(board.value.cards.c1.text).toBe("Mine");
     expect(problem.value).toMatchObject({ place: "file", kind: "conflict" });
   });
 
@@ -399,20 +399,20 @@ describe("closing the board", () => {
     const f = sampleFile();
     await openHandle(f);
     const disk = slowDisk(f);
-    heading("On the way out");
+    write("On the way out");
     retitle("Heist"); // not kept yet: the list shows it all the same
     const closing = closeBoard();
     await vi.advanceTimersByTimeAsync(0);
     expect(screen.value).toBe("start");
     expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, title: "Heist", name: "Fare.scenery" });
-    expect(f.board.cards.c1.heading).not.toBe("On the way out");
+    expect(f.board.cards.c1.text).not.toBe("On the way out");
 
     disk.finish();
     await closing;
-    expect(f.board.cards.c1.heading).toBe("On the way out");
+    expect(f.board.cards.c1.text).toBe("On the way out");
     expect(keptBoards.value[0]).toMatchObject({ id: lastOpened.value, inFile: true });
     await reopen();
-    expect(board.value.cards.c1.heading).toBe("On the way out");
+    expect(board.value.cards.c1.text).toBe("On the way out");
     expect(saveState.value).toBe("saved");
     expect(problem.value).toBeNull();
   });
@@ -421,7 +421,7 @@ describe("closing the board", () => {
     const f = sampleFile();
     await openHandle(f);
     const disk = slowDisk(f);
-    heading("Once");
+    write("Once");
     const first = closeBoard();
     const second = closeBoard();
     await vi.advanceTimersByTimeAsync(0);
@@ -436,7 +436,7 @@ describe("closing the board", () => {
     const f = sampleFile();
     await openHandle(f);
     const disk = slowDisk(f);
-    heading("Not lost");
+    write("Not lost");
     const closing = closeBoard();
     await vi.advanceTimersByTimeAsync(0);
     const opening = reopen();
@@ -444,7 +444,7 @@ describe("closing the board", () => {
     disk.finish();
     await Promise.all([closing, opening]);
     expect(screen.value).toBe("board");
-    expect(board.value.cards.c1.heading).toBe("Not lost");
+    expect(board.value.cards.c1.text).toBe("Not lost");
     expect(fileName.value).toBe("Fare.scenery");
     expect(problem.value).toBeNull();
     await idle();
@@ -484,7 +484,7 @@ describe("closing the board", () => {
     await openHandle(f);
     setAutoSave(true);
     const disk = slowDisk(f);
-    heading("Unsaved");
+    write("Unsaved");
     const closing = closeBoard();
     await vi.advanceTimersByTimeAsync(0);
     expect(screen.value).toBe("start");
@@ -499,7 +499,7 @@ describe("closing the board", () => {
     await Promise.all([closing, opening]);
     expect(ask).toHaveBeenCalledOnce();
     expect(screen.value).toBe("board");
-    expect(board.value.cards.c1.heading).toBe("Unsaved");
+    expect(board.value.cards.c1.text).toBe("Unsaved");
   });
 });
 
@@ -507,20 +507,20 @@ describe("autosave to the file", () => {
   it("writes a moment after the last change, once for a burst of changes", async () => {
     const f = sampleFile();
     await openHandle(f);
-    heading("A");
-    heading("AB");
+    write("A");
+    write("AB");
     expect(saveState.value).toBe("pending");
     expect(hasUnsavedChanges()).toBe(true);
     await vi.advanceTimersByTimeAsync(SAVE_DELAY - 100);
-    heading("ABC");
+    write("ABC");
     await vi.advanceTimersByTimeAsync(SAVE_DELAY - 100);
     expect(f.writes).toBe(0);
     await waitForAutosave();
     expect(f.writes).toBe(1);
-    expect(f.board.cards.c1.heading).toBe("ABC");
+    expect(f.board.cards.c1.text).toBe("ABC");
     expect(saveState.value).toBe("saved");
     expect(hasUnsavedChanges()).toBe(false);
-    expect(parseBoardFile((await keptNow()).text).board.cards.c1.heading).toBe("ABC");
+    expect(parseBoardFile((await keptNow()).text).board.cards.c1.text).toBe("ABC");
   });
 
   it("saves the view too, but panning alone isn't worth a warning on close", async () => {
@@ -537,16 +537,16 @@ describe("autosave to the file", () => {
   it("Ctrl+S writes straight away", async () => {
     const f = sampleFile();
     await openHandle(f);
-    heading("Now");
+    write("Now");
     await save(true);
-    expect(f.board.cards.c1.heading).toBe("Now");
+    expect(f.board.cards.c1.text).toBe("Now");
   });
 
   it("with Auto save off, changes are kept here but wait for Ctrl+S; turning it on saves them", async () => {
     setAutoSave(false);
     const f = sampleFile();
     await openHandle(f);
-    heading("Later");
+    write("Later");
     await waitForAutosave();
     expect(f.writes).toBe(0);
     expect(saveState.value).toBe("pending");
@@ -554,7 +554,7 @@ describe("autosave to the file", () => {
     expect(hasUnsavedChanges()).toBe(false);
     setAutoSave(true);
     await waitForAutosave();
-    expect(f.board.cards.c1.heading).toBe("Later");
+    expect(f.board.cards.c1.text).toBe("Later");
     expect(changedSinceSave.value).toBe(false);
   });
 
@@ -562,15 +562,15 @@ describe("autosave to the file", () => {
     setAutoSave(false);
     const f = sampleFile();
     await openHandle(f);
-    heading("Draft");
+    write("Draft");
     await waitForAutosave();
     await loadFileVersion();
-    expect(board.value.cards.c1.heading).toBe(sampleBoard().cards.c1.heading);
+    expect(board.value.cards.c1.text).toBe(sampleBoard().cards.c1.text);
     expect(saveState.value).toBe("saved");
     await waitForAutosave();
     expect(parseBoardFile((await keptNow()).text).board).toEqual(sampleBoard());
     undo();
-    expect(board.value.cards.c1.heading).toBe("Draft");
+    expect(board.value.cards.c1.text).toBe("Draft");
   });
 });
 
@@ -579,7 +579,7 @@ describe("file changed outside", () => {
     const f = sampleFile();
     await openHandle(f);
     f.outside(theirs());
-    heading("Mine");
+    write("Mine");
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "file", kind: "conflict" });
     expect(saveState.value).toBe("stopped");
@@ -591,10 +591,10 @@ describe("file changed outside", () => {
     const f = sampleFile();
     await openHandle(f);
     f.outside(theirs());
-    heading("Mine");
+    write("Mine");
     await waitForAutosave();
     await keepMine();
-    expect(f.board.cards.c1.heading).toBe("Mine");
+    expect(f.board.cards.c1.text).toBe("Mine");
     expect(f.board.title).toBe("The Last Fare");
     expect(problem.value).toBeNull();
   });
@@ -603,18 +603,18 @@ describe("file changed outside", () => {
     const f = sampleFile();
     await openHandle(f);
     f.outside(theirs());
-    heading("Mine");
+    write("Mine");
     await waitForAutosave();
     await loadFileVersion();
     expect(board.value.title).toBe("Theirs");
-    expect(board.value.cards.c1.heading).not.toBe("Mine");
+    expect(board.value.cards.c1.text).not.toBe("Mine");
     expect(problem.value).toBeNull();
     await waitForAutosave();
     expect(f.writes).toBe(0); // nothing new to write
     undo();
-    expect(board.value.cards.c1.heading).toBe("Mine");
+    expect(board.value.cards.c1.text).toBe("Mine");
     await waitForAutosave();
-    expect(f.board.cards.c1.heading).toBe("Mine");
+    expect(f.board.cards.c1.text).toBe("Mine");
   });
 
   it("with nothing unsaved here: takes the file's version quietly", async () => {
@@ -702,7 +702,7 @@ describe("when writing fails", () => {
     const f = sampleFile();
     await openHandle(f);
     f.gone = true;
-    heading("X");
+    write("X");
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "file", kind: "missing" });
     expect(hasUnsavedChanges()).toBe(false); // kept in the browser
@@ -712,12 +712,12 @@ describe("when writing fails", () => {
     const f = sampleFile();
     await openHandle(f);
     f.failNext = new DOMException("disk full", "QuotaExceededError");
-    heading("X");
+    write("X");
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "file", kind: "error" });
     expect(problem.value?.message).toMatch(/disk full/);
     await retrySave();
-    expect(f.board.cards.c1.heading).toBe("X");
+    expect(f.board.cards.c1.text).toBe("X");
     expect(saveState.value).toBe("saved");
   });
 
@@ -746,10 +746,10 @@ describe("when the browser can't keep changes but the board has a file", () => {
     const f = sampleFile();
     await openHandle(f);
     db.fail = new DOMException("full", "QuotaExceededError");
-    heading("Still saved");
+    write("Still saved");
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "browser", kind: "error" });
-    expect(f.board.cards.c1.heading).toBe("Still saved");
+    expect(f.board.cards.c1.text).toBe("Still saved");
     expect(saveState.value).toBe("saved");
     expect(hasUnsavedChanges()).toBe(false);
   });
@@ -757,26 +757,26 @@ describe("when the browser can't keep changes but the board has a file", () => {
   it("the board removed here meanwhile: a save to the file that was waiting still happens", async () => {
     const f = sampleFile();
     await openHandle(f);
-    heading("Edited");
+    write("Edited");
     await removeKept(lastOpened.value!);
     await checkOutside(); // coming back to the page finds it gone
     expect(problem.value).toMatchObject({ place: "browser", kind: "missing" });
     await waitForAutosave();
-    expect(f.board.cards.c1.heading).toBe("Edited");
+    expect(f.board.cards.c1.text).toBe("Edited");
   });
 
   it("a clash with another tab holds the file too, until you choose", async () => {
     const f = sampleFile();
     await openHandle(f);
     await otherTab("Theirs");
-    heading("Mine");
+    write("Mine");
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "browser", kind: "conflict" });
     expect(f.writes).toBe(0);
     expect(saveState.value).toBe("stopped");
     await keepMineHere();
     await waitForAutosave();
-    expect(f.board.cards.c1.heading).toBe("Mine");
+    expect(f.board.cards.c1.text).toBe("Mine");
   });
 });
 
@@ -784,16 +784,16 @@ describe("Save As", () => {
   it("writes a copy and carries on in the copy; the original stays as it was", async () => {
     const original = sampleFile("Fare.scenery");
     await openHandle(original);
-    heading("Draft 1");
+    write("Draft 1");
     await save(true);
     const copy = file("Fare draft2.scenery");
     await saveAsHandle(copy);
     expect(fileName.value).toBe("Fare draft2.scenery");
-    expect(copy.board.cards.c1.heading).toBe("Draft 1");
-    heading("Draft 2");
+    expect(copy.board.cards.c1.text).toBe("Draft 1");
+    write("Draft 2");
     await waitForAutosave();
-    expect(copy.board.cards.c1.heading).toBe("Draft 2");
-    expect(original.board.cards.c1.heading).toBe("Draft 1");
+    expect(copy.board.cards.c1.text).toBe("Draft 2");
+    expect(original.board.cards.c1.text).toBe("Draft 1");
     expect(await listKept()).toMatchObject([{ name: "Fare draft2.scenery" }]);
   });
 });
@@ -837,11 +837,11 @@ describe("where the browser can't write into files", () => {
 
   it("an edited copy is a different board from the file", async () => {
     await openCopy(fareFile());
-    heading("Edited");
+    write("Edited");
     await waitForAutosave();
     expect(saveState.value).toBe("pending"); // not in a file
     await openCopy(fareFile());
-    expect(board.value.cards.c1.heading).toBe(sampleBoard().cards.c1.heading);
+    expect(board.value.cards.c1.text).toBe(sampleBoard().cards.c1.text);
     expect(await listKept()).toHaveLength(2);
   });
 

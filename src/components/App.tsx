@@ -92,7 +92,7 @@ function onKeyDown(e: KeyboardEvent) {
   } else if (e.key === "Enter" && selection.value.size === 1) {
     e.preventDefault();
     const [id] = selection.value;
-    startEditing({ id, field: id in board.value.cards ? "heading" : "label" });
+    startEditing({ id });
   }
 }
 

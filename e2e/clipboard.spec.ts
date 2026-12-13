@@ -1,9 +1,8 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, box, firstLines } from "./fixtures";
 import { loadSample } from "./fakeFiles";
 
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
-const headings = (page: Page) => page.locator(".timeline .card .heading .text").allTextContents();
 const scratchCards = (page: Page) => page.locator(".scratch .card");
 /** Bottom right of the scratch area: empty in the sample board. */
 async function emptyScratchSpot(page: Page) {
@@ -17,7 +16,7 @@ test("copy a scene, select another, paste: the copy goes right after it", async 
   await card(page, "c5").click();
   await page.keyboard.press("Control+v");
 
-  const h = await headings(page);
+  const h = await firstLines(page);
   expect(h).toHaveLength(13);
   expect(h[5]).toBe("EXT. 24-HOUR LAUNDROMAT - NIGHT");
   const copy = page.locator(".timeline .card.selected");
@@ -26,7 +25,7 @@ test("copy a scene, select another, paste: the copy goes right after it", async 
 
   // Paste again: goes after the copy just pasted.
   await page.keyboard.press("Control+v");
-  expect((await headings(page)).slice(5, 7)).toEqual(["EXT. 24-HOUR LAUNDROMAT - NIGHT", "EXT. 24-HOUR LAUNDROMAT - NIGHT"]);
+  expect((await firstLines(page)).slice(5, 7)).toEqual(["EXT. 24-HOUR LAUNDROMAT - NIGHT", "EXT. 24-HOUR LAUNDROMAT - NIGHT"]);
 
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
@@ -43,7 +42,7 @@ test("paste with the pointer over the scratch area: the copy lands under the poi
   await expect(scratchCards(page)).toHaveCount(6);
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   const copy = page.locator(".scratch .card.selected");
-  await expect(copy.locator(".heading")).toHaveText("INT. TAXI - CONTINUOUS");
+  await expect(copy.locator(".text")).toHaveText("INT. TAXI - CONTINUOUS\nDestination: the coast. Cash up front. Far too much cash.");
   const b = (await copy.boundingBox())!;
   expect(b.x + b.width / 2).toBeCloseTo(spot.x, 0);
   expect(b.y + b.height / 2).toBeCloseTo(spot.y, 0);
@@ -61,7 +60,7 @@ test("Ctrl+X cuts: paste moves the card somewhere else", async ({ app: page }) =
   await expect(scratchCards(page)).toHaveCount(4);
   await card(page, "c1").click();
   await page.keyboard.press("Control+v");
-  expect((await headings(page))[1]).toBe("Flashback?");
+  expect((await firstLines(page))[1]).toBe("Flashback?");
   await expect(page.locator(".timeline .card")).toHaveCount(13);
 });
 
@@ -73,7 +72,7 @@ test("several cards and an act break copy and paste together, in story order", a
   await card(page, "c12").click();
   await page.keyboard.press("Control+v");
   await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III", "Act II"]);
-  const h = await headings(page);
+  const h = await firstLines(page);
   expect(h).toHaveLength(14);
   expect(h.slice(12)).toEqual(["EXT. MOTORWAY SERVICES - NIGHT", "INT. TAXI - NIGHT"]);
   await expect(page.locator(".timeline .selected")).toHaveCount(3);
@@ -106,19 +105,20 @@ test("text copied from elsewhere pastes as new cards", async ({ app: page }) => 
     data.setData("text/plain", "EXT. LIGHTHOUSE - DAWN\nRuth climbs.\n\nINT. LAMP ROOM - CONTINUOUS");
     document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
   });
-  const h = await headings(page);
+  const h = await firstLines(page);
   expect(h.slice(-2)).toEqual(["EXT. LIGHTHOUSE - DAWN", "INT. LAMP ROOM - CONTINUOUS"]);
 });
 
 test("while typing in a card, Ctrl+C and Ctrl+V work on the text", async ({ app: page }) => {
-  await card(page, "c1").locator(".heading .text").dblclick();
-  const input = card(page, "c1").locator("textarea.heading");
+  await card(page, "c1").locator(".text").dblclick();
+  const input = card(page, "c1").locator("textarea.edit");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Control+c");
-  await page.keyboard.press("End");
+  await page.keyboard.press("Control+End");
   await page.keyboard.type(" / ");
   await page.keyboard.press("Control+v");
-  await expect(input).toHaveValue("INT. TAXI - NIGHT / INT. TAXI - NIGHT");
+  const c1 = "INT. TAXI - NIGHT\nRuth drives the empty city, listening to her late husband's voice notes.";
+  await expect(input).toHaveValue(`${c1} / ${c1}`);
   await page.keyboard.press("Escape");
   await expect(page.locator(".timeline .card")).toHaveCount(12);
 });
@@ -132,7 +132,7 @@ test("copy from one board, paste into another", async ({ app: page, context }) =
   await card(other, "c1").click();
   await other.keyboard.press("Control+v");
   const copy = other.locator(".timeline .card.selected");
-  await expect(copy.locator(".heading .text")).toHaveText("INT. TAXI - CONTINUOUS");
+  await expect(copy.locator(".text")).toHaveText("INT. TAXI - CONTINUOUS\nDestination: the coast. Cash up front. Far too much cash.");
   // Colour comes along too.
   const colour = (l: ReturnType<Page["locator"]>) => l.evaluate((el) => getComputedStyle(el).getPropertyValue("--c"));
   expect(await colour(card(page, "c3"))).not.toBe("");
@@ -141,8 +141,8 @@ test("copy from one board, paste into another", async ({ app: page, context }) =
 
 test("a middle-click never pastes the last selected text as cards (Linux pastes on middle-button release)", async ({ app: page }) => {
   // Select some text, which on Linux is what a middle-click pastes.
-  await page.locator('.timeline [data-card-id="c1"] .heading .text').dblclick();
-  await expect(page.locator(".timeline textarea.heading")).toBeFocused();
+  await page.locator('.timeline [data-card-id="c1"] .text').dblclick();
+  await expect(page.locator(".timeline textarea.edit")).toBeFocused();
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Escape");
   await expect(page.locator("textarea")).toHaveCount(0);

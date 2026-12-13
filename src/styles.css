@@ -329,29 +329,25 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   cursor: text;
 }
 .card.selected.editing { outline: none; }
-/* Up to two lines, so a long slugline keeps its location. */
-.card .heading {
-  margin: 0 0 4px;
+/* What's written on the card, line breaks and all, beside its scene number
+   (in the timeline). As many lines as the card holds, then "…". The editor
+   is the same row, so the text stays put when you start writing. */
+.card .body { display: flex; align-items: baseline; margin: 0; }
+.card .text,
+.card .placeholder {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  line-height: 1.35;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.card .placeholder { color: var(--card-muted); font-weight: 400; font-style: italic; }
-.card .summary {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--card-text-2);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.card.timeline .summary { -webkit-line-clamp: 3; }
-.card.scratch .summary { -webkit-line-clamp: 4; }
+.card.timeline .text { -webkit-line-clamp: 5; }
+.card.scratch .text { -webkit-line-clamp: 6; }
+.card .placeholder { color: var(--card-muted); font-style: italic; }
 /* ---------- Dragging ---------- */
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
 /* What you drag goes with the pointer, leaving nothing behind. In the
@@ -404,27 +400,26 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-/* Editing: textareas that look like the card's own text. */
-.heading-row { display: flex; align-items: baseline; margin-bottom: 4px; }
+/* Editing: a textarea that looks like the card's own text. */
 .card textarea.edit {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 0;
   font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
   color: inherit;
   background: transparent;
   border: 0;
   outline: none;
   resize: none;
   overflow: hidden;
-  -webkit-line-clamp: none;
 }
-.card textarea.heading { flex: 1; font-size: 13px; font-weight: 600; line-height: 1.25; }
-.card textarea.summary { font-size: 12.5px; line-height: 1.4; color: color-mix(in srgb, var(--card-text-2) 70%, var(--card-text)); min-height: 2.8em; }
 .card textarea::placeholder { color: var(--placeholder); font-weight: 400; font-style: italic; }
 
-/* Scene number in front of the slugline, as in a shooting script. */
+/* Scene number in front of the text, as in a shooting script. */
 .card .num {
   margin-right: 6px;
   font-weight: 400;
@@ -495,7 +490,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .beat .beat-num { width: 0.32in; padding-right: 0.08in; text-align: right; font-weight: 700; color: #333; }
 .beat .beat-color { width: 0.16in; }
 .beat .beat-color span { display: block; width: 0.07in; height: 0.07in; margin-top: 4pt; border-radius: 50%; background: var(--c); }
-.beat-summary { margin-left: 6pt; white-space: pre-line; }
+.beat .beat-text { white-space: pre-line; }
 
 /* Help sheet */
 .help-button {

@@ -79,10 +79,7 @@ function BeatSheet({ board: b }: { board: Board }) {
               <tr class="beat" key={item.id}>
                 <td class="beat-num">{numbers.get(item.id)}</td>
                 <td class="beat-color">{card.color && <span style={colorStyle(card.color)} />}</td>
-                <td class="beat-text">
-                  <b>{card.heading || UNTITLED}</b>
-                  {card.summary && <span class="beat-summary">{card.summary}</span>}
-                </td>
+                <td class="beat-text">{card.text || UNTITLED}</td>
               </tr>
             );
           })}

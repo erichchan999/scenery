@@ -181,7 +181,7 @@ test.describe("in the timeline", () => {
 
   test("a tiny drag on a selected card doesn't start editing", async ({ app: page }) => {
     await card(page, "c1").click();
-    const from = await center(card(page, "c1").locator(".heading .text"));
+    const from = await center(card(page, "c1").locator(".text"));
     await drag(page, from, { x: from.x + 8, y: from.y + 3 });
     await expect(page.locator(".card.editing")).toHaveCount(0);
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
