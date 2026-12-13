@@ -38,7 +38,7 @@ test("Ctrl+P goes straight to Chrome's print preview with the beat sheet", async
 test("File → Export prints the beat sheet; Close board has moved to the app's name", async ({ app: page }) => {
   await stubPrint(page);
   await page.getByRole("button", { name: "File" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/New board/, /Open board/, /Save As/, /^Export…/]);
+  await expect(page.getByRole("menuitem")).toHaveText([/New board/, /Open board/, /^SaveCtrl\+S$/, /Save As/, /Revert to saved/, /^Export…/]);
   await page.getByRole("menuitem", { name: /Export/ }).click();
   expect(await prints(page)).toBe(1);
 });

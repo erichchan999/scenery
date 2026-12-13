@@ -2,7 +2,9 @@
 
 **Scenery** is a local, single-user board for laying out screenplay scenes
 as index cards: a freeform **scratch area** for loose ideas, and an ordered
-**timeline** that is the story. Everything autosaves (unless you switch it off) to a file you choose.
+**timeline** that is the story. Every change is kept in the browser as you
+go and, in Chrome or Edge, autosaves to a file you choose (unless you switch
+that off).
 
 (Named 2026-12-12. It started out as "Scene Cards"; the file format still
 uses that name. The project lives in `~/mine/scenery`.)
@@ -15,14 +17,17 @@ polish. Ready to host on Cloudflare Pages, installable and usable offline
 
 2026-12-13: works in other browsers too (Firefox, Safari): there, boards
 are kept in the browser rather than in a file on disk; see "In browsers
-that can't save into files".
+that can't save into files". Then, the same day: every board is kept in the
+browser in Chrome too, so nothing is lost on closing the tab; a new board
+gets its file the first time you save it (Ctrl+S), and Auto save keeps that
+file up to date. See "Files".
 
 ## Decisions
 
 | Area | Decision |
 |---|---|
 | Form | A website on Cloudflare Pages, installable as an app in Chrome and usable offline. Still one self-contained page, which also opens straight from disk |
-| Browser | Chrome (or Edge) autosaves straight into the board's file on disk. Firefox and Safari can't, so there boards are kept in the browser, with Open board… to bring a file in and Download a copy to save one out |
+| Browser | Every board is kept in the browser's storage on your computer as you go. Chrome (or Edge) also autosaves it straight into its file on disk. Firefox and Safari can't write into files, so there Open board… brings a file in and Ctrl+S downloads a copy |
 | Users | Just you, one Windows PC, mouse and keyboard |
 | Layout | Timeline on top, scratch area below, draggable divider between |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N |
@@ -32,7 +37,7 @@ that can't save into files".
 | Editing | Inline: click the text on the card and type |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
-| Saving | Autosave into the open board file (a switch turns it off; then Ctrl+S); Save As makes a copy |
+| Saving | Always kept in the browser. Chrome: Ctrl+S saves to the board's file (the first time, choose it); Auto save writes it live (a switch turns it off); Save As makes a copy; Revert to saved |
 | Versions | Your own Save As copies (draft1, draft2...). No in-app snapshots |
 | Export | None. Print a beat sheet (Fountain export and index cards were tried, then dropped) |
 | Import | None; you start fresh |
@@ -139,79 +144,101 @@ that can't save into files".
   While typing, Ctrl+Z undoes letters inside the text box instead.
 
 ### Files
-- On start: **Reopen** the last board (shown by its file name), **New
-  board…** (choose where to save it first; the board is named after the
-  file), or **Open board…**. Nothing else: no hints and no sample board
-  (both removed after a first look).
-- From then on every change is written to that file 0.8 s after you stop.
-  Ctrl+S saves at once. Where you'd scrolled and zoomed is saved too.
-- The top bar shows the file name and an **Auto save** switch, on to begin
-  with. There's no "Saving…" / "Saved" text (removed after a first look:
-  it nudged the rest of the top bar every time it changed).
-- With Auto save off, changes wait for Ctrl+S: a dot after the file name
-  shows there are some (scrolling and zooming alone don't count; they go
-  with the next save). Turning it back on saves them. Leaving the board or
-  closing the tab with changes not saved asks first. The switch is
-  remembered in this browser.
-- If saving has stopped (see below), the dot shows in red, whichever way
-  the switch is.
-- The **File** menu: New board…, Open board… (Ctrl+O), Save As…
-  (Ctrl+Shift+S), Export… (Ctrl+P).
+- Every board is kept in the browser's own storage on your computer
+  (IndexedDB), a moment (0.8 s) after each change, in every browser, along
+  with where you'd scrolled and zoomed. Closing the tab doesn't lose work,
+  so it doesn't ask (unless the last change was under a second ago, or the
+  browser couldn't keep it; see below).
+- On start: **Reopen** the last board (shown by its file name, or its title
+  if it has no file), **New board**, **Open board…**, and below them the
+  other boards kept in this browser, each with when it was last changed and
+  an **×** to take it off the list. That asks first: a board with a file
+  only leaves the list (the file stays where it is); one without is gone
+  for good. No hints and no sample board (both removed after a first look).
+- **New board** starts "Untitled" (or "Untitled 2"...) straight away, with
+  its title ready to retype; no dialog. It has no file until you first save
+  it.
+- The top bar shows the board's file name (**No file yet** before it has
+  one) and an **Auto save** switch. A dot after the name means there are
+  changes the file doesn't have that won't get there by themselves (no file
+  yet, or Auto save off); scrolling and zooming alone don't count. There's
+  no "Saving…" / "Saved" text (removed after a first look: it nudged the
+  rest of the top bar every time it changed). If saving has stopped (see
+  below), the dot shows in red.
+- **Save** (Ctrl+S): the first time, Chrome's Save dialog names the file
+  (it suggests the board's title), which becomes the board's file; after
+  that, it writes to that file at once.
+- **Auto save** on (to begin with): every change is written to the file
+  0.8 s after you stop. Off: changes wait for Ctrl+S, with the dot; they're
+  still kept in the browser, so leaving doesn't ask, and Reopen brings them
+  back. Turning it back on saves them. Greyed out until the board has a
+  file. Remembered in this browser.
+- **Save As…** (Ctrl+Shift+S) writes a copy to a new file and carries on in
+  it, like Word. The old file stays as it was.
+- **Revert to saved** goes back to what's in the file, dropping changes
+  that are only in the browser (Ctrl+Z gets them back). Greyed out when
+  there's nothing to revert.
+- **Open board…** (Ctrl+O): the chosen file becomes the board's file.
+  Opening a file that's already in the list opens that board.
+- The **File** menu: New board, Open board…, Save, Save As…, Revert to
+  saved, Export… (Ctrl+P).
 - Clicking the app's name, **Scenery**, at the top left closes the board
-  and goes back to the start screen, saving first (with Auto save off, it
-  asks before dropping changes that aren't saved).
-- **Save As** writes a copy to a new file and carries on in it, like Word.
-  The old file stays as it was.
+  and goes back to the start screen, saving what's waiting first.
 - Click the board's title in the top bar to rename it (undoable).
-- After the page is reopened, Chrome asks once for permission to edit the
-  file; clicking **Reopen** is what asks, so it costs no extra click. If
-  permission is refused, Reopen says so and can be clicked again.
-- If the file changed on disk since the app last saved it (another tab,
-  another program):
-  - with nothing unsaved here, coming back to the page just loads the
-    file's version (Ctrl+Z gets the previous one back);
-  - with unsaved changes here, autosave stops and a banner asks: **Load the
-    file's version** (Ctrl+Z gets yours back) or **Keep mine, overwrite the
-    file**.
-- If saving fails, autosave stops (nothing is lost from the page) and a
-  banner says why, with a way out: **Allow saving** if Chrome withdrew
-  permission, **Try again** for other errors, **Save As…** if the file was
-  moved or deleted.
-- Closing the tab, or leaving the board, before the last change is saved
-  asks first.
+- **Reopen** opens the copy kept in the browser. For a board with a file,
+  Chrome asks once for permission to edit the file (Auto save can't ask by
+  itself); clicking Reopen is what asks, so it costs no extra click. If
+  permission is refused, the board opens anyway, with a banner and **Allow
+  saving** (Ctrl+S asks again too).
+- If the file changed on disk since the app last saved it (another program,
+  or an edit while the page was closed):
+  - with nothing here waiting for the file, coming back to the page, or
+    reopening, just loads the file's version (Ctrl+Z gets the previous one
+    back);
+  - with changes here the file doesn't have, saving to the file stops and a
+    banner asks: **Load the file's version** (Ctrl+Z gets yours back) or
+    **Keep mine, overwrite the file**. The browser keeps your changes
+    meanwhile.
+- The same board open in two tabs: a change in one is picked up on coming
+  back to the other. With changes in both, the second to save gets a
+  banner, **Load the other tab's version** (Ctrl+Z gets yours back) or
+  **Keep mine**, and keeps nothing more until you choose. A board removed
+  from the list in another tab: **Keep it in this browser** puts it back.
+- If saving to the file fails, saving to it stops (the browser keeps
+  everything) and a banner says why, with a way out: **Allow saving** if
+  Chrome withdrew permission, **Try again** for other errors, **Save As…**
+  if the file was moved or deleted.
+- If the browser can't keep the board (its storage is full, say), a banner
+  says so, with **Try again**; then leaving the board or closing the tab
+  asks first, since changes would be lost.
 - Opening a file that isn't a board says so and changes nothing. An empty
   file opens as an empty board; small inconsistencies in a file are
   repaired on opening without losing any card.
+- The first New or Open asks the browser to keep the boards even if the
+  disk runs low (Firefox asks you once; others decide by themselves).
 - Format: readable JSON, e.g. `heist.scenes.json`.
 
 ### In browsers that can't save into files
 
 Firefox and Safari (and Brave, which turns it off) can't write into a file
-on disk, so there Scenery keeps boards in the browser's own storage on your
-computer (IndexedDB), and everything above works on those instead:
-autosave, the Auto save switch, Ctrl+S, undo, and the banners. Chrome and
-Edge carry on with real files; nothing changes there.
+on disk. Boards are kept in the browser all the same and everything above
+works, except what needs a file:
 
-- The start screen says so in one line under the buttons, and lists the
-  other boards kept in the browser below **Reopen**, each with when it was
-  last changed and an **×** to remove it (it asks first; there's no undo).
-- **New board** (no dialog) starts "Untitled" (or "Untitled 2"...) with
-  its title ready to retype, as the file dialog would have named it.
+- The start screen says so in one line under the buttons.
+- The top bar shows **In this browser** where the file name would be.
+  **Auto save** is shown off and greyed out; its tooltip says the browser
+  can't write into files, so the board is kept in the browser.
+- **Ctrl+S** (File → **Download a copy**) saves the board as it is now as
+  `Title.scenes.json`, the browser's usual way: into Downloads, a new file
+  each time ("(1)" is added if the name is taken). It clears the dot. The
+  board carries on in the browser. That's the way to back up, version, or
+  move a board to Chrome.
+- No Save As or Revert to saved.
 - **Open board…** shows the browser's Open dialog and keeps a *copy* of the
   file in the browser; the file itself isn't changed afterwards. Opening
   the same file again unchanged opens the copy already kept.
-- **Download a copy** (Ctrl+Shift+S, in place of Save As) saves the board
-  as it is now as `Title.scenes.json`, the browser's usual way: into
-  Downloads, adding "(1)" if that name is taken. The board carries on in
-  the browser. That's the way to back up, version, or move a board to Chrome.
-- The top bar shows **In this browser** where the file name would be; its
-  tooltip says how to get a file.
-- Another tab changing the same board counts as a change made elsewhere:
-  picked up on coming back, or a banner (**Load the other tab's version** /
-  **Keep mine**) if you have changes too. A board removed in another tab, or
-  storage that's full, stops autosave with a banner and **Download a copy**.
-- The first New or Open asks the browser to keep the boards even if the disk
-  runs low (Firefox asks you once; others decide by themselves).
+- When a board can't be kept (removed in another tab, storage full), the
+  banner offers **Download a copy** too.
 
 ### Export (print)
 - **Export** (Ctrl+P, or File → Export…) goes straight to
@@ -237,9 +264,9 @@ Edge carry on with real files; nothing changes there.
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste cards and act breaks |
 | Enter | Edit the selected card or act break |
 | Esc | Stop editing / clear selection / cancel a drag |
-| Ctrl+S | Save now (with Auto save on, it also saves by itself) |
+| Ctrl+S | Save to the board's file (the first time, choose the file). In Firefox and Safari: download a copy |
 | Ctrl+O | Open board |
-| Ctrl+Shift+S | Save As |
+| Ctrl+Shift+S | Save As (Chrome and Edge) |
 | Ctrl+P | Print the beat sheet |
 | Ctrl+0 | Fit scratch area to view |
 | ? | Mouse and keyboard help |
@@ -311,9 +338,10 @@ itself rather than the page:
   Ctrl+S (not "Save page"), Ctrl+O (not "Open file"), Ctrl+P (the beat sheet,
   not the screen as it looks), Ctrl+0 (not "reset page zoom"), Ctrl+D (not
   "bookmark").
-- Real file dialogs: New board…, then close the tab, double-click the file
-  again and Reopen (expect one permission click). After Open board…, does
-  the first edit ask for permission again? (Works either way.)
+- Real file dialogs: New board, Ctrl+S to name its file, then close the
+  tab, open the page again and Reopen (expect one permission click). After
+  Open board…, does the first edit ask for permission again? (Works either
+  way.)
 - The beat sheet on your own printer and paper.
 - On the real website: Install works, the app opens offline, and the
   permission prompts behave as described under "Hosting".
@@ -321,9 +349,10 @@ itself rather than the page:
   middle-click scrolling taking over.
 - In Firefox (not tested yet: the tests run in Chrome with its file access
   taken away, and a check by machine ran in WebKit, Safari's engine, not
-  Safari itself): New board, Open board…, Download a copy, Reopen after
-  closing Firefox; the shortcuts above, and Ctrl+Shift+S (Firefox's own
-  screenshot key); Ctrl+wheel zooms the scratch area, not the page; the
+  Safari itself): New board, Open board…, Ctrl+S downloading a copy,
+  Reopen after closing Firefox; the shortcuts above, and Ctrl+Shift+S
+  (Firefox's own screenshot key; it downloads a copy too); Ctrl+wheel zooms
+  the scratch area, not the page; the
   beat sheet without Firefox's own headers and footers; one prompt about
   keeping data, on the first New board.
 - In Safari, the same. Safari clears a website's stored data after seven
@@ -353,9 +382,9 @@ disk. The app doesn't use it.
 ## Hosting (Cloudflare Pages)
 
 The site is static: `dist/` after `npm run build`. Nothing runs on a server
-and nothing about your boards is ever sent anywhere; they stay files on your
-disk, opened and saved by Chrome (in Firefox and Safari, in that browser's
-own storage on your computer). The website only delivers the app.
+and nothing about your boards is ever sent anywhere: they're kept in your
+browser's own storage on your computer and, in Chrome, saved as files on
+your disk. The website only delivers the app.
 
 What's in it:
 - `index.html`: the app, with its own Content Security Policy written in
@@ -390,9 +419,9 @@ uploads the built folder directly (it asks you to log in to Cloudflare).
   their own preview addresses.
 - Open the site in Chrome and choose **Install** (the icon at the right of
   the address bar) to get Scenery as an app.
-- The website is a new address to Chrome, so the first time it won't offer
-  Reopen and will ask again for permission to edit your board: use Open
-  board… once. Chrome may offer **Allow on every visit**, which saves the
+- The website is a new address to the browser, so the boards kept for the
+  page opened from disk aren't on its list: use Open board… once for each
+  board file. Chrome may offer **Allow on every visit**, which saves the
   permission click from then on.
 - The address is public, but there's nothing behind it except the app
   itself. (Cloudflare Access can put a login in front if you ever want.)
@@ -414,9 +443,12 @@ is Chrome's real code. Most tests start by writing a made-up board
 (`src/sample.ts`, test data only; the app doesn't include it) to such a
 file and opening it with Open board….
 
-`e2e/browser.spec.ts` covers boards kept in the browser: it takes Chrome's
-file access away before the app starts, which is how Firefox and Safari
-look to the app, and uses Chrome's real file chooser and downloads.
+`e2e/browser.spec.ts` covers browsers that can't write into files: it takes
+Chrome's file access away before the app starts, which is how Firefox and
+Safari look to the app, and uses Chrome's real file chooser and downloads.
+`fakeFiles.ts` can also make the browser's storage refuse changes, as when
+it's full. The unit tests (`src/files.test.ts`) run the same logic against
+stand-in files and an in-memory stand-in for that storage.
 
 Tech: Vite + TypeScript + Preact (small, React-style components), with a
 hand-written pointer-based drag system (one system for scratch, timeline and

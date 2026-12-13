@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test as base } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
-import { test as servedTest, controls, loadSample } from "./fakeFiles";
+import { test as servedTest, loadSample } from "./fakeFiles";
 
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const selectedIds = (page: Page) =>
@@ -195,8 +195,7 @@ test("the browser tab shows the board's name", async ({ app: page }) => {
 
 servedTest("a new, empty board says how to begin", async ({ served: page }) => {
   await expect(page).toHaveTitle("Scenery");
-  await controls(page, { save: "Heist.scenes.json" });
-  await page.getByRole("button", { name: "New board…" }).click();
+  await page.getByRole("button", { name: "New board" }).click();
   await expect(page.locator(".flow-empty")).toContainText("Double-click here to add a scene");
   await expect(page.locator(".scratch-empty")).toContainText("Double-click anywhere here");
   await page.screenshot({ path: "test-results/empty-board.png" });

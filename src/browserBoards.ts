@@ -1,112 +1,100 @@
-// Boards kept in the browser, for browsers that can't save into a file on
-// disk (Firefox, Safari, and Chromium browsers with that turned off).
-//
-// Each board is stored in IndexedDB and, to the rest of the app, works like a
-// file: it's read, written and timestamped the same way, so autosave, the
-// Auto save switch and "changed elsewhere" (here: in another tab) all work
-// unchanged. Files come in with Open board… (a copy is kept here) and go out
-// with Download a copy.
+// Every board is kept in the browser (IndexedDB), in every browser: it's
+// saved there a moment after each change, so closing the tab never loses
+// work. Where the browser can (Chrome, Edge), a board can also have a file on
+// disk, kept up to date live (Auto save) or with Ctrl+S; its record here
+// remembers which file, and whether the file has everything (see files.ts).
 
-import { FILE_EXTENSION } from "./fileFormat";
 import { kvDeleteStrict, kvGetStrict, kvList, kvUpdate } from "./idb";
 
 const PREFIX = "board:";
+const key = (id: string) => PREFIX + id;
 
-interface Stored {
+/** A board kept in this browser. */
+export interface Kept {
   id: string;
   title: string;
+  /** The board, as a board file's contents. */
   text: string;
-  /** When it was last written; goes up with every write, even two in the same millisecond. */
+  /** When this record was last written. Goes up with every write (even two in one millisecond), so another tab's write shows. */
   modified: number;
+  /** The board's file on disk, where the browser can write one. */
+  file?: FileSystemFileHandle;
+  /** The file's lastModified as of the last time it was read or written here: anything else means it was changed elsewhere. */
+  fileModified?: number;
+  /**
+   * Everything kept here is in a file too: the board's own file, or (with
+   * none) the last copy saved or downloaded. A new, untouched board counts.
+   */
+  inFile: boolean;
 }
 
-/** A board kept in this browser, as listed on the start screen. */
-export interface BrowserBoardInfo {
+export type KeptFields = Omit<Kept, "modified">;
+
+/** A board kept here, as listed on the start screen. */
+export interface KeptInfo {
   id: string;
   title: string;
+  /** Its file's name if it has one, else its title. */
+  name: string;
+  hasFile: boolean;
+  inFile: boolean;
   modified: number;
 }
 
-const titleOf = (text: string, fallback: string) => {
-  try {
-    const t = (JSON.parse(text) as { title?: unknown }).title;
-    return typeof t === "string" && t.trim() ? t.trim() : fallback;
-  } catch {
-    return fallback;
-  }
-};
+const info = (k: Kept): KeptInfo => ({
+  id: k.id,
+  title: k.title,
+  name: k.file?.name ?? k.title,
+  hasFile: !!k.file,
+  inFile: k.inFile ?? false,
+  modified: k.modified,
+});
 
-async function store(id: string, text: string): Promise<Stored> {
-  return kvUpdate<Stored>(PREFIX + id, (old) => ({
-    id,
-    title: titleOf(text, old?.title ?? "Untitled"),
-    text,
-    modified: Math.max(Date.now(), (old?.modified ?? 0) + 1),
-  }));
-}
-
-/** A board kept in this browser, with the parts of a file handle the app uses. */
-export class BrowserBoard {
-  readonly kind = "browser";
-  constructor(
-    readonly id: string,
-    private title: string,
-  ) {}
-
-  /** The board's title, as of the last read or write. */
-  get name() {
-    return this.title;
-  }
-
-  async getFile(): Promise<File> {
-    const s = await kvGetStrict<Stored>(PREFIX + this.id);
-    if (!s) throw new DOMException(`${this.title} is no longer kept in this browser.`, "NotFoundError");
-    this.title = s.title;
-    return new File([s.text], this.title + FILE_EXTENSION, { type: "application/json", lastModified: s.modified });
-  }
-
-  async createWritable() {
-    let text = "";
-    return {
-      write: async (data: string) => void (text += data),
-      close: async () => {
-        this.title = (await store(this.id, text)).title;
-      },
-      abort: async () => {},
-    };
-  }
-
-  // Nothing to ask: the board is the site's own.
-  async queryPermission(): Promise<PermissionState> {
-    return "granted";
-  }
-  async requestPermission(): Promise<PermissionState> {
-    return "granted";
-  }
+/**
+ * Keep `fields`, if the record is still as this tab last saw it: `expected`
+ * is its `modified` then. Otherwise fails with NotFoundError (removed in
+ * another tab) or ChangedElsewhereError (changed in another tab). With
+ * `expected` null, writes whatever is there.
+ */
+export function writeKept(fields: KeptFields, expected: number | null): Promise<Kept> {
+  return kvUpdate<Kept>(key(fields.id), (old) => {
+    if (expected !== null) {
+      if (!old) return new DOMException(`${fields.title} is no longer kept in this browser.`, "NotFoundError");
+      if (old.modified !== expected) return new DOMException(`${fields.title} was changed in another tab.`, "ChangedElsewhereError");
+    }
+    return { ...fields, modified: Math.max(Date.now(), (old?.modified ?? 0) + 1) };
+  });
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+export const createKept = (fields: Omit<KeptFields, "id">) => writeKept({ id: newId(), ...fields }, null);
+
+export const readKept = (id: string) => kvGetStrict<Kept>(key(id));
+
+export const removeKept = (id: string) => kvDeleteStrict(key(id));
+
 /** Every board kept here, most recently changed first. */
-export async function listBrowserBoards(): Promise<BrowserBoardInfo[]> {
-  const all = await kvList<Stored>(PREFIX);
-  return all.map(({ id, title, modified }) => ({ id, title, modified })).sort((a, b) => b.modified - a.modified);
+export async function listKept(): Promise<KeptInfo[]> {
+  return (await kvList<Kept>(PREFIX)).map(info).sort((a, b) => b.modified - a.modified);
 }
 
-/** Keep a new board here, holding `text` (a board file's contents). */
-export async function createBrowserBoard(text: string): Promise<BrowserBoard> {
-  const id = newId();
-  const s = await store(id, text);
-  return new BrowserBoard(id, s.title);
+/** A board kept here, without a file, holding exactly `text`: opening the same file twice doesn't keep it twice. */
+export async function findKeptByText(text: string): Promise<Kept | null> {
+  return (await kvList<Kept>(PREFIX)).find((k) => !k.file && k.text === text) ?? null;
 }
 
-/** The board kept here that holds exactly `text`, if there is one: opening the same file twice doesn't keep it twice. */
-export async function findBrowserBoard(text: string): Promise<BrowserBoard | null> {
-  const same = (await kvList<Stored>(PREFIX)).find((s) => s.text === text);
-  return same ? new BrowserBoard(same.id, same.title) : null;
+/** The board kept here whose file is `file`, if any. */
+export async function findKeptByFile(file: FileSystemFileHandle): Promise<Kept | null> {
+  for (const k of await kvList<Kept>(PREFIX)) {
+    try {
+      if (k.file && (await k.file.isSameEntry(file))) return k;
+    } catch {
+      // A file that can't be compared any more isn't this one.
+    }
+  }
+  return null;
 }
-
-export const removeBrowserBoard = (id: string) => kvDeleteStrict(PREFIX + id);
 
 /** "Untitled", or "Untitled 2" and so on if that's taken. */
 export function unusedTitle(base: string, taken: readonly string[]) {
@@ -128,7 +116,7 @@ export async function askToKeepStorage() {
   }
 }
 
-/** Let the user pick a board file with the browser's own Open dialog. Null if cancelled. */
+/** Let the user pick a board file with the browser's own Open dialog (where there's no File System Access). Null if cancelled. */
 export function chooseFile(): Promise<File | null> {
   document.querySelectorAll("input.file-chooser").forEach((old) => old.remove());
   return new Promise((resolve) => {

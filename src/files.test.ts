@@ -3,24 +3,64 @@ import { board, camera, change, undo } from "./store";
 import {
   SAVE_DELAY,
   allowSaving,
+  changedSinceSave,
   checkOutside,
-  createIn,
+  closeBoard,
   fileName,
   hasUnsavedChanges,
   idle,
   keepMine,
+  keepMineHere,
+  keepState,
   loadFileVersion,
+  loadOtherTabVersion,
+  newBoard,
   notice,
+  openCopy,
   openHandle,
   problem,
+  recent,
+  reopen,
   retrySave,
+  revertToSaved,
   save,
   saveAsHandle,
   saveState,
+  screen,
+  setAutoSave,
+  startUp,
 } from "./files";
-import { parseBoardFile, serialize } from "./fileFormat";
+import { DEFAULT_VIEW, parseBoardFile, serialize } from "./fileFormat";
+import { listKept, readKept, removeKept, writeKept } from "./browserBoards";
+import { titleEditing } from "./dialogs";
 import { updateCard } from "./ops";
 import { sampleBoard } from "./sample";
+
+/** The browser's storage (IndexedDB), in memory. `fail` makes every use of it fail. */
+const db = vi.hoisted(() => ({ map: new Map<string, unknown>(), fail: null as Error | null }));
+vi.mock("./idb", () => {
+  const check = () => {
+    if (db.fail) throw db.fail;
+  };
+  // Stored values are copies, as in IndexedDB (file handles stay the same object here).
+  const copy = <T,>(v: T): T => (v && typeof v === "object" ? { ...v } : v);
+  return {
+    kvGetStrict: async (k: string) => (check(), copy(db.map.get(k))),
+    kvSetStrict: async (k: string, v: unknown) => (check(), void db.map.set(k, copy(v))),
+    kvDeleteStrict: async (k: string) => (check(), void db.map.delete(k)),
+    kvUpdate: async (k: string, fn: (old: unknown) => unknown) => {
+      check();
+      const v = fn(copy(db.map.get(k)));
+      if (v instanceof Error) throw v;
+      db.map.set(k, copy(v));
+      return copy(v);
+    },
+    kvList: async (prefix: string) => (check(), [...db.map].filter(([k]) => k.startsWith(prefix)).map(([, v]) => copy(v))),
+    kvGet: async (k: string) => copy(db.map.get(k)),
+    kvSet: async (k: string, v: unknown) => void db.map.set(k, copy(v)),
+    kvDelete: async (k: string) => void db.map.delete(k),
+  };
+});
 
 /** Stands in for a file on disk. */
 class FakeFile {
@@ -64,7 +104,10 @@ class FakeFile {
     if (this.grantOnRequest) this.permission = "granted";
     return this.permission;
   }
-  /** Another program (or tab) writes the file. */
+  async isSameEntry(other: unknown) {
+    return other === this;
+  }
+  /** Another program writes the file. */
   outside(text: string) {
     this.content = text;
     this.modified += 7;
@@ -75,29 +118,86 @@ class FakeFile {
 }
 const file = (name: string, content = "") => new FakeFile(name, content) as FakeFile & FileSystemFileHandle;
 const sampleFile = (name = "Fare.scenes.json") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8 }));
+const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 });
 
 const heading = (text: string) => change((b) => updateCard(b, "c1", { heading: text }));
+const retitle = (title: string) => change((b) => ({ ...b, title }));
 async function waitForAutosave() {
   await vi.advanceTimersByTimeAsync(SAVE_DELAY);
   await idle();
 }
 
-beforeEach(() => {
+/** The open board's record in the browser. */
+const keptNow = async () => (await readKept(recent.value!.id!))!;
+
+/** Another tab changes the open board's record. */
+async function otherTab(title: string) {
+  const k = await keptNow();
+  await writeKept({ ...k, title, text: serialize({ ...parseBoardFile(k.text).board, title }, DEFAULT_VIEW) }, k.modified);
+}
+
+/** Close the board and load the page again: the start screen, offering Reopen. */
+async function reload() {
+  await closeBoard();
+  await startUp();
+}
+
+beforeEach(async () => {
   vi.useFakeTimers();
+  db.fail = null;
+  await closeBoard();
+  db.map.clear();
+  recent.value = null;
+  notice.value = null;
+  setAutoSave(true);
 });
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("new board", () => {
-  it("writes an empty board titled after the file, and opens it", async () => {
+  it("starts Untitled, kept in the browser, with its title ready to retype and no file yet", async () => {
+    await newBoard();
+    expect(screen.value).toBe("board");
+    expect(board.value).toEqual({ title: "Untitled", cards: {}, timeline: [], scratch: {} });
+    expect(titleEditing.value).toBe(true);
+    expect(fileName.value).toBeNull();
+    expect(saveState.value).toBe("saved"); // nothing in it to save yet
+    expect(await listKept()).toMatchObject([{ title: "Untitled", hasFile: false }]);
+  });
+
+  it("the next one is Untitled 2", async () => {
+    await newBoard();
+    await newBoard();
+    expect(board.value.title).toBe("Untitled 2");
+  });
+
+  it("changes are kept in the browser a moment later, and wait for a file", async () => {
+    await newBoard();
+    retitle("Heist");
+    expect(keepState.value).toBe("pending");
+    expect(hasUnsavedChanges()).toBe(true);
+    await waitForAutosave();
+    expect(keepState.value).toBe("kept");
+    expect(hasUnsavedChanges()).toBe(false);
+    expect(saveState.value).toBe("pending"); // the dot: not in a file yet
+    expect(parseBoardFile((await keptNow()).text).board.title).toBe("Heist");
+  });
+
+  it("the first save to a file (Ctrl+S) makes that the board's file", async () => {
+    await newBoard();
+    retitle("Heist");
     const f = file("Heist.scenes.json");
-    await createIn(f);
-    expect(f.board).toEqual({ title: "Heist", cards: {}, timeline: [], scratch: {} });
-    expect(board.value.title).toBe("Heist");
+    await saveAsHandle(f);
+    expect(f.board.title).toBe("Heist");
     expect(fileName.value).toBe("Heist.scenes.json");
     expect(saveState.value).toBe("saved");
+    expect(await listKept()).toMatchObject([{ name: "Heist.scenes.json", hasFile: true, inFile: true }]);
+    retitle("Heist II");
+    await waitForAutosave();
+    expect(f.board.title).toBe("Heist II");
   });
 });
 
@@ -109,6 +209,7 @@ describe("open", () => {
     expect(camera.value).toEqual({ pan: { x: 10, y: 20 }, zoom: 0.8 });
     await waitForAutosave();
     expect(f.writes).toBe(0);
+    expect(fileName.value).toBe("Fare.scenes.json");
   });
 
   it("refuses a file that isn't a board, keeping the current one", async () => {
@@ -124,23 +225,115 @@ describe("open", () => {
     expect(board.value.title).toBe("Blank");
   });
 
-  it("asks for permission to save; if refused, saving waits for it", async () => {
+  it("asks for permission to save; if refused, saving to the file waits for it", async () => {
     const f = sampleFile();
     f.permission = "prompt";
     f.grantOnRequest = false;
     await openHandle(f);
-    expect(problem.value?.kind).toBe("permission");
+    expect(problem.value).toMatchObject({ place: "file", kind: "permission" });
     heading("Changed");
     await waitForAutosave();
     expect(f.writes).toBe(0);
+    expect(hasUnsavedChanges()).toBe(false); // kept in the browser meanwhile
     f.grantOnRequest = true;
     await allowSaving();
     expect(f.board.cards.c1.heading).toBe("Changed");
     expect(problem.value).toBeNull();
   });
+
+  it("a file already in the list opens that board", async () => {
+    setAutoSave(false);
+    const f = sampleFile();
+    await openHandle(f);
+    heading("Kept here");
+    await waitForAutosave();
+    await closeBoard();
+    await openHandle(f);
+    expect(await listKept()).toHaveLength(1);
+    expect(board.value.cards.c1.heading).toBe("Kept here");
+    expect(saveState.value).toBe("pending");
+  });
 });
 
-describe("autosave", () => {
+describe("Reopen", () => {
+  it("opens the board kept here, as it was left", async () => {
+    await newBoard();
+    retitle("Heist");
+    camera.value = { pan: { x: 5, y: 6 }, zoom: 1.5 };
+    await waitForAutosave();
+    await reload();
+    expect(screen.value).toBe("start");
+    expect(recent.value?.name).toBe("Heist");
+    await reopen();
+    expect(board.value.title).toBe("Heist");
+    expect(camera.value).toEqual({ pan: { x: 5, y: 6 }, zoom: 1.5 });
+    expect(titleEditing.value).toBe(false);
+  });
+
+  it("a board with a file: changes not saved to it yet are still waiting for it", async () => {
+    setAutoSave(false);
+    const f = sampleFile();
+    await openHandle(f);
+    heading("Kept");
+    await waitForAutosave();
+    await reload();
+    expect(recent.value?.name).toBe("Fare.scenes.json");
+    await reopen();
+    expect(board.value.cards.c1.heading).toBe("Kept");
+    expect(saveState.value).toBe("pending");
+    expect(f.writes).toBe(0);
+    await save(true); // Ctrl+S
+    expect(f.board.cards.c1.heading).toBe("Kept");
+    expect(saveState.value).toBe("saved");
+  });
+
+  it("takes the file's version if it changed outside and nothing here was waiting for it", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    await reload();
+    f.outside(theirs());
+    await reopen();
+    expect(board.value.title).toBe("Theirs");
+    expect(problem.value).toBeNull();
+  });
+
+  it("asks if both the file and the board here changed", async () => {
+    setAutoSave(false);
+    const f = sampleFile();
+    await openHandle(f);
+    heading("Mine");
+    await waitForAutosave();
+    await reload();
+    f.outside(theirs());
+    await reopen();
+    expect(board.value.cards.c1.heading).toBe("Mine");
+    expect(problem.value).toMatchObject({ place: "file", kind: "conflict" });
+  });
+
+  it("if permission to edit the file is refused, the board still opens, and saving to the file waits", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    await reload();
+    f.permission = "prompt";
+    f.grantOnRequest = false;
+    await reopen();
+    expect(screen.value).toBe("board");
+    expect(problem.value).toMatchObject({ place: "file", kind: "permission" });
+  });
+
+  it("a board removed meanwhile: says so", async () => {
+    await newBoard();
+    const id = recent.value!.id!;
+    await reload();
+    await removeKept(id);
+    await reopen();
+    expect(screen.value).toBe("start");
+    expect(notice.value).toMatch(/no longer kept in this browser/);
+    expect(recent.value).toBeNull();
+  });
+});
+
+describe("autosave to the file", () => {
   it("writes a moment after the last change, once for a burst of changes", async () => {
     const f = sampleFile();
     await openHandle(f);
@@ -157,6 +350,7 @@ describe("autosave", () => {
     expect(f.board.cards.c1.heading).toBe("ABC");
     expect(saveState.value).toBe("saved");
     expect(hasUnsavedChanges()).toBe(false);
+    expect(parseBoardFile((await keptNow()).text).board.cards.c1.heading).toBe("ABC");
   });
 
   it("saves the view too, but panning alone isn't worth a warning on close", async () => {
@@ -168,12 +362,43 @@ describe("autosave", () => {
     expect(parseBoardFile(f.content).view.pan).toEqual({ x: 99, y: 98 });
   });
 
-  it("Ctrl+S (save) writes straight away", async () => {
+  it("Ctrl+S writes straight away", async () => {
     const f = sampleFile();
     await openHandle(f);
     heading("Now");
-    await save();
+    await save(true);
     expect(f.board.cards.c1.heading).toBe("Now");
+  });
+
+  it("with Auto save off, changes are kept here but wait for Ctrl+S; turning it on saves them", async () => {
+    setAutoSave(false);
+    const f = sampleFile();
+    await openHandle(f);
+    heading("Later");
+    await waitForAutosave();
+    expect(f.writes).toBe(0);
+    expect(saveState.value).toBe("pending");
+    expect(changedSinceSave.value).toBe(true);
+    expect(hasUnsavedChanges()).toBe(false);
+    setAutoSave(true);
+    await waitForAutosave();
+    expect(f.board.cards.c1.heading).toBe("Later");
+    expect(changedSinceSave.value).toBe(false);
+  });
+
+  it("Revert to saved goes back to the file's version; Ctrl+Z undoes that", async () => {
+    setAutoSave(false);
+    const f = sampleFile();
+    await openHandle(f);
+    heading("Draft");
+    await waitForAutosave();
+    await revertToSaved();
+    expect(board.value.cards.c1.heading).toBe(sampleBoard().cards.c1.heading);
+    expect(saveState.value).toBe("saved");
+    await waitForAutosave();
+    expect(parseBoardFile((await keptNow()).text).board).toEqual(sampleBoard());
+    undo();
+    expect(board.value.cards.c1.heading).toBe("Draft");
   });
 });
 
@@ -181,19 +406,19 @@ describe("file changed outside", () => {
   it("with changes here: stops and asks instead of overwriting", async () => {
     const f = sampleFile();
     await openHandle(f);
-    const theirs = serialize({ ...sampleBoard(), title: "Theirs" }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 });
-    f.outside(theirs);
+    f.outside(theirs());
     heading("Mine");
     await waitForAutosave();
-    expect(problem.value?.kind).toBe("conflict");
+    expect(problem.value).toMatchObject({ place: "file", kind: "conflict" });
     expect(saveState.value).toBe("stopped");
-    expect(f.content).toBe(theirs);
+    expect(f.content).toBe(theirs());
+    expect(hasUnsavedChanges()).toBe(false); // kept in the browser meanwhile
   });
 
   it("Keep mine overwrites the file", async () => {
     const f = sampleFile();
     await openHandle(f);
-    f.outside(serialize({ ...sampleBoard(), title: "Theirs" }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 }));
+    f.outside(theirs());
     heading("Mine");
     await waitForAutosave();
     await keepMine();
@@ -205,7 +430,7 @@ describe("file changed outside", () => {
   it("Load the file's version replaces the board; Ctrl+Z brings mine back", async () => {
     const f = sampleFile();
     await openHandle(f);
-    f.outside(serialize({ ...sampleBoard(), title: "Theirs" }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 }));
+    f.outside(theirs());
     heading("Mine");
     await waitForAutosave();
     await loadFileVersion();
@@ -223,20 +448,80 @@ describe("file changed outside", () => {
   it("with nothing unsaved here: takes the file's version quietly", async () => {
     const f = sampleFile();
     await openHandle(f);
-    f.outside(serialize({ ...sampleBoard(), title: "Other tab" }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 }));
+    f.outside(theirs("Other program"));
     await checkOutside();
-    expect(board.value.title).toBe("Other tab");
+    expect(board.value.title).toBe("Other program");
     expect(problem.value).toBeNull();
   });
 
-  it("an unreadable outside version stops saving", async () => {
+  it("an unreadable outside version stops saving to it", async () => {
     const f = sampleFile();
     await openHandle(f);
     f.outside("garbage");
     await checkOutside();
-    expect(problem.value?.kind).toBe("unreadable");
+    expect(problem.value).toMatchObject({ place: "file", kind: "unreadable" });
     await keepMine();
     expect(f.board.title).toBe("The Last Fare");
+  });
+});
+
+describe("changed in another tab", () => {
+  it("with nothing unkept here: takes the other tab's version", async () => {
+    await newBoard();
+    await otherTab("Theirs");
+    await checkOutside();
+    expect(board.value.title).toBe("Theirs");
+    expect(problem.value).toBeNull();
+  });
+
+  it("with changes here: stops and asks; Load the other tab's version, and Ctrl+Z brings mine back", async () => {
+    await newBoard();
+    await otherTab("Theirs");
+    retitle("Mine");
+    await waitForAutosave();
+    expect(problem.value).toMatchObject({ place: "browser", kind: "conflict" });
+    expect(keepState.value).toBe("stopped");
+    expect((await keptNow()).title).toBe("Theirs");
+    await loadOtherTabVersion();
+    expect(board.value.title).toBe("Theirs");
+    expect(problem.value).toBeNull();
+    undo();
+    expect(board.value.title).toBe("Mine");
+    await waitForAutosave();
+    expect((await keptNow()).title).toBe("Mine");
+  });
+
+  it("Keep mine keeps this tab's version", async () => {
+    await newBoard();
+    await otherTab("Theirs");
+    retitle("Mine");
+    await waitForAutosave();
+    await keepMineHere();
+    expect(problem.value).toBeNull();
+    expect((await keptNow()).title).toBe("Mine");
+  });
+
+  it("the other tab saved it to a file: this tab carries on with that file", async () => {
+    await newBoard();
+    const f = file("Heist.scenes.json", serialize({ ...board.value, title: "Heist" }, DEFAULT_VIEW));
+    const k = await keptNow();
+    await writeKept({ ...k, title: "Heist", text: f.content, file: f, fileModified: f.modified, inFile: true }, k.modified);
+    await checkOutside();
+    expect(fileName.value).toBe("Heist.scenes.json");
+    retitle("Heist II");
+    await waitForAutosave();
+    expect(f.board.title).toBe("Heist II");
+  });
+
+  it("removed in another tab: Keep it in this browser puts it back", async () => {
+    await newBoard();
+    await removeKept(recent.value!.id!);
+    retitle("Still here");
+    await waitForAutosave();
+    expect(problem.value).toMatchObject({ place: "browser", kind: "missing" });
+    await keepMineHere();
+    expect(problem.value).toBeNull();
+    expect((await keptNow()).title).toBe("Still here");
   });
 });
 
@@ -247,8 +532,8 @@ describe("when writing fails", () => {
     f.gone = true;
     heading("X");
     await waitForAutosave();
-    expect(problem.value?.kind).toBe("missing");
-    expect(hasUnsavedChanges()).toBe(true);
+    expect(problem.value).toMatchObject({ place: "file", kind: "missing" });
+    expect(hasUnsavedChanges()).toBe(false); // kept in the browser
   });
 
   it("any other error: Try again", async () => {
@@ -257,11 +542,58 @@ describe("when writing fails", () => {
     f.failNext = new DOMException("disk full", "QuotaExceededError");
     heading("X");
     await waitForAutosave();
-    expect(problem.value).toMatchObject({ kind: "error" });
+    expect(problem.value).toMatchObject({ place: "file", kind: "error" });
     expect(problem.value?.message).toMatch(/disk full/);
     await retrySave();
     expect(f.board.cards.c1.heading).toBe("X");
     expect(saveState.value).toBe("saved");
+  });
+
+  it("the browser can't keep changes: says so, and leaving asks first", async () => {
+    await newBoard();
+    db.fail = new DOMException("full", "QuotaExceededError");
+    retitle("Heist");
+    await waitForAutosave();
+    expect(problem.value).toMatchObject({ place: "browser", kind: "error" });
+    expect(problem.value?.message).toMatch(/storage for .* is full/);
+    expect(hasUnsavedChanges()).toBe(true);
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    await newBoard();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(board.value.title).toBe("Heist");
+    db.fail = null;
+    await retrySave();
+    expect(problem.value).toBeNull();
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe("when the browser can't keep changes but the board has a file", () => {
+  it("Auto save carries on saving to the file, so leaving doesn't ask", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    db.fail = new DOMException("full", "QuotaExceededError");
+    heading("Still saved");
+    await waitForAutosave();
+    expect(problem.value).toMatchObject({ place: "browser", kind: "error" });
+    expect(f.board.cards.c1.heading).toBe("Still saved");
+    expect(saveState.value).toBe("saved");
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it("a clash with another tab holds the file too, until you choose", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    await otherTab("Theirs");
+    heading("Mine");
+    await waitForAutosave();
+    expect(problem.value).toMatchObject({ place: "browser", kind: "conflict" });
+    expect(f.writes).toBe(0);
+    expect(saveState.value).toBe("stopped");
+    await keepMineHere();
+    await waitForAutosave();
+    expect(f.board.cards.c1.heading).toBe("Mine");
   });
 });
 
@@ -270,7 +602,7 @@ describe("Save As", () => {
     const original = sampleFile("Fare.scenes.json");
     await openHandle(original);
     heading("Draft 1");
-    await save();
+    await save(true);
     const copy = file("Fare draft2.scenes.json");
     await saveAsHandle(copy);
     expect(fileName.value).toBe("Fare draft2.scenes.json");
@@ -279,5 +611,34 @@ describe("Save As", () => {
     await waitForAutosave();
     expect(copy.board.cards.c1.heading).toBe("Draft 2");
     expect(original.board.cards.c1.heading).toBe("Draft 1");
+    expect(await listKept()).toMatchObject([{ name: "Fare draft2.scenes.json" }]);
+  });
+});
+
+describe("where the browser can't write into files", () => {
+  const fareFile = (text = serialize(sampleBoard(), DEFAULT_VIEW)) => new File([text], "Fare.scenes.json", { type: "application/json" });
+
+  it("Open board keeps a copy of the file, and only one however often it's opened", async () => {
+    await openCopy(fareFile());
+    expect(board.value).toEqual(sampleBoard());
+    expect(saveState.value).toBe("saved");
+    await openCopy(fareFile());
+    expect(await listKept()).toHaveLength(1);
+  });
+
+  it("an edited copy is a different board from the file", async () => {
+    await openCopy(fareFile());
+    heading("Edited");
+    await waitForAutosave();
+    expect(saveState.value).toBe("pending"); // not in a file
+    await openCopy(fareFile());
+    expect(board.value.cards.c1.heading).toBe(sampleBoard().cards.c1.heading);
+    expect(await listKept()).toHaveLength(2);
+  });
+
+  it("refuses a file that isn't a board", async () => {
+    await openCopy(new File(['{"hello": 1}'], "notes.json"));
+    expect(screen.value).toBe("start");
+    expect(notice.value).toMatch(/Couldn't open notes\.json/);
   });
 });

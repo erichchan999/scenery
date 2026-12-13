@@ -1,7 +1,5 @@
-// A tiny key-value store in the browser's IndexedDB. Remembers the last
-// board (so it can be reopened after the page is closed) and, in browsers
-// that can't save into files on disk, keeps the boards themselves (see
-// browserBoards.ts).
+// A tiny key-value store in the browser's IndexedDB. Keeps the boards (see
+// browserBoards.ts) and remembers the last one opened, for Reopen.
 //
 // The kv* calls fail soft: if IndexedDB is unavailable, nothing is
 // remembered. The *Strict calls say so instead, for the boards, where a lost
@@ -71,15 +69,22 @@ export const kvSetStrict = (key: string, value: unknown) => transact<void>("read
 
 export const kvDeleteStrict = (key: string) => transact<void>("readwrite", (s) => void s.delete(key));
 
-/** Read, change and write one value in a single step, so two tabs can't interleave. */
-export const kvUpdate = <T>(key: string, change: (old: T | undefined) => T) =>
-  transact<T>("readwrite", (s, done) => {
+/**
+ * Read, change and write one value in a single step, so two tabs can't
+ * interleave. `change` returns the new value, or an Error to leave the
+ * stored one as it is and fail with that error.
+ */
+export const kvUpdate = <T>(key: string, change: (old: T | undefined) => T | Error) =>
+  transact<T | Error>("readwrite", (s, done) => {
     const r = s.get(key);
     r.onsuccess = () => {
       const value = change(r.result as T | undefined);
-      s.put(value, key);
+      if (!(value instanceof Error)) s.put(value, key);
       done(value);
     };
+  }).then((value) => {
+    if (value instanceof Error) throw value;
+    return value;
   });
 
 /** Every value whose key starts with `prefix`. */

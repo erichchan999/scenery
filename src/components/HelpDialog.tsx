@@ -1,6 +1,6 @@
 import { helpOpen } from "../dialogs";
 import { Modal } from "./Modal";
-import { SAVE_AS_LABEL } from "./FileBar";
+import { savesToDisk } from "../files";
 
 const close = () => (helpOpen.value = false);
 
@@ -27,8 +27,13 @@ const KEYS: [string, string][] = [
   ["Ctrl+D", "Duplicate"],
   ["Ctrl+A", "Select everything in the area under the pointer"],
   ["Ctrl+0", "Fit the scratch area's cards in view"],
-  ["Ctrl+S", "Save now (with Auto save on, it also saves by itself)"],
-  ["Ctrl+Shift+S", SAVE_AS_LABEL.replace("…", "")],
+  // Where the browser can't write into files, Ctrl+S downloads a copy and there's no Save As.
+  ...((savesToDisk
+    ? [
+        ["Ctrl+S", "Save to the board's file (the first time, choose the file)"],
+        ["Ctrl+Shift+S", "Save As: save to a new file and carry on in that one"],
+      ]
+    : [["Ctrl+S", "Download a copy of the board as a file"]]) as [string, string][]),
   ["Ctrl+O", "Open a board"],
   ["Ctrl+P", "Export: the beat sheet, to print or save as a PDF"],
   ["?", "This list"],

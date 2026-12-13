@@ -1,6 +1,6 @@
-// Firefox and Safari can't save into a file on disk, so there Scenery keeps
-// boards in the browser: Open board… brings a copy of a file in, Download a
-// copy takes one out. These tests run in Chrome with its file access taken
+// Firefox and Safari can't save into a file on disk, so there boards are only
+// kept in the browser: Open board… brings a copy of a file in, Ctrl+S
+// (Download a copy) takes one out, and Auto save is off and greyed out. These tests run in Chrome with its file access taken
 // away before the app starts, which is what those browsers look like to the
 // app; everything else (IndexedDB, downloads, the file chooser) is Chrome's
 // real code.
@@ -45,11 +45,13 @@ const test = base.extend<{ kept: Page }>({
 });
 
 const status = (page: Page) => page.locator(".file-status");
-/** The board is open and everything is kept. */
+/** The board is open and everything is kept in the browser. */
 async function kept(page: Page) {
   await expect(status(page)).toHaveText("In this browser");
-  await expect(status(page)).toHaveAttribute("data-state", "saved");
+  await expect(status(page)).toHaveAttribute("data-kept", "kept");
 }
+/** The dot: changes that aren't in a file (a downloaded copy, or the file opened) yet. */
+const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
 const title = (page: Page) => page.locator(".board-title");
 
 /** New board, then name it (it's ready to retype straight away). Without a name, it stays "Untitled…". */
@@ -60,6 +62,7 @@ async function newBoard(page: Page, name?: string) {
   await page.keyboard.press("Enter");
   await kept(page);
 }
+const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });
 
 /** Open board… and pick a file, as from the browser's Open dialog. */
 async function openFile(page: Page, name: string, text: string) {
@@ -199,23 +202,32 @@ test("Open board… keeps a copy of the file; opening it again unchanged doesn't
   expect(await stored(page)).toHaveLength(1);
 });
 
-test("Download a copy saves the board as a file, and it carries on in the browser", async ({ kept: page }) => {
+test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carries on in the browser", async ({ kept: page }) => {
   await openFile(page, "Fare.scenes.json", fare());
   await kept(page);
+  await expect(unsavedDot(page)).toHaveCount(0);
   await addScene(page, "EXT. PIER - DAWN");
   await kept(page);
+  await expect(unsavedDot(page)).toBeVisible();
 
   const viaKeys = page.waitForEvent("download");
-  await page.keyboard.press("Control+Shift+s");
+  await page.keyboard.press("Control+s");
   const file = await viaKeys;
   expect(file.suggestedFilename()).toBe("The Last Fare.scenes.json");
   const text = await readFile(await file.path(), "utf8");
   expect(JSON.parse(text)).toMatchObject({ format: "scene-cards", title: "The Last Fare", timeline: expect.any(Array) });
   expect(JSON.parse(text).timeline).toHaveLength(16);
   await kept(page);
+  await expect(unsavedDot(page)).toHaveCount(0);
+
+  // Still no dot after reopening.
+  await page.reload();
+  await reopen(page).click();
+  await kept(page);
+  await expect(unsavedDot(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "File" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/^New board$/, /Open board…/, /Download a copy/, /Export…/]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^New board$/, /^Open board…Ctrl\+O$/, /^Download a copyCtrl\+S$/, /^Export…/]);
   await page.screenshot({ path: "test-results/kept-file-menu.png" });
   const viaMenu = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /Download a copy/ }).click();
@@ -228,7 +240,19 @@ test("Download a copy saves the board as a file, and it carries on in the browse
   expect(await stored(page)).toHaveLength(1);
 
   await page.keyboard.press("?");
-  await expect(page.getByRole("dialog")).toContainText("Ctrl+Shift+SDownload a copy");
+  await expect(page.getByRole("dialog")).toContainText("Ctrl+SDownload a copy");
+  await expect(page.getByRole("dialog")).not.toContainText("Ctrl+Shift+S");
+});
+
+test("Auto save is shown off and greyed out, saying why", async ({ kept: page }) => {
+  await newBoard(page, "Heist");
+  await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
+  await expect(autoSave(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(autoSave(page)).toHaveAttribute("title", /can't write into files on your disk, so the board is kept in the browser/);
+  await autoSave(page).click({ force: true });
+  await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
+  await expect(status(page).locator(".file-name")).toHaveAttribute("title", /Ctrl\+S downloads a copy/);
+  await page.screenshot({ path: "test-results/kept-top-bar.png" });
 });
 
 test("a change made in another tab is picked up on coming back to this one", async ({ kept: page, context }) => {
@@ -260,7 +284,7 @@ test.describe("changed in another tab while you have changes here too", () => {
 
     const banner = page.locator(".banner");
     await expect(banner).toContainText("The Last Fare was changed in another tab since it was last saved here.");
-    await expect(status(page)).toHaveAttribute("data-state", "stopped");
+    await expect(status(page)).toHaveAttribute("data-kept", "stopped");
     await page.screenshot({ path: "test-results/kept-conflict.png" });
     await banner.getByRole("button", { name: "Keep mine" }).click();
     await kept(page);
@@ -284,7 +308,7 @@ test.describe("changed in another tab while you have changes here too", () => {
   });
 });
 
-test("removed in another tab while open: says so, and Download a copy rescues it", async ({ kept: page }) => {
+test("removed in another tab while open: says so; Download a copy or Keep it in this browser rescues it", async ({ kept: page }) => {
   await newBoard(page, "Heist");
   await otherTab(page, "remove");
   await addScene(page, "INT. BANK - DAY");
@@ -293,6 +317,10 @@ test("removed in another tab while open: says so, and Download a copy rescues it
   const download = page.waitForEvent("download");
   await banner.getByRole("button", { name: "Download a copy" }).click();
   expect(JSON.parse(await readFile(await (await download).path(), "utf8")).timeline).toHaveLength(1);
+  await banner.getByRole("button", { name: "Keep it in this browser" }).click();
+  await expect(banner).toHaveCount(0);
+  await kept(page);
+  expect(await stored(page)).toEqual([{ title: "Heist", board: expect.objectContaining({ timeline: [expect.anything()] }) }]);
 });
 
 test("when the browser's storage is full: saving waits, and Try again carries on", async ({ kept: page }) => {
@@ -309,7 +337,7 @@ test("when the browser's storage is full: saving waits, and Try again carries on
   await addScene(page, "INT. BANK - DAY");
   const banner = page.locator(".banner");
   await expect(banner).toContainText("Couldn't keep Heist: this browser's storage for Scenery is full.");
-  await expect(status(page)).toHaveAttribute("data-state", "stopped");
+  await expect(status(page)).toHaveAttribute("data-kept", "stopped");
 
   await page.evaluate(() => ((window as unknown as { __full: boolean }).__full = false));
   await banner.getByRole("button", { name: "Try again" }).click();

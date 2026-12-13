@@ -11,6 +11,8 @@
 //                 "prompt", as after reopening the page
 //   grant         whether asking for permission gets a yes
 //   failWrite     error name every write throws, e.g. "NotAllowedError"
+//   failKeep      error name the browser's storage (IndexedDB) refuses
+//                 every change with, e.g. "QuotaExceededError"
 //   requests, suggested   what the app asked for, to check
 
 import { test as base, expect, type Page } from "@playwright/test";
@@ -27,6 +29,7 @@ export interface FileControls {
   permission: PermissionState;
   grant: boolean;
   failWrite?: string;
+  failKeep?: string;
   requests: number;
   suggested?: string;
 }
@@ -74,6 +77,12 @@ export function install() {
     if (fail) return Promise.reject(new DOMException("Write refused (test)", fail));
     return createWritable.apply(this, args);
   };
+  const transaction = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof transaction>) {
+    const fail = ctl().failKeep;
+    if (fail && args[1] === "readwrite") throw new DOMException("Storage refused (test)", fail);
+    return transaction.apply(this, args);
+  } as typeof transaction;
 }
 
 /** Set some of the dialog controls. */

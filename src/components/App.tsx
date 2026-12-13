@@ -7,7 +7,7 @@ import { SelectionBar } from "./Toolbar";
 import { DragLayer } from "./DragLayer";
 import { StartScreen } from "./StartScreen";
 import { AutoSaveToggle, BoardTitle, FileBanner, FileMenu, SaveStatus } from "./FileBar";
-import { closeBoard, fileName, openBoard, save, saveAs, screen } from "../files";
+import { closeBoard, openBoard, saveAs, saveNow, screen } from "../files";
 import { APP_NAME } from "../appName";
 import { printBeatSheet } from "../print";
 import { pointerArea } from "../pointer";
@@ -42,8 +42,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (mod && key === "s") {
     e.preventDefault();
     if (screen.value !== "board") return;
-    if (e.shiftKey || !fileName.value) void saveAs();
-    else void save();
+    void (e.shiftKey ? saveAs() : saveNow());
     return;
   }
   if (screen.value !== "board") return;

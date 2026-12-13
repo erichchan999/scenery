@@ -135,7 +135,8 @@ export function replaceBoard(b: Board) {
 
 export function renameBoard(title: string) {
   const t = title.trim() || "Untitled";
-  change((b) => (b.title === t ? b : { ...b, title: t }));
+  // Unchanged: not a change, so it doesn't end an edit in progress either.
+  if (board.value.title !== t) change((b) => ({ ...b, title: t }));
 }
 
 // ---------- Selection ----------
