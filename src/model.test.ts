@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneNumbers, type TimelineItem } from "./model";
+import { UNTITLED_SECTION, sceneNumbers, sectionName, type TimelineItem } from "./model";
 import { sampleBoard } from "./sample";
 
 describe("sceneNumbers", () => {
@@ -27,5 +27,13 @@ describe("sample board", () => {
     const placed = [...inTimeline, ...inScratch];
     expect(new Set(placed).size).toBe(placed.length);
     expect(new Set(placed)).toEqual(new Set(Object.keys(b.cards)));
+  });
+});
+
+describe("sectionName", () => {
+  it("is the label, unless that's empty or only spaces", () => {
+    expect(sectionName("Act II")).toBe("Act II");
+    expect(sectionName("")).toBe(UNTITLED_SECTION);
+    expect(sectionName("   ")).toBe(UNTITLED_SECTION);
   });
 });

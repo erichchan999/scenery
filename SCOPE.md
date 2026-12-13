@@ -72,7 +72,8 @@ that off).
   same spot a drop there would choose: between two scenes, or after the
   last). You're typing straight away; the empty card just says "Write
   something". A card stays even if you write nothing on it (it shows
-  "Untitled"); Ctrl+Z takes it away.
+  "Untitled"); Ctrl+Z takes it away, even straight away, before anything
+  is typed.
 - Or **Tab**, as in Houdini's network editor: with the pointer over the
   timeline or the scratch area, a small menu opens right there: a search
   box and what can go there, nothing else. **Card** anywhere; **Section**
@@ -83,7 +84,8 @@ that off).
   spot in the timeline with its name ready to type (as Add Section does).
   Esc, pressing elsewhere or the wheel (the board would move under it)
   closes it.
-  With the pointer anywhere else (over the File menu, say), while typing,
+  With the pointer anywhere else (over the File menu, or the timeline's
+  header and its buttons, say), while typing,
   or going from button to button with the keyboard, Tab moves the focus as
   usual.
 - Edit: click selects a card; click its text again (or double-click, or
@@ -154,7 +156,8 @@ that off).
   with Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the whole session, up to 500
   steps. Undo history is not saved in the file.
 - Everything typed in one go into a card or act break is one undo step.
-  While typing, Ctrl+Z undoes letters inside the text box instead.
+  While typing, Ctrl+Z undoes letters inside the text box instead; with
+  nothing typed into it yet, it's the board's Ctrl+Z (it ends the edit).
 
 ### Files
 - Every board is kept in the browser's own storage on your computer

@@ -105,12 +105,13 @@ export const closeAddMenu = () => (addMenu.value = null);
 /**
  * The area a new thing would go into, for a point in the window: the
  * timeline or the scratch area, if that's what is there, not something
- * over it (like the open File menu) or the scratch area's buttons.
+ * over it (like the open File menu) or either one's header and buttons
+ * (where a double-click adds nothing either).
  */
 export function addAreaAt(p: Point): Area | null {
   const under = document.elementFromPoint(p.x, p.y);
   if (under?.closest(".scratch .viewport")) return "scratch";
-  if (under?.closest(".pane.timeline")) return "timeline";
+  if (under?.closest(".pane.timeline") && !under.closest(".pane-head")) return "timeline";
   return null;
 }
 

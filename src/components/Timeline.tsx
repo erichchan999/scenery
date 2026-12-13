@@ -11,12 +11,12 @@ import {
   stopEditing,
   timelineZoom,
 } from "../store";
-import { UNTITLED_SECTION, sceneNumbers, type Point } from "../model";
+import { sceneNumbers, sectionName, type Point } from "../model";
 import { MIN_ZOOM, clamp, clampZoom, wheelPixels } from "../geometry";
 import { Marquee, boxRect, isBox, type Box } from "./Marquee";
 import { renameDivider } from "../ops";
 import { draggingIds, timelineIndexAt } from "../drag";
-import { CardView, useSelectable } from "./CardView";
+import { CardView, boardUndoKey, useSelectable } from "./CardView";
 import { ZoomControls } from "./ZoomControls";
 import { composing, releaseButtonFocus } from "../dom";
 
@@ -338,10 +338,12 @@ function ActBreak({ id, label }: { id: string; label: string }) {
   const selected = selection.value.has(id);
   const press = useSelectable(id, !!target, () => startEditing({ id }));
   const input = useRef<HTMLInputElement>(null);
+  const typed = useRef(false);
 
   // Focus before the next keystroke arrives (see CardEditor).
   useLayoutEffect(() => {
     if (!target || !input.current) return;
+    typed.current = false;
     input.current.focus();
     if (target.selectAll) input.current.select();
   }, [target?.id]);
@@ -361,9 +363,12 @@ function ActBreak({ id, label }: { id: string; label: string }) {
           value={label}
           aria-label="Section name"
           size={Math.max(8, label.length + 1)}
-          onInput={(e) => editChange((b) => renameDivider(b, id, e.currentTarget.value))}
+          onInput={(e) => {
+            typed.current = true;
+            editChange((b) => renameDivider(b, id, e.currentTarget.value));
+          }}
           onKeyDown={(e) => {
-            if (composing(e)) return;
+            if (composing(e) || boardUndoKey(e, typed.current)) return;
             if (e.key === "Enter" || e.key === "Escape") {
               e.preventDefault();
               stopEditing();
@@ -372,7 +377,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
           onBlur={() => editing.value?.id === id && stopEditing()}
         />
       ) : (
-        <span class="act-label">{label || UNTITLED_SECTION}</span>
+        <span class="act-label">{sectionName(label)}</span>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { UNTITLED_SECTION } from "../model";
+import { sectionName } from "../model";
 import { board } from "../store";
 import { dragView } from "../drag";
 import { CardFace, colorStyle, lookOf } from "./CardView";
@@ -18,7 +18,7 @@ export function DragLayer() {
           const item = timeline.find((i) => i.id === g.id);
           return (
             <div class="ghost ghost-divider" key={g.id} style={style}>
-              {item?.type === "divider" ? item.label || UNTITLED_SECTION : ""}
+              {item?.type === "divider" ? sectionName(item.label) : ""}
             </div>
           );
         }

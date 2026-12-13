@@ -13,6 +13,25 @@ export const isTextField = (t: EventTarget | null) =>
  */
 export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
 
+/**
+ * The key of a Ctrl (or Cmd) shortcut, lowercase. On a non-Latin layout
+ * Ctrl+S types "Ctrl+ы" (and on AZERTY Ctrl+0 is "Ctrl+à"): go by where the
+ * key is instead. Not with Alt: on Windows AltGr is Ctrl+Alt, and AltGr+S is
+ * how Polish types "ś".
+ */
+export function shortcutKey(e: KeyboardEvent): string {
+  const byPlace = (e.ctrlKey || e.metaKey) && !e.altKey && !/^[a-z0-9]$/i.test(e.key) && /^(Key[A-Z]|Digit\d)$/.test(e.code);
+  return byPlace ? e.code.slice(-1).toLowerCase() : e.key.toLowerCase();
+}
+
+/** Ctrl+Z is undo; Ctrl+Y or Ctrl+Shift+Z, redo. */
+export function historyKey(e: KeyboardEvent): "undo" | "redo" | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  const key = shortcutKey(e);
+  if (key === "z") return e.shiftKey ? "redo" : "undo";
+  return key === "y" ? "redo" : null;
+}
+
 /** Whether a point in the window is over an element. */
 export function isOver(el: Element | null, p: Point | null) {
   if (!el || !p) return false;

@@ -46,6 +46,9 @@ export const UNTITLED = "Untitled";
 /** What an act break with no name shows as. */
 export const UNTITLED_SECTION = "Untitled section";
 
+/** An act break's name as shown: one that's only spaces would be a blank, hard to find and click. */
+export const sectionName = (label: string) => (label.trim() ? label : UNTITLED_SECTION);
+
 /** Scene number (1..N) of each card in the timeline, counting straight through the acts. */
 export function sceneNumbers(timeline: TimelineItem[]): Map<CardId, number> {
   const numbers = new Map<CardId, number>();

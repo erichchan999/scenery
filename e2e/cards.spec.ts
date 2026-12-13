@@ -77,6 +77,32 @@ test.describe("creating", () => {
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
   });
 
+  test("Ctrl+Z straight after making a card by mistake takes it away; once typed in, it undoes the typing", async ({ app: page }) => {
+    const spot = await emptyScratchSpot(page);
+    await page.mouse.dblclick(spot.x, spot.y);
+    await expect(page.locator(".scratch .card")).toHaveCount(6);
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".scratch .card")).toHaveCount(5);
+    await expect(page.locator(".card textarea")).toHaveCount(0);
+    await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
+
+    // Typed into: Ctrl+Z is the text box's own.
+    await page.mouse.dblclick(spot.x, spot.y);
+    await page.keyboard.type("Idea");
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".scratch .card")).toHaveCount(6);
+    await expect(page.locator(".card textarea")).toBeFocused();
+  });
+
+  test("a card with nothing but spaces and blank lines on it shows as untitled", async ({ app: page }) => {
+    const spot = await emptyScratchSpot(page);
+    await page.mouse.dblclick(spot.x, spot.y);
+    await page.keyboard.type("  ");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".scratch .card.selected .placeholder")).toHaveText("Untitled");
+  });
+
   test("double-click after the last scene adds a numbered scene at the end", async ({ app: page }) => {
     const spot = await timelineEndSpot(page);
     await page.mouse.dblclick(spot.x, spot.y);
@@ -288,5 +314,14 @@ test.describe("sections (act breaks)", () => {
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Finale"]);
     await page.keyboard.press("Control+z");
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Midpoint", "Finale"]);
+  });
+  test("a section named with nothing but spaces shows as untitled, still there to click", async ({ app: page }) => {
+    await page.locator('.act-label:text-is("Act II")').dblclick();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("   ");
+    await page.keyboard.press("Enter");
+    await expect(actLabels(page)).toHaveText(["Act I", "Untitled section", "Act III"]);
+    await actLabels(page).filter({ hasText: "Untitled section" }).click();
+    await expect(page.locator(".act.selected")).toHaveCount(1);
   });
 });

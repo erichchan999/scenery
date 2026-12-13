@@ -5,7 +5,7 @@
 // It's drawn synchronously, so printing from the browser's own menu works too.
 
 import { render } from "preact";
-import { UNTITLED, UNTITLED_SECTION, sceneNumbers, type Board } from "./model";
+import { UNTITLED, sceneNumbers, sectionName, type Board } from "./model";
 import { board } from "./store";
 import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
@@ -70,7 +70,7 @@ function BeatSheet({ board: b }: { board: Board }) {
             if (item.type === "divider") {
               return (
                 <tr class="beats-act" key={item.id}>
-                  <td colSpan={3}>{item.label || UNTITLED_SECTION}</td>
+                  <td colSpan={3}>{sectionName(item.label)}</td>
                 </tr>
               );
             }
@@ -79,7 +79,7 @@ function BeatSheet({ board: b }: { board: Board }) {
               <tr class="beat" key={item.id}>
                 <td class="beat-num">{numbers.get(item.id)}</td>
                 <td class="beat-color">{card.color && <span style={colorStyle(card.color)} />}</td>
-                <td class="beat-text">{card.text || UNTITLED}</td>
+                <td class="beat-text">{card.text.trim() ? card.text : UNTITLED}</td>
               </tr>
             );
           })}

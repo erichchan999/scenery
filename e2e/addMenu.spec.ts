@@ -108,6 +108,17 @@ test("away from the board, or while typing, Tab does what it always does", async
   await expect(menu(page)).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
 
+  // Over the timeline's header and its buttons, where a double-click adds nothing either.
+  await page.locator("body").click({ position: { x: 700, y: 15 } }); // the focus off that button
+  const head = await box(page, ".timeline .pane-head");
+  await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
+  await page.keyboard.press("Tab");
+  await expect(menu(page)).toHaveCount(0);
+  const addSection = await box(page, '.timeline .pane-actions button');
+  await page.mouse.move(addSection.x + addSection.width / 2, addSection.y + addSection.height / 2);
+  await page.keyboard.press("Tab");
+  await expect(menu(page)).toHaveCount(0);
+
   // Typing in a card with the pointer over the scratch area: no menu either.
   await page.locator('[data-card-id="c1"] .text').dblclick();
   const spot = await emptyScratchSpot(page);
@@ -200,4 +211,17 @@ test("what's typed picks the best match first; a section asked for over the scra
   await page.keyboard.type("section");
   await expect(page.getByRole("option")).toHaveCount(0);
   await expect(menu(page).locator(".add-none")).toHaveText("Section only goes in the timeline");
+});
+
+test("Ctrl+Z straight after adding a section takes it away", async ({ app: page }) => {
+  const c2 = await box(page, '[data-card-id="c2"]');
+  await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("section");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".act-input")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III"]);
+  await expect(page.locator(".act-input")).toHaveCount(0);
+  await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
 });

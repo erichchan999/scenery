@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { UNTITLED, type Card, type CardId, type ColorName } from "../model";
 import { updateCard } from "../ops";
 import { armDrag, draggingIds } from "../drag";
-import { composing } from "../dom";
+import { composing, historyKey } from "../dom";
 import {
   editChange,
   editing,
@@ -11,6 +11,7 @@ import {
   startEditing,
   stopEditing,
   toggleSelected,
+  undo,
   type EditTarget,
 } from "../store";
 
@@ -85,9 +86,9 @@ export function CardView({ id, card, variant, number }: Props) {
 /** What's written on a card, with its scene number beside it in the timeline. */
 export function CardFace({ card, number }: { card: Card; number?: number }) {
   return (
-    <p class="body" title={card.text}>
+    <p class="body" title={card.text.trim() ? card.text : undefined}>
       {number !== undefined && <span class="num">{number}</span>}
-      {card.text ? <span class="text">{card.text}</span> : <span class="placeholder">{UNTITLED}</span>}
+      {card.text.trim() ? <span class="text">{card.text}</span> : <span class="placeholder">{UNTITLED}</span>}
     </p>
   );
 }
@@ -107,8 +108,22 @@ function fit(el: HTMLTextAreaElement | null) {
   el.style.height = `${el.scrollHeight}px`;
 }
 
+/**
+ * Ctrl+Z in a text box that nothing has been typed into: it has nothing of
+ * its own to undo, so it's the board's (taking back a card just made by
+ * mistake, say). Returns whether it was. Redo there stays the text box's:
+ * making something has just cleared the board's redo.
+ */
+export function boardUndoKey(e: KeyboardEvent, typed: boolean): boolean {
+  if (typed || historyKey(e) !== "undo") return false;
+  e.preventDefault();
+  undo();
+  return true;
+}
+
 function CardEditor({ id, card, target, number }: { id: CardId; card: Card; target: EditTarget; number?: number }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const typed = useRef(false);
 
   useLayoutEffect(() => fit(ref.current));
 
@@ -132,9 +147,12 @@ function CardEditor({ id, card, target, number }: { id: CardId; card: Card; targ
         value={card.text}
         placeholder="Write something"
         aria-label="Card text"
-        onInput={(e) => editChange((b) => updateCard(b, id, { text: e.currentTarget.value }))}
+        onInput={(e) => {
+          typed.current = true;
+          editChange((b) => updateCard(b, id, { text: e.currentTarget.value }));
+        }}
         onKeyDown={(e) => {
-          if (composing(e)) return;
+          if (composing(e) || boardUndoKey(e, typed.current)) return;
           // Enter is a new line; Escape or Ctrl+Enter finishes.
           if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
             e.preventDefault();
