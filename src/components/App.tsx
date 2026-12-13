@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import { board, canRedo, canUndo, clearSelection, deleteSelection, duplicateSelection, redo, selectAll, selection, split, startEditing, undo } from "../store";
-import { Timeline } from "./Timeline";
+import { Timeline, fitTimeline } from "./Timeline";
 import { Scratch, fitScratch } from "./Scratch";
 import { SplitBar } from "./SplitBar";
 import { SelectionBar } from "./Toolbar";
@@ -60,7 +60,9 @@ function onKeyDown(e: KeyboardEvent) {
   // Take these from the browser even while typing (reset zoom, bookmark).
   if (mod && key === "0") {
     e.preventDefault();
-    fitScratch();
+    // The area under the pointer, as for Ctrl+A; with the pointer elsewhere, the scratch area.
+    if (pointerArea() === "timeline") fitTimeline();
+    else fitScratch();
     return;
   }
   if (mod && key === "d") e.preventDefault();

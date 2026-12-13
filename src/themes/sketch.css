@@ -119,6 +119,9 @@
   outline-offset: 0;
   filter: drop-shadow(0 8px 14px rgb(30 30 60 / 0.14));
 }
+/* In the timeline, the same width on screen whatever its zoom. */
+:root[data-theme="sketch"] .pane.timeline .card.selected,
+:root[data-theme="sketch"] .pane.timeline .card.editing { outline-width: calc(1.5px / var(--tl-zoom, 1)); outline-offset: 0; }
 :root[data-theme="sketch"] .ghost .card { box-shadow: none; filter: drop-shadow(0 12px 16px rgb(30 30 60 / 0.2)); }
 
 /* Virgil has one weight: no made-up bold or slant. Its capitals are wide, so

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { board, camera, change, undo } from "./store";
+import { board, camera, change, timelineZoom, undo } from "./store";
 import {
   SAVE_DELAY,
   allowSaving,
@@ -123,8 +123,8 @@ class FakeFile {
   }
 }
 const file = (name: string, content = "") => new FakeFile(name, content) as FakeFile & FileSystemFileHandle;
-const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8 }));
-const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1 });
+const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6 }));
+const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1 });
 
 const heading = (text: string) => change((b) => updateCard(b, "c1", { heading: text }));
 const retitle = (title: string) => change((b) => ({ ...b, title }));
@@ -217,6 +217,7 @@ describe("open", () => {
     expect(await openHandle(f)).toBe(true);
     expect(board.value).toEqual(sampleBoard());
     expect(camera.value).toEqual({ pan: { x: 10, y: 20 }, zoom: 0.8 });
+    expect(timelineZoom.value).toBe(0.6);
     await waitForAutosave();
     expect(f.writes).toBe(0);
     expect(fileName.value).toBe("Fare.scenery");
@@ -270,6 +271,7 @@ describe("opening a board kept here", () => {
     await newBoard();
     retitle("Heist");
     camera.value = { pan: { x: 5, y: 6 }, zoom: 1.5 };
+    timelineZoom.value = 0.7;
     await waitForAutosave();
     await reload();
     expect(screen.value).toBe("start");
@@ -277,6 +279,7 @@ describe("opening a board kept here", () => {
     await reopen();
     expect(board.value.title).toBe("Heist");
     expect(camera.value).toEqual({ pan: { x: 5, y: 6 }, zoom: 1.5 });
+    expect(timelineZoom.value).toBe(0.7);
     expect(titleEditing.value).toBe(false);
   });
 
@@ -524,9 +527,11 @@ describe("autosave to the file", () => {
     const f = sampleFile();
     await openHandle(f);
     camera.value = { pan: { x: 99, y: 98 }, zoom: 0.8 };
+    timelineZoom.value = 1.25;
     expect(hasUnsavedChanges()).toBe(false);
     await waitForAutosave();
     expect(parseBoardFile(f.content).view.pan).toEqual({ x: 99, y: 98 });
+    expect(parseBoardFile(f.content).view.timelineZoom).toBe(1.25);
   });
 
   it("Ctrl+S writes straight away", async () => {

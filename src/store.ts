@@ -27,6 +27,9 @@ export const split = signal(DEFAULT_SPLIT);
 /** Where the scratch area is looking. */
 export const camera = signal<Camera>({ pan: { x: 24, y: 44 }, zoom: 1 });
 
+/** How big the timeline's cards are drawn: 1 is 100%. */
+export const timelineZoom = signal(1);
+
 /** Selected card and divider ids. */
 export const selection = signal<ReadonlySet<string>>(new Set());
 

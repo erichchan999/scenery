@@ -106,6 +106,24 @@ test.describe("in the timeline", () => {
     expect(await order(page)).toEqual(start);
   });
 
+  test("zoomed out, the preview is as small as the scenes and the drop lands where it points", async ({ app: page }) => {
+    await page.getByRole("button", { name: "Zoom the timeline out" }).click();
+    await page.getByRole("button", { name: "Zoom the timeline out" }).click();
+    await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("64%");
+    const start = await order(page);
+    const c1 = await box(page, '.timeline [data-card-id="c1"]');
+    await press(page, { x: c1.x + c1.width * 0.25, y: c1.y + c1.height / 2 });
+    const to = await half(card(page, "c4"), "left");
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    // Held where it was grabbed, at the size the timeline draws it.
+    const ghost = await box(page, ".drag-layer .ghost");
+    expect(ghost.width).toBeCloseTo(c1.width, 0);
+    expect(ghost.height).toBeCloseTo(c1.height, 0);
+    expect(ghost.x).toBeCloseTo(to.x - c1.width * 0.25, 0);
+    await page.mouse.up();
+    expect(await order(page)).toEqual(["c2", "c3", "c1", "c4", ...start.slice(4)]);
+  });
+
   test("shows a marker and a preview while dragging; Esc cancels", async ({ app: page }) => {
     const start = await order(page);
     await press(page, await center(card(page, "c2")));

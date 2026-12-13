@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test as base } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, box, timelineEndSpot } from "./fixtures";
 import { test as servedTest, loadSample } from "./fakeFiles";
 
 /** A spot in the scratch area with no card under it (top right). */
@@ -121,7 +121,7 @@ test("wheel pans; Ctrl+wheel zooms around the cursor", async ({ app: page }) => 
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -200);
   await page.keyboard.up("Control");
-  await expect(page.locator(".zoom-controls .pct")).not.toHaveText("100%");
+  await expect(page.locator(".scratch .zoom-controls .pct")).not.toHaveText("100%");
   const c = await box(page, card);
   const k = c.width / b.width;
   expect(k).toBeGreaterThan(1);
@@ -148,18 +148,201 @@ test("Ctrl+0 and Fit bring every scratch card into view", async ({ app: page }) 
   expect(await allInside()).toBe(true);
 
   await middleDrag(page, spot, 900, 0, 3);
-  await page.getByRole("button", { name: "Fit" }).click();
+  await page.locator(".scratch").getByRole("button", { name: "Fit" }).click();
   expect(await allInside()).toBe(true);
 });
 
 test("zoom buttons step and reset", async ({ app: page }) => {
-  const pct = page.locator(".zoom-controls .pct");
+  const pct = page.locator(".scratch .zoom-controls .pct");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(pct).toHaveText("125%");
   await page.getByRole("button", { name: "Zoom out" }).click();
   await page.getByRole("button", { name: "Zoom out" }).click();
   await expect(pct).toHaveText("80%");
   await pct.click();
+  await expect(pct).toHaveText("100%");
+});
+
+test("Ctrl+wheel over the timeline zooms its cards, keeping the scene under the pointer where it was", async ({ app: page }) => {
+  const scene = '.timeline [data-card-id="c6"]';
+  const section = await box(page, '[data-divider-id="d4"] .act-label');
+  const a = await box(page, scene);
+  const at = { x: a.x + a.width / 2, y: a.y + a.height * 0.75 };
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up("Control");
+  await expect(page.locator(".timeline .zoom-controls .pct")).not.toHaveText("100%");
+
+  // The card is drawn bigger, lettering and all, and takes that much room in its row.
+  const b = await box(page, scene);
+  expect(b.width).toBeGreaterThan(a.width * 1.2);
+  expect(b.height / b.width).toBeCloseTo(a.height / a.width, 2);
+  const slot = await page.locator(scene).evaluate((el) => el.parentElement!.getBoundingClientRect().toJSON());
+  expect(slot.width).toBeCloseTo(b.width, 0);
+  // The same spot on the same scene is still under the pointer.
+  expect(Math.abs(b.y + b.height * 0.75 - at.y)).toBeLessThan(1.5);
+  // Section names keep their size; the scratch area and the page don't zoom.
+  expect((await box(page, '[data-divider-id="d4"] .act-label')).height).toBeCloseTo(section.height, 0);
+  await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("100%");
+  expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+
+  // The wheel alone still scrolls it.
+  const timeline = page.locator(".pane.timeline");
+  const top = await timeline.evaluate((el) => el.scrollTop);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => timeline.evaluate((el) => el.scrollTop)).toBeGreaterThan(top);
+});
+
+test("the timeline's zoom buttons step and reset; Fit and Ctrl+0 show the whole story", async ({ app: page }) => {
+  const pct = page.locator(".timeline .zoom-controls .pct");
+  const slot = page.locator(".timeline .slot").first();
+  await page.getByRole("button", { name: "Zoom the timeline in" }).click();
+  await expect(pct).toHaveText("125%");
+  expect((await slot.boundingBox())!.width).toBeCloseTo(176 * 1.25, 0);
+  await page.getByRole("button", { name: "Zoom the timeline out" }).click();
+  await page.getByRole("button", { name: "Zoom the timeline out" }).click();
+  await expect(pct).toHaveText("80%");
+  await pct.click();
+  await expect(pct).toHaveText("100%");
+  expect((await slot.boundingBox())!.width).toBeCloseTo(176, 0);
+
+  const timeline = page.locator(".pane.timeline");
+  const scrolls = () => timeline.evaluate((el) => el.scrollHeight > el.clientHeight);
+  expect(await scrolls()).toBe(true);
+  await page.locator(".pane.timeline").getByRole("button", { name: "Fit" }).click();
+  expect(await scrolls()).toBe(false);
+  const fitted = (await pct.textContent())!;
+  expect(parseInt(fitted)).toBeLessThan(100);
+  const pane = await box(page, ".pane.timeline");
+  const bottoms = await page.locator(".timeline .card").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+  expect(bottoms).toHaveLength(12);
+  for (const bottom of bottoms) expect(bottom).toBeLessThanOrEqual(pane.y + pane.height);
+
+  // Just small enough: any bigger and it scrolls again. Zooming from the top
+  // keeps the top where it is, the buttons included, so they can be pressed again...
+  const scrollTop = () => timeline.evaluate((el) => el.scrollTop);
+  await page.getByRole("button", { name: "Zoom the timeline in" }).click();
+  expect(await scrolls()).toBe(true);
+  expect(await scrollTop()).toBe(0);
+  // ...and so does Ctrl+wheel over the header, above every scene.
+  const head = await box(page, ".timeline .pane-label");
+  await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
+  const zoomed = (await pct.textContent())!;
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect(pct).not.toHaveText(zoomed);
+  expect(await scrollTop()).toBe(0);
+  // Ctrl+0 with the pointer over the timeline fits it too, leaving the scratch area be.
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 10);
+  await page.keyboard.press("Control+0");
+  await expect(pct).toHaveText(fitted);
+  expect(await scrolls()).toBe(false);
+  await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("100%");
+});
+
+test("a long Ctrl+wheel pinch keeps the same spot under the pointer all the way", async ({ app: page }) => {
+  const scene = '.timeline [data-card-id="c7"]';
+  const a = await box(page, scene);
+  const at = { x: a.x + a.width * 0.3, y: a.y + a.height * 0.6 };
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  // Many small steps, each scrolling in whole pixels: without care, the spot creeps (5px by the end here).
+  for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -3);
+  await page.keyboard.up("Control");
+  await expect(page.locator(".timeline .zoom-controls .pct")).not.toHaveText("100%");
+  const b = await box(page, scene);
+  expect(b.width).toBeGreaterThan(a.width * 1.15);
+  expect(Math.abs(b.y + b.height * 0.6 - at.y)).toBeLessThan(1);
+});
+
+test("zoomed in past the timeline's width, Ctrl+wheel keeps the spot under the pointer sideways too", async ({ app: page }) => {
+  await page.setViewportSize({ width: 250, height: 900 });
+  const timeline = page.locator(".pane.timeline");
+  await page.mouse.move(125, 300);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -400); // as far as 200%
+  await page.keyboard.up("Control");
+  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("200%");
+  expect(await timeline.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100);
+
+  const scene = '.timeline [data-card-id="c1"]';
+  await page.locator(scene).scrollIntoViewIfNeeded();
+  await timeline.evaluate((el) => (el.scrollLeft = 100));
+  const a = await box(page, scene);
+  const at = { x: a.x + a.width * 0.8, y: a.y + a.height * 0.5 };
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 20);
+  await page.keyboard.up("Control");
+  await expect(page.locator(".timeline .zoom-controls .pct")).not.toHaveText("200%");
+  const b = await box(page, scene);
+  expect(Math.abs(b.x + b.width * 0.8 - at.x)).toBeLessThan(1);
+  expect(Math.abs(b.y + b.height * 0.5 - at.y)).toBeLessThan(1);
+});
+
+test("Ctrl+wheel while drawing a box in the timeline doesn't zoom it", async ({ app: page }) => {
+  const pct = page.locator(".timeline .zoom-controls .pct");
+  const spot = await timelineEndSpot(page);
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.mouse.move(spot.x - 60, spot.y - 40, { steps: 3 });
+  await expect(page.locator(".marquee")).toHaveCount(1);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up("Control");
+  await page.mouse.up();
+  await expect(pct).toHaveText("100%");
+  expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+});
+
+test("a selected scene's ring stays as thick on screen at any timeline zoom", async ({ app: page }) => {
+  await page.getByRole("button", { name: "Zoom the timeline out" }).click();
+  await page.getByRole("button", { name: "Zoom the timeline out" }).click();
+  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("64%");
+  await page.locator('.timeline [data-card-id="c2"]').click();
+  const ring = await page.locator('.timeline [data-card-id="c2"]').evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth));
+  // (Outlines are drawn in whole pixels: 2px / 0.64 comes out at 3.)
+  expect(ring * 0.64).toBeGreaterThan(1.75);
+  expect(ring * 0.64).toBeLessThan(2.25);
+});
+
+test("Fit doesn't count a card grown while it's edited, and leaves a timeline with no scenes at 100%", async ({ app: page }) => {
+  const pct = page.locator(".timeline .zoom-controls .pct");
+  const fit = page.locator(".pane.timeline").getByRole("button", { name: "Fit" });
+  await fit.click();
+  const fitted = (await pct.textContent())!;
+  await pct.click();
+
+  // Typing a long summary into the last scene grows it past the bottom row; Ctrl+0 fits the rows as they are.
+  await page.locator('.timeline [data-card-id="c12"]').dblclick();
+  await page.locator('.timeline [data-card-id="c12"] textarea.summary').focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" And then, line after line, everything else that happens on the long drive home.".repeat(3));
+  const pane = await box(page, ".pane.timeline");
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 10);
+  await page.keyboard.press("Control+0");
+  await expect(pct).toHaveText(fitted);
+  await expect(page.locator(".card.editing")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // With only sections left, a timeline too short for them has no cards to shrink.
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + 40);
+  await page.keyboard.press("Control+a");
+  for (const label of await page.locator(".act-label").all()) await label.click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".timeline .slot")).toHaveCount(0);
+  await expect(page.locator(".act")).toHaveCount(3);
+  await page.setViewportSize({ width: 1100, height: 520 });
+  const bar = await box(page, ".splitbar");
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2, 0, { steps: 4 });
+  await page.mouse.up();
+  const timeline = page.locator(".pane.timeline");
+  expect(await timeline.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await fit.click();
   await expect(pct).toHaveText("100%");
 });
 

@@ -7,7 +7,7 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scene
 describe("serialize / parseBoardFile", () => {
   it("round-trips a board and its view", () => {
     const board = sampleBoard();
-    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75 };
+    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75, timelineZoom: 1.5 };
     const back = parseBoardFile(serialize(board, view));
     expect(back.board).toEqual(board);
     expect(back.view).toEqual(view);
@@ -67,10 +67,16 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
 
   it("falls back to defaults for a missing or silly view", () => {
     expect(parseBoardFile(file({})).view).toEqual(DEFAULT_VIEW);
-    const { view } = parseBoardFile(file({ view: { split: 5, zoom: 0, pan: { x: "a" } } }));
+    const { view } = parseBoardFile(file({ view: { split: 5, zoom: 0, pan: { x: "a" }, timelineZoom: 9 } }));
     expect(view.split).toBe(0.85);
     expect(view.zoom).toBe(0.2);
     expect(view.pan.x).toBe(DEFAULT_VIEW.pan.x);
+    expect(view.timelineZoom).toBe(2);
+  });
+
+  it("opens a board saved before the timeline could zoom at 100%", () => {
+    const { view } = parseBoardFile(file({ view: { split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8 } }));
+    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1 });
   });
 
   it("loads ids that are names every object has, without mixing them up", () => {

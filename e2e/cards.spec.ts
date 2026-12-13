@@ -13,7 +13,7 @@ async function emptyScratchSpot(page: Page) {
 }
 
 test("after clicking a button, Enter edits the card selected with a box instead of pressing the button again", async ({ app: page }) => {
-  const pct = page.locator(".zoom-controls .pct");
+  const pct = page.locator(".scratch .zoom-controls .pct");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await page.getByRole("button", { name: "Zoom out" }).click(); // back where it was, Zoom out focused
   await expect(pct).toHaveText("100%");

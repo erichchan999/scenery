@@ -63,7 +63,7 @@ function errorsIn(p: Page) {
   return errors;
 }
 
-const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8 });
+const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6 });
 
 test("on the page opened from disk: just the name, New board and Open board", async ({ page }) => {
   await page.goto(APP);
@@ -393,7 +393,8 @@ test("Open board… loads a board with its view", async ({ served: page }) => {
   await openFile(page, "Fare.scenery");
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(page.locator(".board-title")).toHaveText("The Last Fare");
-  await expect(page.locator(".zoom-controls .pct")).toHaveText("80%");
+  await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("80%");
+  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("60%");
   await saved(page, "Fare.scenery");
 });
 

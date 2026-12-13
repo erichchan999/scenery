@@ -5,9 +5,9 @@ import { fitRects, toWorld, wheelPixels, zoomAt } from "../geometry";
 import { CardView } from "./CardView";
 import { Marquee, type Box } from "./Marquee";
 import { releaseButtonFocus } from "../dom";
+import { ZoomControls } from "./ZoomControls";
 
 const GRID = 24; // background dot spacing at 100%
-const ZOOM_STEP = 1.25;
 
 let viewportEl: HTMLDivElement | null = null;
 
@@ -146,20 +146,15 @@ export function Scratch() {
         {Object.keys(scratch).length === 0 && <p class="scratch-empty">Double-click anywhere here to jot down an idea.</p>}
         <Marquee box={marquee} />
       </div>
-      <div class="zoom-controls" role="toolbar" aria-label="Zoom">
-        <button type="button" title="Zoom out (Ctrl+wheel)" aria-label="Zoom out" onClick={() => zoomScratchBy(1 / ZOOM_STEP)}>
-          −
-        </button>
-        <button type="button" class="pct" title="Back to 100%" onClick={() => zoomScratchBy(1 / zoom)}>
-          {Math.round(zoom * 100)}%
-        </button>
-        <button type="button" title="Zoom in (Ctrl+wheel)" aria-label="Zoom in" onClick={() => zoomScratchBy(ZOOM_STEP)}>
-          +
-        </button>
-        <button type="button" title="Fit all cards (Ctrl+0)" onClick={fitScratch}>
-          Fit
-        </button>
-      </div>
+      <ZoomControls
+        label="Scratch area zoom"
+        zoom={zoom}
+        zoomTo={(z) => zoomScratchBy(z / zoom)}
+        fit={fitScratch}
+        outLabel="Zoom out"
+        inLabel="Zoom in"
+        fitTitle="Fit all cards (Ctrl+0)"
+      />
     </section>
   );
 }

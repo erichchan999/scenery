@@ -13,7 +13,7 @@ const MOUSE: [string, string][] = [
   ["Double-click empty space", "New card there (in the timeline, a new scene at that spot)"],
   ["Middle-drag", "Move around the scratch area"],
   ["Wheel · Shift+wheel", "Scroll · scroll sideways"],
-  ["Ctrl+wheel", "Zoom the scratch area"],
+  ["Ctrl+wheel", "Zoom the timeline or the scratch area, whichever is under the pointer"],
   ["Drag the bar between the areas", "Resize them (double-click it to reset)"],
   ["Click the app's name (top left)", "Close the board and go back to the start screen"],
 ];
@@ -26,7 +26,7 @@ const KEYS: [string, string][] = [
   ["Ctrl+C · Ctrl+X · Ctrl+V", "Copy · cut · paste"],
   ["Ctrl+D", "Duplicate"],
   ["Ctrl+A", "Select everything in the area under the pointer"],
-  ["Ctrl+0", "Fit the scratch area's cards in view"],
+  ["Ctrl+0", "Fit every card in view, in the area under the pointer (elsewhere, the scratch area)"],
   // Where the browser can't write into files, Ctrl+S downloads a copy and there's no Save As.
   ...((savesToDisk
     ? [

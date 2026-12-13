@@ -15,7 +15,7 @@ that off).
 | Privacy | Boards never leave your computer; the website only delivers the app |
 | Users | Just you, one Windows PC, mouse and keyboard |
 | Layout | Timeline on top, scratch area below, draggable divider between |
-| Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N |
+| Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
 | Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
 | Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
 | Card content | Heading (slugline or short title) + summary. Nothing else |
@@ -33,9 +33,21 @@ that off).
 ### Screen
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
   Sections (act breaks) sit between cards as a labelled break and start a
-  new row. Its header is just the word "Timeline" and an **Add Section**
-  button; the scratch area's is just "Scratch". No undo/redo buttons: use
-  Ctrl+Z / Ctrl+Y.
+  new row. Its header is just the word "Timeline", its zoom buttons and an
+  **Add Section** button; the scratch area's is just "Scratch". No undo/redo
+  buttons: use Ctrl+Z / Ctrl+Y.
+- The timeline zooms too, to see more of the story at once or read the
+  cards bigger: Ctrl+wheel over it, or **−** / **+** in its header (20%–200%;
+  the percentage between them goes back to 100%). The cards change size,
+  lettering and all, and re-wrap to the width; section names and the gaps
+  between cards stay as they are. Ctrl+wheel keeps the scene or section
+  under the pointer where it is on screen; the buttons keep the top of the
+  view where it is (so, scrolled to the top, they stay under the pointer).
+  A selected card's ring stays as thick as ever. **Fit** (or Ctrl+0 with
+  the pointer over the timeline) makes the cards just small enough for the
+  whole story to show without scrolling, never past 100% (and no smaller
+  than 20%; with no scenes yet, 100%). Remembered in the file, as the
+  scratch area's zoom is.
 - Bottom: **scratch area**, an endless canvas. Middle-drag anywhere
   (even starting on a card) to move around, wheel to scroll, Ctrl+wheel to
   zoom around the cursor (20%–200%), a button or Ctrl+0 to fit everything
@@ -274,7 +286,7 @@ works, except what needs a file:
 | Ctrl+O | Open board |
 | Ctrl+Shift+S | Save As (Chrome and Edge) |
 | Ctrl+P | Print the beat sheet |
-| Ctrl+0 | Fit scratch area to view |
+| Ctrl+0 | Fit the area under the pointer to view (timeline or scratch; elsewhere, the scratch area) |
 | ? | Mouse and keyboard help |
 
 ## File format
@@ -299,9 +311,13 @@ the Auto save setting and the folder the file dialogs remember.
     { "type": "card", "id": "c1" }
   ],
   "scratch": { "c2": { "x": 140, "y": 320 } },
-  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1 }
+  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1 }
 }
 ```
+
+`view` is where you were looking: `split` is the timeline's share of the
+height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's
+(a file without it opens at 100%).
 
 ## Out of scope
 

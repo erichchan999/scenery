@@ -11,7 +11,7 @@ import { toWorld, type Rect } from "./geometry";
 import { isOver } from "./dom";
 import { moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
 import { timelineInsertion } from "./dropTarget";
-import { board, camera, change, selection } from "./store";
+import { board, camera, change, selection, timelineZoom } from "./store";
 
 /** How far the pointer must move before a press becomes a drag. */
 const THRESHOLD = 4;
@@ -219,14 +219,15 @@ export const timelineIndexAt = (p: Point) => insertionAt(p).index;
 function stack(s: Session, ids: string[]): GhostItem[] {
   const b = board.value;
   const order = [s.anchor, ...ids.filter((id) => id !== s.anchor)].slice(0, STACK_MAX);
-  const anchorSize = s.anchor in b.cards ? TIMELINE_CARD : DIVIDER_GHOST;
-  const x0 = s.pointer.x - s.grab.fx * anchorSize.w;
-  const y0 = s.pointer.y - s.grab.fy * anchorSize.h;
+  // Cards as big as the timeline draws them; act breaks, like its section names, at one size.
+  const look = (id: string) => (id in b.cards ? { size: TIMELINE_CARD, scale: timelineZoom.value } : { size: DIVIDER_GHOST, scale: 1 });
+  const anchor = look(s.anchor);
+  const x0 = s.pointer.x - s.grab.fx * anchor.size.w * anchor.scale;
+  const y0 = s.pointer.y - s.grab.fy * anchor.size.h * anchor.scale;
   return order
     .map((id, k): GhostItem => {
-      const isCard = id in b.cards;
-      const size = isCard ? TIMELINE_CARD : DIVIDER_GHOST;
-      return { id, kind: isCard ? "card" : "divider", variant: "timeline", x: x0 + k * STACK_STEP, y: y0 + k * STACK_STEP, ...size, scale: 1 };
+      const { size, scale } = look(id);
+      return { id, kind: id in b.cards ? "card" : "divider", variant: "timeline", x: x0 + k * STACK_STEP, y: y0 + k * STACK_STEP, ...size, scale };
     })
     .reverse();
 }

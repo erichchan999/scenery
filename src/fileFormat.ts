@@ -14,11 +14,14 @@ export const FILE_EXTENSION = ".scenery";
 /** View state saved alongside the board. */
 export interface SavedView {
   split: number;
+  /** Where the scratch area is looking. */
   pan: Point;
   zoom: number;
+  /** How big the timeline's cards are drawn: 1 is 100%. */
+  timelineZoom: number;
 }
 
-export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1 };
+export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1, timelineZoom: 1 };
 
 /** A file that can't be loaded; the message is shown to the user as is. */
 export class BoardFileError extends Error {}
@@ -54,7 +57,12 @@ export function serialize(board: Board, view: SavedView): string {
     cards: board.cards,
     timeline: board.timeline,
     scratch: board.scratch,
-    view: { split: round(view.split), pan: { x: round(view.pan.x), y: round(view.pan.y) }, zoom: round(view.zoom) },
+    view: {
+      split: round(view.split),
+      pan: { x: round(view.pan.x), y: round(view.pan.y) },
+      zoom: round(view.zoom),
+      timelineZoom: round(view.timelineZoom),
+    },
   };
   return JSON.stringify(file, null, 2) + "\n";
 }
@@ -135,6 +143,8 @@ export function parseBoardFile(text: string): BoardFile {
     split: clampSplit(num(v.split, DEFAULT_VIEW.split)),
     pan: { x: num(pan.x, DEFAULT_VIEW.pan.x), y: num(pan.y, DEFAULT_VIEW.pan.y) },
     zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
+    // Boards saved before the timeline could zoom have none: 100%.
+    timelineZoom: clampZoom(num(v.timelineZoom, DEFAULT_VIEW.timelineZoom)),
   };
 
   return { board: { title: str(data.title).trim() || UNTITLED, cards, timeline, scratch }, view };

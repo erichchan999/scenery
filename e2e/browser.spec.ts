@@ -77,7 +77,7 @@ const boardList = (page: Page) => page.getByRole("region", { name: "Your boards"
 const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
 const reopen = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
-const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8 });
+const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6 });
 
 /** The boards kept in the page's browser, as stored. */
 const stored = (page: Page) =>
@@ -184,7 +184,8 @@ test("Open board… keeps a copy of the file; opening it again unchanged doesn't
   await openFile(page, "Fare.scenery", fare());
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(title(page)).toHaveText("The Last Fare");
-  await expect(page.locator(".zoom-controls .pct")).toHaveText("80%");
+  await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("80%");
+  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("60%");
   await kept(page);
 
   // Ctrl+O shows the same Open dialog; choosing nothing changes nothing.

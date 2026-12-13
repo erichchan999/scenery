@@ -1,12 +1,141 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, clearSelection, editChange, editing, newActBreak, newTimelineCard, selection, startEditing, stopEditing } from "../store";
+import {
+  board,
+  clearSelection,
+  editChange,
+  editing,
+  newActBreak,
+  newTimelineCard,
+  selection,
+  startEditing,
+  stopEditing,
+  timelineZoom,
+} from "../store";
 import { UNTITLED_SECTION, sceneNumbers, type Point } from "../model";
-import { clamp } from "../geometry";
+import { MIN_ZOOM, clamp, clampZoom, wheelPixels } from "../geometry";
 import { Marquee, boxRect, isBox, type Box } from "./Marquee";
 import { renameDivider } from "../ops";
 import { draggingIds, timelineIndexAt } from "../drag";
 import { CardView, useSelectable } from "./CardView";
+import { ZoomControls } from "./ZoomControls";
 import { composing, releaseButtonFocus } from "../dom";
+
+let timelineEl: HTMLElement | null = null;
+
+/** The scene or section nearest a point in the window. */
+function nearestItem(el: HTMLElement, p: Point): HTMLElement | null {
+  let nearest: HTMLElement | null = null;
+  let best = Infinity;
+  for (const item of el.querySelectorAll<HTMLElement>(".flow > .slot, .flow > .act")) {
+    const r = item.getBoundingClientRect();
+    const dx = Math.max(r.left - p.x, 0, p.x - r.right);
+    const dy = Math.max(r.top - p.y, 0, p.y - r.bottom);
+    if (dx * dx + dy * dy < best) {
+      best = dx * dx + dy * dy;
+      nearest = item;
+    }
+  }
+  return nearest;
+}
+
+/** Draw the timeline's cards at this size. The pane re-renders with it too; this lays it out at once, to measure. */
+const applyZoom = (el: HTMLElement, zoom: number) => el.style.setProperty("--tl-zoom", String(zoom));
+
+/** A spot on a scene or section, and where it is in the window. */
+interface Anchor {
+  item: HTMLElement;
+  /** Where on the item, as fractions of its size. */
+  fx: number;
+  fy: number;
+  x: number;
+  y: number;
+}
+
+/** The spot on the scene or section nearest `p` that's closest to it: `p` itself, or the edge facing it. */
+function anchorAt(el: HTMLElement, p: Point): Anchor | null {
+  const item = nearestItem(el, p);
+  if (!item) return null;
+  const r = item.getBoundingClientRect();
+  const fx = r.width ? clamp((p.x - r.left) / r.width, 0, 1) : 0;
+  const fy = r.height ? clamp((p.y - r.top) / r.height, 0, 1) : 0;
+  return { item, fx, fy, x: r.left + fx * r.width, y: r.top + fy * r.height };
+}
+
+/**
+ * The Ctrl+wheel gesture under way: where the pointer is, what it holds in
+ * place, and where that left the scroll. The timeline scrolls in whole
+ * pixels, so finding the spot afresh at every step of a pinch would let it
+ * creep away from the pointer.
+ */
+let gesture: { at: Point; anchor: Anchor; left: number; top: number; time: number } | null = null;
+/** A pause longer than this ends the gesture. */
+const GESTURE_MS = 400;
+
+/**
+ * Zoom the timeline. Its rows re-wrap, so it can't zoom around a point the
+ * way the scratch area does: instead the scene or section nearest `at` (a
+ * point in the window) stays where it is on screen, the timeline scrolling to
+ * keep it there. Without a point (the zoom buttons), what's at the top of the
+ * view stays there, and so do the buttons themselves while it's scrolled to
+ * the top.
+ */
+export function zoomTimelineTo(zoom: number, at?: Point) {
+  const z = clampZoom(zoom);
+  const el = timelineEl;
+  if (el && z !== timelineZoom.value) {
+    const r = el.getBoundingClientRect();
+    const g = gesture;
+    // The same gesture going on: the pointer hasn't moved, and nothing else has scrolled the timeline since.
+    const goingOn =
+      g !== null &&
+      at !== undefined &&
+      g.at.x === at.x &&
+      g.at.y === at.y &&
+      g.left === el.scrollLeft &&
+      g.top === el.scrollTop &&
+      performance.now() - g.time < GESTURE_MS &&
+      g.anchor.item.isConnected;
+    const anchor = g && goingOn ? g.anchor : anchorAt(el, at ?? { x: r.left + r.width / 2, y: r.top });
+    applyZoom(el, z);
+    if (anchor) {
+      const a = anchor.item.getBoundingClientRect();
+      el.scrollLeft += a.left + anchor.fx * a.width - anchor.x;
+      el.scrollTop += a.top + anchor.fy * a.height - anchor.y;
+    }
+    gesture = at && anchor ? { at, anchor, left: el.scrollLeft, top: el.scrollTop, time: performance.now() } : null;
+  }
+  timelineZoom.value = z;
+}
+
+/** Zoom out (or in, up to 100%) as far as it takes to see every scene and section without scrolling. */
+export function fitTimeline() {
+  const el = timelineEl;
+  if (!el) return;
+  const flow = el.querySelector<HTMLElement>(".flow")!;
+  const below = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+  // Measured by the rows themselves: a card being edited grows over what's under it, and doesn't count.
+  const fits = (pct: number) => {
+    applyZoom(el, pct / 100);
+    return flow.offsetTop + flow.offsetHeight + below <= el.clientHeight && flow.scrollWidth <= flow.clientWidth;
+  };
+  // Smaller cards never take more room: look for the biggest size that fits, to the percent. With
+  // no scenes there's nothing to shrink; if even the smallest doesn't fit, it's the nearest to it.
+  let lo = Math.round(MIN_ZOOM * 100);
+  let hi = 100;
+  if (!el.querySelector(".flow > .slot") || fits(hi)) lo = hi;
+  else if (fits(lo)) {
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+  }
+  applyZoom(el, lo / 100);
+  el.scrollTop = 0;
+  el.scrollLeft = 0;
+  gesture = null;
+  timelineZoom.value = lo / 100;
+}
 
 /** Whether a point in the window is on empty timeline space: not a card, a section, a button or the header. */
 const emptyAt = (e: MouseEvent) => {
@@ -126,23 +255,61 @@ function useBoxSelect(ref: { current: HTMLElement | null }) {
     if (d && d.pointer === e.pointerId) d.at = { x: e.clientX, y: e.clientY };
   };
 
-  return { box, onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish };
+  const isDrawing = () => drawing.current !== null;
+  return { box, isDrawing, handlers: { onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish } };
 }
 
 export function Timeline() {
   const { cards, timeline } = board.value;
   const numbers = sceneNumbers(timeline);
   const ref = useRef<HTMLElement>(null);
-  const { box, ...boxHandlers } = useBoxSelect(ref);
+  const { box, isDrawing, handlers: boxHandlers } = useBoxSelect(ref);
+  const zoom = timelineZoom.value;
+
+  useEffect(() => {
+    const el = ref.current!;
+    timelineEl = el;
+    // Registered by hand, as in the scratch area: Preact's onWheel is
+    // passive, and Ctrl+wheel must zoom the timeline, not the whole page.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return; // the wheel alone scrolls, as usual
+      e.preventDefault();
+      // A box being drawn lies over the rows as they are: zooming would re-wrap them under it.
+      if (isDrawing()) return;
+      const d = wheelPixels(e, el.clientHeight);
+      zoomTimelineTo(timelineZoom.value * Math.exp(-d.y * 0.002), { x: e.clientX, y: e.clientY });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      timelineEl = null;
+    };
+  }, []);
 
   const onDblClick = (e: MouseEvent) => {
     if (!e.shiftKey && emptyAt(e)) newTimelineCard(timelineIndexAt({ x: e.clientX, y: e.clientY }));
   };
 
   return (
-    <section ref={ref} class="pane timeline" aria-label="Timeline" {...boxHandlers} onDblClick={onDblClick}>
+    <section
+      ref={ref}
+      class="pane timeline"
+      aria-label="Timeline"
+      style={{ "--tl-zoom": String(zoom) }}
+      {...boxHandlers}
+      onDblClick={onDblClick}
+    >
       <div class="pane-head">
         <div class="pane-label">Timeline</div>
+        <ZoomControls
+          label="Timeline zoom"
+          zoom={zoom}
+          zoomTo={(z) => zoomTimelineTo(z)}
+          fit={fitTimeline}
+          outLabel="Zoom the timeline out"
+          inLabel="Zoom the timeline in"
+          fitTitle="Fit every scene in view (Ctrl+0)"
+        />
         <div class="pane-actions">
           <button type="button" title="New section before the selected scene, or at the end" onClick={() => newActBreak()}>
             Add Section

@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { board, boardToSave, camera, loadBoard, replaceBoard, split } from "./store";
+import { board, boardToSave, camera, loadBoard, replaceBoard, split, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -167,8 +167,9 @@ let writingFile = false;
 /** The board as it was when you last agreed to leave it with changes not kept: trying again doesn't ask twice. */
 let agreedToLose: Board | null = null;
 
-const currentView = (): SavedView => ({ split: split.value, pan: camera.value.pan, zoom: camera.value.zoom });
-const sameView = (a: SavedView, b: SavedView) => a.split === b.split && a.zoom === b.zoom && a.pan.x === b.pan.x && a.pan.y === b.pan.y;
+const currentView = (): SavedView => ({ split: split.value, pan: camera.value.pan, zoom: camera.value.zoom, timelineZoom: timelineZoom.value });
+const sameView = (a: SavedView, b: SavedView) =>
+  a.split === b.split && a.zoom === b.zoom && a.pan.x === b.pan.x && a.pan.y === b.pan.y && a.timelineZoom === b.timelineZoom;
 /** What the record in the browser should hold about the file, with the board as `b`. */
 const fileStateFor = (b: Board) => JSON.stringify([file.handle?.name ?? null, file.modified, b === file.board]);
 
@@ -195,6 +196,7 @@ export function hasUnsavedChanges() {
 function applyView(v: SavedView) {
   split.value = v.split;
   camera.value = { pan: v.pan, zoom: v.zoom };
+  timelineZoom.value = v.timelineZoom;
 }
 
 /** Bring the signals the UI shows up to date. */
@@ -379,6 +381,7 @@ effect(() => {
   void board.value;
   void split.value;
   void camera.value;
+  void timelineZoom.value;
   void autoSave.value;
   untracked(schedule);
 });
