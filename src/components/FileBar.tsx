@@ -234,11 +234,13 @@ export function FileBanner() {
   );
   const inBrowser = p?.place === "browser";
   const name = fileName.value;
+  // Saving to the file carries on through trouble keeping the board here, unless that has stopped too.
+  const fileKeepsUp = name !== null && autoSave.value && saveState.value !== "stopped";
   const after = !inBrowser
     ? "Your changes are kept in this browser meanwhile."
     : p.kind === "conflict" || p.kind === "unreadable"
       ? "Changes here are on hold until you choose."
-      : name && autoSave.value
+      : fileKeepsUp
         ? `Changes are still saved to ${name}.`
         : "Changes are on hold until this is sorted.";
   return (

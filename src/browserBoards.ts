@@ -96,6 +96,24 @@ export async function findKeptByFile(file: FileSystemFileHandle): Promise<Kept |
   return null;
 }
 
+/**
+ * `file` is now the board `id`'s file: any other board kept here that had it
+ * doesn't any more (its contents were just written over), so it no longer
+ * counts as in a file. Best effort: a board that can't be updated is left.
+ */
+export async function releaseFile(file: FileSystemFileHandle, id: string) {
+  for (const k of await kvList<Kept>(PREFIX)) {
+    if (k.id === id || !k.file) continue;
+    try {
+      if (!(await k.file.isSameEntry(file))) continue;
+      const { file: _file, fileModified: _fileModified, modified, ...rest } = k;
+      await writeKept({ ...rest, inFile: false }, modified);
+    } catch {
+      // Can't compare or update this one: leave it.
+    }
+  }
+}
+
 /** "Untitled", or "Untitled 2" and so on if that's taken. */
 export function unusedTitle(base: string, taken: readonly string[]) {
   const used = new Set(taken.map((t) => t.toLowerCase()));

@@ -49,6 +49,16 @@ const wouldWarn = (page: Page) =>
     return e.defaultPrevented;
   });
 
+/** Errors in a page the fixture doesn't watch (a second tab), to check at the end. */
+function errorsIn(p: Page) {
+  const errors: string[] = [];
+  p.on("pageerror", (e) => errors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) errors.push(m.text());
+  });
+  return errors;
+}
+
 const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8 });
 
 test("on the page opened from disk: just the name, New board and Open board", async ({ page }) => {
@@ -94,6 +104,18 @@ test("New board starts Untitled with no file; Ctrl+S asks where to save it, then
     { heading: "EXT. ALLEY - NIGHT", summary: "", color: null },
   ]);
   expect(file.timeline).toHaveLength(2);
+});
+
+test("Ctrl+S straight after typing a new board's title uses that title", async ({ served: page }) => {
+  await page.getByRole("button", { name: "New board" }).click();
+  await expect(titleInput(page)).toBeFocused();
+  await page.keyboard.type("Heist");
+  await controls(page, { save: "Heist.scenes.json" });
+  await page.keyboard.press("Control+s");
+  await saved(page, "Heist.scenes.json");
+  expect((await getControls(page)).suggested).toBe("Heist.scenes.json");
+  await expect(page.locator(".board-title")).toHaveText("Heist");
+  expect((await readBoard(page, "Heist.scenes.json")).title).toBe("Heist");
 });
 
 test("File → Save is Ctrl+S", async ({ served: page }) => {
@@ -368,6 +390,58 @@ test("a file changed outside Scenery while the page was closed: Reopen picks up 
   await expect(page.locator(".banner")).toHaveCount(0);
 });
 
+test.describe("a file remembered by an earlier version of the app", () => {
+  /** What an earlier version stored for Reopen: the file's handle itself. */
+  const rememberAsBefore = (page: Page, name: string) =>
+    page.evaluate(
+      (name) =>
+        new Promise<void>((resolve, reject) => {
+          void navigator.storage.getDirectory().then(async (dir) => {
+            const handle = await dir.getFileHandle(name);
+            const req = indexedDB.open("scene-cards", 1);
+            req.onupgradeneeded = () => req.result.createObjectStore("kv");
+            req.onerror = () => reject(req.error);
+            req.onsuccess = () => {
+              const t = req.result.transaction("kv", "readwrite");
+              t.objectStore("kv").put({ handle, name, title: "The Last Fare" }, "last");
+              t.oncomplete = () => {
+                req.result.close();
+                resolve();
+              };
+              t.onerror = () => reject(t.error);
+            };
+          }, reject);
+        }),
+      name,
+    );
+
+  test("Reopen opens it, and it's kept in the browser from then on", async ({ served: page }) => {
+    await writeFile(page, "Fare.scenes.json", fare());
+    await rememberAsBefore(page, "Fare.scenes.json");
+    await page.reload();
+    await expect(reopenButton(page)).toContainText("Fare.scenes.json");
+    await reopenButton(page).click();
+    await saved(page, "Fare.scenes.json");
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+    await appName(page).click();
+    await page.reload();
+    await expect(reopenButton(page)).toContainText("Fare.scenes.json");
+  });
+
+  test("once it's been moved or deleted, Reopen says so and stops offering it", async ({ served: page }) => {
+    await writeFile(page, "Fare.scenes.json", fare());
+    await rememberAsBefore(page, "Fare.scenes.json");
+    await page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("Fare.scenes.json"));
+    await page.reload();
+    await reopenButton(page).click();
+    await expect(page.getByRole("alert")).toContainText("Couldn't find Fare.scenes.json");
+    await expect(reopenButton(page)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "New board" })).toBeVisible();
+    await expect(reopenButton(page)).toHaveCount(0);
+  });
+});
+
 test("Open board… loads a board with its view", async ({ served: page }) => {
   await writeFile(page, "Fare.scenes.json", fare());
   await openFile(page, "Fare.scenes.json");
@@ -406,7 +480,7 @@ test("the start screen lists the other boards in this browser; × takes one off 
     asked.push(d.message());
     void d.accept();
   });
-  await list.getByRole("button", { name: "Remove Heist.scenes.json from this browser" }).click();
+  await list.getByRole("button", { name: "Remove Heist.scenes.json from this list" }).click();
   await expect(list).toHaveCount(0);
   expect(asked).toEqual(["Remove “Heist.scenes.json” from this list? The file itself stays where it is."]);
   expect((await readBoard(page, "Heist.scenes.json")).title).toBe("Heist");
@@ -522,6 +596,7 @@ test.describe("the board is open in two tabs", () => {
   test("a change in one shows in the other when you come back to it", async ({ served: page, context }) => {
     await newBoard(page, "Heist.scenes.json");
     const other = await context.newPage();
+    const otherErrors = errorsIn(other);
     await other.goto(page.url());
     await reopenButton(other).click();
     await addScene(other, "INT. BANK - DAY");
@@ -530,12 +605,14 @@ test.describe("the board is open in two tabs", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.locator(".timeline .card")).toHaveCount(1);
     await expect(page.locator(".banner")).toHaveCount(0);
+    expect(otherErrors, "no errors in the other tab").toEqual([]);
   });
 
   test("changes in both: asks; Load the other tab's version, or Keep mine", async ({ served: page, context }) => {
     await untitledBoard(page, "Heist");
     await kept(page);
     const other = await context.newPage();
+    const otherErrors = errorsIn(other);
     await other.goto(page.url());
     await reopenButton(other).click();
     await addScene(other, "INT. BANK - DAY");
@@ -558,6 +635,7 @@ test.describe("the board is open in two tabs", () => {
     await kept(page);
     await other.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(other.locator(".timeline .card .heading")).toContainText(["EXT. ALLEY - NIGHT"]);
+    expect(otherErrors, "no errors in the other tab").toEqual([]);
   });
 });
 

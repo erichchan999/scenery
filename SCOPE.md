@@ -174,7 +174,8 @@ file up to date. See "Files".
   back. Turning it back on saves them. Greyed out until the board has a
   file. Remembered in this browser.
 - **Save As…** (Ctrl+Shift+S) writes a copy to a new file and carries on in
-  it, like Word. The old file stays as it was.
+  it, like Word. The old file stays as it was. Saving over another board's
+  file takes that file from it: that board is then only kept in the browser.
 - **Revert to saved** goes back to what's in the file, dropping changes
   that are only in the browser (Ctrl+Z gets them back). Greyed out when
   there's nothing to revert.

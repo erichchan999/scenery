@@ -25,7 +25,7 @@ import {
   titleFromFileName,
   type SavedView,
 } from "./fileFormat";
-import { kvGet, kvSet } from "./idb";
+import { kvDelete, kvGet, kvSet } from "./idb";
 import {
   askToKeepStorage,
   chooseFile,
@@ -35,6 +35,7 @@ import {
   findKeptByText,
   listKept,
   readKept,
+  releaseFile,
   removeKept,
   unusedTitle,
   writeKept,
@@ -207,8 +208,10 @@ function showState() {
 function stop(place: ProblemPlace, kind: ProblemKind, message: string) {
   const p = { place, kind, message };
   if (place === "browser") {
-    clearTimeout(timer);
     keptProblem = p;
+    // A clash with another tab holds everything; other trouble keeping it
+    // here leaves a pending save to the file to go ahead.
+    if (holdAll()) clearTimeout(timer);
   } else {
     fileProblem = p;
   }
@@ -596,6 +599,8 @@ export async function saveAs() {
 
 export async function saveAsHandle(h: FileSystemFileHandle) {
   const at = opened;
+  const id = keptId;
+  if (id === null) return;
   const b = board.value;
   const view = currentView();
   try {
@@ -613,11 +618,13 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
       fileName.value = h.name;
       notice.value = null;
     });
-    await remember(keptId!, h.name);
+    await remember(id, h.name);
   } catch (e) {
     notice.value = `Couldn't save to ${h.name}. ${errorText(e)}`;
     return;
   }
+  // Written over another board's file? That board doesn't have it any more.
+  await releaseFile(h, id).catch(() => {});
   await save(); // the browser's copy learns about the file now, not in a moment
 }
 
@@ -695,6 +702,15 @@ async function remember(id: string, name: string) {
   await kvSet("last", { kept: id });
 }
 
+const readable = (k: Kept) => {
+  try {
+    parseBoardFile(k.text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Open a board kept here. One with a file asks for permission to edit the
  * file (this needs the click that opened it), then catches up with it.
@@ -727,7 +743,7 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
   } catch {
     // Can't look: open it afresh.
   }
-  if (known) return openKept(known);
+  if (known && readable(known)) return openKept(known);
 
   let b: Board;
   let view: SavedView;
@@ -744,7 +760,9 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
   }
   let k: Kept;
   try {
-    k = await createKept({ title: b.title, text: serialize(b, view), file: h, fileModified: onDisk.lastModified, inFile: true });
+    const fields = { title: b.title, text: serialize(b, view), file: h, fileModified: onDisk.lastModified, inFile: true };
+    // A board kept here for this file that can't be read any more is replaced by the file.
+    k = known ? await writeKept({ id: known.id, ...fields }, null) : await createKept(fields);
   } catch (e) {
     notice.value = `Couldn't open ${h.name}: this browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
     return false;
@@ -824,7 +842,17 @@ export async function reopen() {
       notice.value = `The browser didn't give ${APP_NAME} permission to edit ${r.name}. Click Reopen to be asked again.`;
       return;
     }
-    await openHandle(r.file);
+    if (await openHandle(r.file)) return;
+    // Moved or deleted: don't offer it again.
+    const gone = await r.file.getFile().then(
+      () => false,
+      (e: unknown) => errorName(e) === "NotFoundError",
+    );
+    if (gone) {
+      recent.value = null;
+      await kvDelete("last");
+      await refreshList();
+    }
     return;
   }
   await openFromList({ id: r.id!, name: r.name });

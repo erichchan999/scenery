@@ -18,6 +18,12 @@ import { HelpButton, HelpDialog } from "./HelpDialog";
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable);
 
+/** Rename the board to what's typed in its title field, if that's open. */
+function finishTitle() {
+  const el = document.activeElement;
+  if (el instanceof HTMLInputElement && el.classList.contains("board-title-input")) el.blur();
+}
+
 function onKeyDown(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
@@ -29,6 +35,9 @@ function onKeyDown(e: KeyboardEvent) {
   }
 
   // Files and printing: these work everywhere, even while typing, instead of the browser's own.
+  // A title still being typed counts first (it's only renamed on Enter or leaving the field):
+  // otherwise a new board's first Ctrl+S would suggest "Untitled", and Ctrl+O would drop it.
+  if (mod && (key === "p" || key === "o" || key === "s")) finishTitle();
   if (mod && key === "p" && screen.value === "board") {
     e.preventDefault();
     printBeatSheet();

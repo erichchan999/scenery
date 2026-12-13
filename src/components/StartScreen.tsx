@@ -57,7 +57,7 @@ export function StartScreen() {
                   <button
                     type="button"
                     class="start-kept-remove"
-                    aria-label={`Remove ${b.name} from this browser`}
+                    aria-label={b.hasFile ? `Remove ${b.name} from this list` : `Remove ${b.name} from this browser`}
                     title={b.hasFile ? "Remove from this list (the file stays)" : "Remove from this browser"}
                     onClick={() => void removeFromList(b)}
                   >

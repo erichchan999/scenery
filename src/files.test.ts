@@ -582,6 +582,17 @@ describe("when the browser can't keep changes but the board has a file", () => {
     expect(hasUnsavedChanges()).toBe(false);
   });
 
+  it("the board removed here meanwhile: a save to the file that was waiting still happens", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    heading("Edited");
+    await removeKept(recent.value!.id!);
+    await checkOutside(); // coming back to the page finds it gone
+    expect(problem.value).toMatchObject({ place: "browser", kind: "missing" });
+    await waitForAutosave();
+    expect(f.board.cards.c1.heading).toBe("Edited");
+  });
+
   it("a clash with another tab holds the file too, until you choose", async () => {
     const f = sampleFile();
     await openHandle(f);
@@ -612,6 +623,32 @@ describe("Save As", () => {
     expect(copy.board.cards.c1.heading).toBe("Draft 2");
     expect(original.board.cards.c1.heading).toBe("Draft 1");
     expect(await listKept()).toMatchObject([{ name: "Fare draft2.scenes.json" }]);
+  });
+});
+
+describe("one file, one board", () => {
+  it("Save As over another board's file takes it from that board, which is then only kept here", async () => {
+    const f = sampleFile("Heist.scenes.json");
+    await openHandle(f);
+    const first = recent.value!.id!;
+    await newBoard();
+    retitle("Other");
+    await saveAsHandle(f);
+    expect(f.board.title).toBe("Other");
+    const boards = await listKept();
+    expect(boards.find((b) => b.id === first)).toMatchObject({ hasFile: false, inFile: false, name: "The Last Fare" });
+    expect(boards.find((b) => b.id !== first)).toMatchObject({ hasFile: true, name: "Heist.scenes.json" });
+  });
+
+  it("a file whose board here can't be read any more opens from the file", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    const k = await keptNow();
+    await closeBoard();
+    db.map.set(`board:${k.id}`, { ...k, text: "garbage" });
+    expect(await openHandle(f)).toBe(true);
+    expect(board.value).toEqual(sampleBoard());
+    expect(await listKept()).toHaveLength(1);
   });
 });
 
