@@ -151,18 +151,18 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Every board kept in the browser, the last one opened first (and picked out), and a word on where they live. */
 .start-boards { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .start-boards h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.start-boards ul { max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid #3a404b; border-radius: 6px; }
+.start-boards ul { max-height: 300px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid #3a404b; border-radius: 6px; }
 .start-boards li { display: flex; }
 .start-boards li + li { border-top: 1px solid var(--line); }
-.start-panel .start-boards button { height: 36px; border: 0; border-radius: 0; }
+.start-panel .start-boards button { height: auto; min-height: 48px; padding-block: 6px; border: 0; border-radius: 0; }
 .start-panel .start-board-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px; text-align: left; }
 .start-board-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.start-board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-board-name, .start-board-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-board-file { color: var(--muted); font-size: 12px; }
 .start-board-when { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .start-panel .start-board-remove { flex: none; width: 36px; padding: 0; color: var(--muted); font-size: 16px; }
 .start-panel .start-board-remove:hover { color: var(--text); }
 .start-boards li.last-opened { background: rgba(122, 162, 247, 0.1); }
-.start-panel .start-boards li.last-opened button { height: auto; min-height: 54px; }
 .start-panel .start-boards li.last-opened button:hover { background: rgba(122, 162, 247, 0.16); }
 .start-board-tag { color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .last-opened .start-board-name { font-size: 15px; font-weight: 600; }

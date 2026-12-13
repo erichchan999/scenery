@@ -150,8 +150,11 @@ file up to date. See "Files".
   so it doesn't ask (unless the last change was under a second ago, or the
   browser couldn't keep it; see below).
 - On start: **New board**, **Open board…**, and below them **Your boards**:
-  every board kept in this browser in one list, each shown by its file name
-  (or its title if it has no file) with when it was last changed. The last
+  every board kept in this browser in one list, each shown by its title
+  with its file's name underneath (**No file yet** if it has none; **In this
+  browser** where the browser can't write files), and when it was last
+  changed. Only the file's name: a web page isn't told which folder a file
+  is in, so a full path can't be shown here or in the top bar. The last
   one opened is at the top, picked out and labelled **Last opened**; the
   rest follow, most recently changed first. (If that board has since been
   removed, none is picked out.) Click one to open it. An **×** takes a board off the list.

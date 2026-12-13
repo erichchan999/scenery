@@ -42,26 +42,30 @@ export function StartScreen() {
           <section class="start-boards" aria-labelledby="start-boards-heading">
             <h2 id="start-boards-heading">Your boards</h2>
             <ul>
-              {boards.map((b, i) => (
-                <li key={b.id} class={i === 0 && b.id === lastId ? "last-opened" : undefined}>
-                  <button type="button" class="start-board-open" title={b.hasFile ? b.title : undefined} onClick={() => void openFromList(b)}>
-                    <span class="start-board-text">
-                      {i === 0 && b.id === lastId && <span class="start-board-tag">Last opened</span>}
-                      <span class="start-board-name">{b.name}</span>
-                    </span>
-                    <span class="start-board-when">{when(b.modified)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="start-board-remove"
-                    aria-label={b.hasFile ? `Remove ${b.name} from this list` : `Remove ${b.name} from this browser`}
-                    title={b.hasFile ? "Remove from this list (the file stays)" : "Remove from this browser"}
-                    onClick={() => void removeFromList(b)}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
+              {boards.map((b, i) => {
+                const where = b.hasFile ? b.name : downloadsOnly ? "In this browser" : "No file yet";
+                return (
+                  <li key={b.id} class={i === 0 && b.id === lastId ? "last-opened" : undefined}>
+                    <button type="button" class="start-board-open" title={`${b.title}\n${where}`} onClick={() => void openFromList(b)}>
+                      <span class="start-board-text">
+                        {i === 0 && b.id === lastId && <span class="start-board-tag">Last opened</span>}
+                        <span class="start-board-name">{b.title}</span>
+                        <span class="start-board-file">{where}</span>
+                      </span>
+                      <span class="start-board-when">{when(b.modified)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="start-board-remove"
+                      aria-label={b.hasFile ? `Remove ${b.name} from this list` : `Remove ${b.name} from this browser`}
+                      title={b.hasFile ? "Remove from this list (the file stays)" : "Remove from this browser"}
+                      onClick={() => void removeFromList(b)}
+                    >
+                      ×
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}

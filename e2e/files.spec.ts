@@ -42,6 +42,7 @@ const appName = (page: Page) => page.getByRole("button", { name: "Scenery", exac
 /** The start screen's list of boards; its first row is the last one opened. */
 const boardList = (page: Page) => page.getByRole("region", { name: "Your boards" });
 const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
+const boardFiles = (page: Page) => boardList(page).locator(".start-board-file");
 const reopenButton = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
 /** Would closing the tab now warn? */
@@ -448,7 +449,8 @@ test("opening a file that's already in the list opens that board", async ({ serv
   await saved(page, "Fare.scenery");
   await appName(page).click();
   // Fare was opened last; Heist is still there too, once.
-  await expect(boardNames(page)).toHaveText(["Fare.scenery", "Heist"]);
+  await expect(boardNames(page)).toHaveText(["The Last Fare", "Heist"]);
+  await expect(boardFiles(page)).toHaveText(["Fare.scenery", "No file yet"]);
   await expect(reopenButton(page)).toContainText("Fare.scenery");
 });
 
@@ -457,7 +459,9 @@ test("the start screen lists the boards in this browser; × takes one off the li
   await appName(page).click();
   await untitledBoard(page, "Sketch");
   await appName(page).click();
-  await expect(boardNames(page)).toHaveText(["Sketch", "Heist.scenery"]);
+  // Each board by its title, with its file (or that it has none) underneath.
+  await expect(boardNames(page)).toHaveText(["Sketch", "Heist"]);
+  await expect(boardFiles(page)).toHaveText(["No file yet", "Heist.scenery"]);
   await expect(reopenButton(page)).toContainText("Sketch");
   const list = boardList(page);
 

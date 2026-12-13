@@ -153,6 +153,7 @@ test("several boards: all in one list on the start screen, the last one opened f
   await expect(title(page)).toHaveText("Untitled");
   await closeBoard(page);
   await expect(boardNames(page)).toHaveText(["Untitled"]);
+  await expect(boardList(page).locator(".start-board-file")).toHaveText(["In this browser"]);
   await expect(reopen(page)).toContainText("Untitled");
   await expect(page.getByRole("button", { name: /Reopen/ })).toHaveCount(0);
 
