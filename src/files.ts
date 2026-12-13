@@ -25,7 +25,7 @@ import {
   titleFromFileName,
   type SavedView,
 } from "./fileFormat";
-import { kvDelete, kvGet, kvSet } from "./idb";
+import { kvGet, kvSet } from "./idb";
 import {
   askToKeepStorage,
   chooseFile,
@@ -122,16 +122,15 @@ export const problem = signal<Problem | null>(null);
 /** A passing message, e.g. a file that couldn't be opened. Dismissable. */
 export const notice = signal<string | null>(null);
 
-/** What Reopen opens: the last board opened, or a file an earlier version of the app remembered. */
+/** The last board opened, if it's still kept here: the top of the start screen's list. */
 export interface Recent {
+  id: string;
   name: string;
-  id?: string;
-  file?: FileSystemFileHandle;
 }
 export const recent = signal<Recent | null>(null);
 
-/** The other boards kept in this browser, for the start screen. */
-export const otherBoards = signal<KeptInfo[]>([]);
+/** Every board kept in this browser, for the start screen: the last one opened first, then the most recently changed. */
+export const keptBoards = signal<KeptInfo[]>([]);
 
 // ---------- The open board ----------
 
@@ -839,33 +838,10 @@ export async function openBoard() {
   }
 }
 
-/** Reopen the last board. Its click is also what the browser needs to ask for permission to edit its file. */
-export async function reopen() {
-  const r = recent.value;
-  if (!r) return;
-  if (r.file) {
-    // A file remembered by an earlier version of the app, before boards were kept here.
-    if (!(await askToEdit(r.file))) {
-      notice.value = `The browser didn't give ${APP_NAME} permission to edit ${r.name}. Click Reopen to be asked again.`;
-      return;
-    }
-    if (await openHandle(r.file)) return;
-    // Moved or deleted: don't offer it again.
-    const gone = await r.file.getFile().then(
-      () => false,
-      (e: unknown) => errorName(e) === "NotFoundError",
-    );
-    if (gone) {
-      recent.value = null;
-      await kvDelete("last");
-      await refreshList();
-    }
-    return;
-  }
-  await openFromList({ id: r.id!, name: r.name });
-}
-
-/** Open one of the boards kept here. */
+/**
+ * Open one of the boards kept here. For a board with a file, this click is
+ * also what the browser needs to ask for permission to edit the file.
+ */
 export async function openFromList(b: Pick<KeptInfo, "id" | "name">) {
   let k: Kept | undefined;
   try {
@@ -915,7 +891,7 @@ export async function closeBoard() {
   await refreshList();
 }
 
-/** Read the list of boards kept here again. Reopen offers the last one opened (else the one changed last); the list has the rest. */
+/** Read the list of boards kept here again: the last one opened goes first, then the most recently changed. */
 async function refreshList() {
   let all: KeptInfo[];
   try {
@@ -924,19 +900,20 @@ async function refreshList() {
     notice.value = `This browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
     all = [];
   }
-  const r = recent.value;
-  const last = all.find((b) => b.id === r?.id) ?? (r?.file ? undefined : all[0]);
-  if (last) recent.value = { id: last.id, name: last.name };
-  else if (!r?.file) recent.value = null;
-  otherBoards.value = all.filter((b) => b !== last);
+  const last = all.find((b) => b.id === recent.value?.id);
+  batch(() => {
+    recent.value = last ? { id: last.id, name: last.name } : null;
+    keptBoards.value = last ? [last, ...all.filter((b) => b !== last)] : all;
+  });
 }
 
-/** On page load: the start screen, offering to reopen the last board. */
+/** On page load: the start screen, with the last board opened at the top of the list. */
 export async function startUp() {
-  // { kept } now; { browser } or { handle } from earlier versions of the app.
-  const r = await kvGet<{ kept?: string; browser?: string; handle?: FileSystemFileHandle; name?: string }>("last");
+  // { kept } now; { browser } from an earlier version of the app. An even
+  // earlier one remembered a file ({ handle }): that file is in the old
+  // format, which isn't opened any more, so it isn't offered.
+  const r = await kvGet<{ kept?: string; browser?: string }>("last");
   const id = r?.kept ?? r?.browser;
   if (id) recent.value = { id, name: "" };
-  else if (r?.handle && savesToDisk) recent.value = { file: r.handle, name: r.name ?? r.handle.name };
   await refreshList();
 }

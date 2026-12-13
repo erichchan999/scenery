@@ -39,7 +39,10 @@ async function openFile(page: Page, name: string) {
 }
 
 const appName = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true });
-const reopenButton = (page: Page) => page.getByRole("button", { name: /Reopen/ });
+/** The start screen's list of boards; its first row is the last one opened. */
+const boardList = (page: Page) => page.getByRole("region", { name: "Your boards" });
+const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
+const reopenButton = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
 /** Would closing the tab now warn? */
 const wouldWarn = (page: Page) =>
@@ -212,7 +215,7 @@ test.describe("Auto save", () => {
     expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(2);
   });
 
-  test("off: changes not saved to the file are kept in the browser, so leaving doesn't ask and Reopen brings them back", async ({ served: page }) => {
+  test("off: changes not saved to the file are kept in the browser, so leaving doesn't ask and opening it again brings them back", async ({ served: page }) => {
     await newBoard(page, "Heist.scenery");
     await autoSave(page).click();
     await addScene(page, "INT. BANK - DAY");
@@ -379,7 +382,7 @@ test("if Chrome's permission is refused, the board still opens, and Allow saving
   expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(1);
 });
 
-test("a file changed outside Scenery while the page was closed: Reopen picks up the change", async ({ served: page }) => {
+test("a file changed outside Scenery while the page was closed: opening it again picks up the change", async ({ served: page }) => {
   await writeFile(page, "Fare.scenery", fare());
   await openFile(page, "Fare.scenery");
   await saved(page, "Fare.scenery");
@@ -391,7 +394,7 @@ test("a file changed outside Scenery while the page was closed: Reopen picks up 
 });
 
 test.describe("a file remembered by an earlier version of the app", () => {
-  /** What an earlier version stored for Reopen: the file's handle itself. */
+  /** What an earlier version stored to reopen: the file's handle itself. */
   const rememberAsBefore = (page: Page, name: string) =>
     page.evaluate(
       (name) =>
@@ -415,30 +418,13 @@ test.describe("a file remembered by an earlier version of the app", () => {
       name,
     );
 
-  test("Reopen opens it, and it's kept in the browser from then on", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenery", fare());
-    await rememberAsBefore(page, "Fare.scenery");
+  // Such a file is in the old format, which isn't opened any more.
+  test("isn't offered", async ({ served: page }) => {
+    await writeFile(page, "Fare.scenes.json", fare().replace('"format": "scenery"', '"format": "scene-cards"'));
+    await rememberAsBefore(page, "Fare.scenes.json");
     await page.reload();
-    await expect(reopenButton(page)).toContainText("Fare.scenery");
-    await reopenButton(page).click();
-    await saved(page, "Fare.scenery");
-    await expect(page.locator(".timeline .card")).toHaveCount(12);
-    await appName(page).click();
-    await page.reload();
-    await expect(reopenButton(page)).toContainText("Fare.scenery");
-  });
-
-  test("once it's been moved or deleted, Reopen says so and stops offering it", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenery", fare());
-    await rememberAsBefore(page, "Fare.scenery");
-    await page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("Fare.scenery"));
-    await page.reload();
-    await reopenButton(page).click();
-    await expect(page.getByRole("alert")).toContainText("Couldn't find Fare.scenery");
-    await expect(reopenButton(page)).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByRole("button", { name: "New board" })).toBeVisible();
-    await expect(reopenButton(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New board" })).toHaveClass(/primary/);
+    await expect(boardList(page)).toHaveCount(0);
   });
 });
 
@@ -461,19 +447,19 @@ test("opening a file that's already in the list opens that board", async ({ serv
   await openFile(page, "Fare.scenery");
   await saved(page, "Fare.scenery");
   await appName(page).click();
-  // Reopen offers Fare; the list has only Heist.
+  // Fare was opened last; Heist is still there too, once.
+  await expect(boardNames(page)).toHaveText(["Fare.scenery", "Heist"]);
   await expect(reopenButton(page)).toContainText("Fare.scenery");
-  await expect(page.locator(".start-kept li")).toHaveText([/Heist/]);
 });
 
-test("the start screen lists the other boards in this browser; × takes one off the list, leaving its file", async ({ served: page }) => {
+test("the start screen lists the boards in this browser; × takes one off the list, leaving its file", async ({ served: page }) => {
   await newBoard(page, "Heist.scenery");
   await appName(page).click();
   await untitledBoard(page, "Sketch");
   await appName(page).click();
+  await expect(boardNames(page)).toHaveText(["Sketch", "Heist.scenery"]);
   await expect(reopenButton(page)).toContainText("Sketch");
-  const list = page.locator(".start-kept li");
-  await expect(list).toHaveText([/Heist\.scenery/]);
+  const list = boardList(page);
 
   const asked: string[] = [];
   page.once("dialog", (d) => {
@@ -481,7 +467,7 @@ test("the start screen lists the other boards in this browser; × takes one off 
     void d.accept();
   });
   await list.getByRole("button", { name: "Remove Heist.scenery from this list" }).click();
-  await expect(list).toHaveCount(0);
+  await expect(boardNames(page)).toHaveText(["Sketch"]);
   expect(asked).toEqual(["Remove “Heist.scenery” from this list? The file itself stays where it is."]);
   expect((await readBoard(page, "Heist.scenery")).title).toBe("Heist");
 });

@@ -149,12 +149,19 @@ file up to date. See "Files".
   with where you'd scrolled and zoomed. Closing the tab doesn't lose work,
   so it doesn't ask (unless the last change was under a second ago, or the
   browser couldn't keep it; see below).
-- On start: **Reopen** the last board (shown by its file name, or its title
-  if it has no file), **New board**, **Open board…**, and below them the
-  other boards kept in this browser, each with when it was last changed and
-  an **×** to take it off the list. That asks first: a board with a file
-  only leaves the list (the file stays where it is); one without is gone
-  for good. No hints and no sample board (both removed after a first look).
+- On start: **New board**, **Open board…**, and below them **Your boards**:
+  every board kept in this browser in one list, each shown by its file name
+  (or its title if it has no file) with when it was last changed. The last
+  one opened is at the top, picked out and labelled **Last opened**; the
+  rest follow, most recently changed first. (If that board has since been
+  removed, none is picked out.) Click one to open it. An **×** takes a board off the list.
+  That asks first: a board with a file only leaves the list (the file stays
+  where it is); one without is gone for good. No hints and no sample board
+  (both removed after a first look). (Until 2026-12-13 the last board had a
+  separate **Reopen** button above the buttons and the rest were listed as
+  "Also in this browser"; merged into one list as that read as two kinds of
+  board. A file remembered by a version from before boards were kept in the
+  browser is no longer offered: it's in the old format.)
 - **New board** starts "Untitled" (or "Untitled 2"...) straight away, with
   its title ready to retype; no dialog. It has no file until you first save
   it.
@@ -170,8 +177,8 @@ file up to date. See "Files".
   that, it writes to that file at once.
 - **Auto save** on (to begin with): every change is written to the file
   0.8 s after you stop. Off: changes wait for Ctrl+S, with the dot; they're
-  still kept in the browser, so leaving doesn't ask, and Reopen brings them
-  back. Turning it back on saves them. Greyed out until the board has a
+  still kept in the browser, so leaving doesn't ask, and opening the board
+  again brings them back. Turning it back on saves them. Greyed out until the board has a
   file. Remembered in this browser.
 - **Save As…** (Ctrl+Shift+S) writes a copy to a new file and carries on in
   it, like Word. The old file stays as it was. Saving over another board's
@@ -186,9 +193,10 @@ file up to date. See "Files".
 - Clicking the app's name, **Scenery**, at the top left closes the board
   and goes back to the start screen, saving what's waiting first.
 - Click the board's title in the top bar to rename it (undoable).
-- **Reopen** opens the copy kept in the browser. For a board with a file,
-  Chrome asks once for permission to edit the file (Auto save can't ask by
-  itself); clicking Reopen is what asks, so it costs no extra click. If
+- Opening a board from the list opens the copy kept in the browser. For a
+  board with a file, Chrome asks once for permission to edit the file (Auto
+  save can't ask by itself); clicking the board in the list is what asks,
+  so it costs no extra click. If
   permission is refused, the board opens anyway, with a banner and **Allow
   saving** (Ctrl+S asks again too).
 - If the file changed on disk since the app last saved it (another program,
@@ -346,7 +354,8 @@ itself rather than the page:
   not the screen as it looks), Ctrl+0 (not "reset page zoom"), Ctrl+D (not
   "bookmark").
 - Real file dialogs: New board, Ctrl+S to name its file, then close the
-  tab, open the page again and Reopen (expect one permission click). After
+  tab, open the page again and open it from the top of the list (expect one
+  permission click). After
   Open board…, does the first edit ask for permission again? (Works either
   way.)
 - The beat sheet on your own printer and paper.
@@ -357,7 +366,7 @@ itself rather than the page:
 - In Firefox (not tested yet: the tests run in Chrome with its file access
   taken away, and a check by machine ran in WebKit, Safari's engine, not
   Safari itself): New board, Open board…, Ctrl+S downloading a copy,
-  Reopen after closing Firefox; the shortcuts above, and Ctrl+Shift+S
+  opening it from the list after closing Firefox; the shortcuts above, and Ctrl+Shift+S
   (Firefox's own screenshot key; it downloads a copy too); Ctrl+wheel zooms
   the scratch area, not the page; the
   beat sheet without Firefox's own headers and footers; one prompt about

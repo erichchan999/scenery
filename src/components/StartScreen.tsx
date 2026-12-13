@@ -1,4 +1,4 @@
-import { downloadsOnly, newBoard, notice, openBoard, openFromList, otherBoards, recent, removeFromList, reopen } from "../files";
+import { downloadsOnly, keptBoards, newBoard, notice, openBoard, openFromList, recent, removeFromList } from "../files";
 import { APP_NAME } from "../appName";
 
 /** "14:05" today, "12 Dec" this year, else "12 Dec 2025". */
@@ -11,12 +11,12 @@ function when(ms: number) {
 }
 
 /**
- * Shown when the page opens: reopen the last board, start one, or open one,
- * and the other boards kept in this browser.
+ * Shown when the page opens: start a board or open one, and every board
+ * kept in this browser in one list, the last one opened at the top.
  */
 export function StartScreen() {
-  const r = recent.value?.name ? recent.value : null;
-  const others = otherBoards.value;
+  const boards = keptBoards.value;
+  const lastId = recent.value?.id;
   return (
     <div class="start">
       <div class="start-panel">
@@ -29,14 +29,8 @@ export function StartScreen() {
           </p>
         )}
 
-        {r && (
-          <button type="button" class="start-reopen primary" onClick={() => void reopen()}>
-            <span class="start-reopen-label">Reopen</span>
-            <span class="start-reopen-name">{r.name}</span>
-          </button>
-        )}
         <div class="start-row">
-          <button type="button" class={r ? "" : "primary"} onClick={() => void newBoard()}>
+          <button type="button" class={boards.length > 0 ? "" : "primary"} onClick={() => void newBoard()}>
             New board
           </button>
           <button type="button" onClick={() => void openBoard()}>
@@ -44,19 +38,22 @@ export function StartScreen() {
           </button>
         </div>
 
-        {others.length > 0 && (
-          <section class="start-kept" aria-labelledby="start-kept-heading">
-            <h2 id="start-kept-heading">Also in this browser</h2>
+        {boards.length > 0 && (
+          <section class="start-boards" aria-labelledby="start-boards-heading">
+            <h2 id="start-boards-heading">Your boards</h2>
             <ul>
-              {others.map((b) => (
-                <li key={b.id}>
-                  <button type="button" class="start-kept-open" title={b.hasFile ? b.title : undefined} onClick={() => void openFromList(b)}>
-                    <span class="start-kept-name">{b.name}</span>
-                    <span class="start-kept-when">{when(b.modified)}</span>
+              {boards.map((b, i) => (
+                <li key={b.id} class={i === 0 && b.id === lastId ? "last-opened" : undefined}>
+                  <button type="button" class="start-board-open" title={b.hasFile ? b.title : undefined} onClick={() => void openFromList(b)}>
+                    <span class="start-board-text">
+                      {i === 0 && b.id === lastId && <span class="start-board-tag">Last opened</span>}
+                      <span class="start-board-name">{b.name}</span>
+                    </span>
+                    <span class="start-board-when">{when(b.modified)}</span>
                   </button>
                   <button
                     type="button"
-                    class="start-kept-remove"
+                    class="start-board-remove"
                     aria-label={b.hasFile ? `Remove ${b.name} from this list` : `Remove ${b.name} from this browser`}
                     title={b.hasFile ? "Remove from this list (the file stays)" : "Remove from this browser"}
                     onClick={() => void removeFromList(b)}

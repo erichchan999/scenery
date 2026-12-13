@@ -15,12 +15,13 @@ import {
   loadFileVersion,
   loadOtherTabVersion,
   newBoard,
+  keptBoards,
   notice,
   openCopy,
+  openFromList,
   openHandle,
   problem,
   recent,
-  reopen,
   retrySave,
   revertToSaved,
   save,
@@ -136,7 +137,10 @@ async function otherTab(title: string) {
   await writeKept({ ...k, title, text: serialize({ ...parseBoardFile(k.text).board, title }, DEFAULT_VIEW) }, k.modified);
 }
 
-/** Close the board and load the page again: the start screen, offering Reopen. */
+/** Open the board at the top of the start screen's list, as a click on it would. */
+const reopen = () => openFromList(keptBoards.value[0]);
+
+/** Close the board and load the page again: the start screen, with that board at the top of the list. */
 async function reload() {
   await closeBoard();
   await startUp();
@@ -255,7 +259,7 @@ describe("open", () => {
   });
 });
 
-describe("Reopen", () => {
+describe("opening a board kept here", () => {
   it("opens the board kept here, as it was left", async () => {
     await newBoard();
     retitle("Heist");
@@ -336,12 +340,32 @@ describe("Reopen", () => {
     expect(problem.value).toMatchObject({ place: "file", kind: "permission" });
   });
 
+  it("the start screen lists every board kept here in one list, the last one opened first", async () => {
+    await newBoard();
+    await waitForAutosave();
+    await reload();
+    await newBoard();
+    await waitForAutosave();
+    await reload();
+    expect(keptBoards.value.map((b) => b.title)).toEqual(["Untitled 2", "Untitled"]);
+    await openFromList(keptBoards.value[1]);
+    await reload();
+    expect(keptBoards.value.map((b) => b.title)).toEqual(["Untitled", "Untitled 2"]);
+    expect(recent.value?.name).toBe("Untitled");
+
+    // With the last one opened removed, none is picked out: the rest by when they changed.
+    await removeKept(recent.value!.id);
+    await reload();
+    expect(keptBoards.value.map((b) => b.title)).toEqual(["Untitled 2"]);
+    expect(recent.value).toBeNull();
+  });
+
   it("a board removed meanwhile: says so", async () => {
     await newBoard();
     const id = recent.value!.id!;
     await reload();
     await removeKept(id);
-    await reopen();
+    await openFromList(keptBoards.value[0]);
     expect(screen.value).toBe("start");
     expect(notice.value).toMatch(/no longer kept in this browser/);
     expect(recent.value).toBeNull();

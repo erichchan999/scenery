@@ -1,5 +1,5 @@
 // A tiny key-value store in the browser's IndexedDB. Keeps the boards (see
-// browserBoards.ts) and remembers the last one opened, for Reopen.
+// browserBoards.ts) and remembers the last one opened, to list it first.
 //
 // The kv* calls fail soft: if IndexedDB is unavailable, nothing is
 // remembered. The *Strict calls say so instead, for the boards, where a lost

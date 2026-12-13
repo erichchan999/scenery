@@ -72,8 +72,10 @@ async function openFile(page: Page, name: string, text: string) {
 }
 
 const closeBoard = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true }).click();
-const reopen = (page: Page) => page.getByRole("button", { name: /Reopen/ });
-const keptList = (page: Page) => page.getByRole("region", { name: "Also in this browser" });
+/** The start screen's list of boards; its first row is the last one opened. */
+const boardList = (page: Page) => page.getByRole("region", { name: "Your boards" });
+const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
+const reopen = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
 const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8 });
 
@@ -146,36 +148,36 @@ test("New board: named straight away, saved as you go, and reopened after the pa
   await kept(page);
 });
 
-test("several boards: the others are listed on the start screen, to open or remove", async ({ kept: page }) => {
+test("several boards: all in one list on the start screen, the last one opened first, to open or remove", async ({ kept: page }) => {
   await newBoard(page);
   await expect(title(page)).toHaveText("Untitled");
   await closeBoard(page);
+  await expect(boardNames(page)).toHaveText(["Untitled"]);
   await expect(reopen(page)).toContainText("Untitled");
-  await expect(keptList(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Reopen/ })).toHaveCount(0);
 
   await newBoard(page);
   await expect(title(page)).toHaveText("Untitled 2");
   await closeBoard(page);
+  await expect(boardNames(page)).toHaveText(["Untitled 2", "Untitled"]);
   await expect(reopen(page)).toContainText("Untitled 2");
-  await expect(keptList(page).getByRole("listitem")).toHaveCount(1);
   await page.screenshot({ path: "test-results/kept-start-list.png" });
 
-  await keptList(page).getByRole("button", { name: /^Untitled/ }).click();
+  await boardList(page).getByRole("listitem").nth(1).locator(".start-board-open").click();
   await expect(title(page)).toHaveText("Untitled");
   await closeBoard(page);
-  await expect(reopen(page)).toContainText("Untitled");
-  await expect(keptList(page)).toContainText("Untitled 2");
+  await expect(boardNames(page)).toHaveText(["Untitled", "Untitled 2"]);
 
   // Removing asks first; saying no keeps it.
   page.once("dialog", (d) => void d.dismiss());
   await page.getByRole("button", { name: "Remove Untitled 2 from this browser" }).click();
-  await expect(keptList(page)).toContainText("Untitled 2");
+  await expect(boardNames(page)).toHaveText(["Untitled", "Untitled 2"]);
   page.once("dialog", (d) => {
     expect(d.message()).toContain("Remove “Untitled 2” from this browser?");
     void d.accept();
   });
   await page.getByRole("button", { name: "Remove Untitled 2 from this browser" }).click();
-  await expect(keptList(page)).toHaveCount(0);
+  await expect(boardNames(page)).toHaveText(["Untitled"]);
   expect((await stored(page)).map((s) => s.title)).toEqual(["Untitled"]);
 });
 

@@ -145,24 +145,27 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .start-panel button:hover { background: #20242b; border-color: #4a515c; }
 .start-panel button.primary { color: #0e1014; font-weight: 600; background: var(--accent); border-color: var(--accent); }
 .start-panel button.primary:hover { background: #8fb2f9; }
-.start-reopen { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; height: auto !important; padding: 10px 16px !important; }
-.start-reopen-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
-.start-reopen-name { max-width: 100%; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .start-row { display: flex; gap: 10px; }
 .start-row button { flex: 1; }
 .start-notice { margin: 0; padding: 10px 12px; font-size: 13px; color: #f3c1c5; background: #3d2226; border-radius: 6px; }
-/* Where boards are kept in the browser: the others kept there, and a word on where they live. */
-.start-kept { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-.start-kept h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.start-kept ul { max-height: 216px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid #3a404b; border-radius: 6px; }
-.start-kept li { display: flex; }
-.start-kept li + li { border-top: 1px solid var(--line); }
-.start-panel .start-kept button { height: 36px; border: 0; border-radius: 0; }
-.start-panel .start-kept-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px; text-align: left; }
-.start-kept-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.start-kept-when { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.start-panel .start-kept-remove { flex: none; width: 36px; padding: 0; color: var(--muted); font-size: 16px; }
-.start-panel .start-kept-remove:hover { color: var(--text); }
+/* Every board kept in the browser, the last one opened first (and picked out), and a word on where they live. */
+.start-boards { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.start-boards h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.start-boards ul { max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid #3a404b; border-radius: 6px; }
+.start-boards li { display: flex; }
+.start-boards li + li { border-top: 1px solid var(--line); }
+.start-panel .start-boards button { height: 36px; border: 0; border-radius: 0; }
+.start-panel .start-board-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px; text-align: left; }
+.start-board-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.start-board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-board-when { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.start-panel .start-board-remove { flex: none; width: 36px; padding: 0; color: var(--muted); font-size: 16px; }
+.start-panel .start-board-remove:hover { color: var(--text); }
+.start-boards li.last-opened { background: rgba(122, 162, 247, 0.1); }
+.start-panel .start-boards li.last-opened button { height: auto; min-height: 54px; }
+.start-panel .start-boards li.last-opened button:hover { background: rgba(122, 162, 247, 0.16); }
+.start-board-tag { color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.last-opened .start-board-name { font-size: 15px; font-weight: 600; }
 .start-where { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 .selbar { display: flex; align-items: center; gap: 10px; font-size: 13px; }
