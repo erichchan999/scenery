@@ -5,7 +5,6 @@ import type { Board, Card, CardId, ColorName, Point } from "./model";
 import { clamp } from "./geometry";
 
 const BLANK_CARD: Card = { text: "", color: null };
-export const isBlank = (c: Card) => c.text.trim() === "";
 
 export type NewId = (kind: "card" | "divider") => string;
 

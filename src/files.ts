@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { board, boardToSave, camera, loadBoard, replaceBoard, split, timelineZoom } from "./store";
+import { board, camera, loadBoard, replaceBoard, split, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -296,13 +296,11 @@ export async function save(toFile: boolean = autoSave.value): Promise<void> {
   }
   const open = kept;
   if (!open || holdAll()) return;
-  // `b` is what's compared with later; `content` what gets written (see boardToSave).
   const b = board.value;
-  const content = boardToSave();
   const view = currentView();
   writing = (async () => {
-    if (toFile && file.handle && !file.problem && needsFile() && !(await anotherTabWasFirst(open))) await writeFile(open, b, content, view);
-    if (kept === open && !open.problem) await keep(open, b, content, view);
+    if (toFile && file.handle && !file.problem && needsFile() && !(await anotherTabWasFirst(open))) await writeFile(open, b, view);
+    if (kept === open && !open.problem) await keep(open, b, view);
   })();
   try {
     await writing;
@@ -330,7 +328,7 @@ async function anotherTabWasFirst(open: BrowserCopy): Promise<boolean> {
   return true;
 }
 
-async function writeFile(open: BrowserCopy, b: Board, content: Board, view: SavedView) {
+async function writeFile(open: BrowserCopy, b: Board, view: SavedView) {
   const f = file.handle!;
   // With Auto save off, a change of view alone never counted as unsaved, so
   // writing it shouldn't show as saving either.
@@ -344,7 +342,7 @@ async function writeFile(open: BrowserCopy, b: Board, content: Board, view: Save
       if (kept === open && f === file.handle) stop("file", "conflict", `${f.name} was changed outside ${APP_NAME} since it was last saved here.`);
       return;
     }
-    await writeTo(f, content, view);
+    await writeTo(f, b, view);
     const after = await f.getFile();
     if (kept !== open || f !== file.handle) return;
     file.modified = after.lastModified;
@@ -358,10 +356,10 @@ async function writeFile(open: BrowserCopy, b: Board, content: Board, view: Save
 }
 
 /** Store the board in the browser, with what's known about its file, unless another tab changed it meanwhile. */
-async function keep(open: BrowserCopy, b: Board, content: Board, view: SavedView) {
+async function keep(open: BrowserCopy, b: Board, view: SavedView) {
   const fileState = fileStateFor(b);
   if (b === open.board && sameView(view, open.view) && fileState === open.fileState) return;
-  const fields: KeptFields = { id: open.id, title: content.title, text: serialize(content, view), fileModified: file.modified, inFile: b === file.board };
+  const fields: KeptFields = { id: open.id, title: b.title, text: serialize(b, view), fileModified: file.modified, inFile: b === file.board };
   if (file.handle) fields.file = file.handle;
   try {
     const k = await writeKept(fields, open.modified);
@@ -623,7 +621,7 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
   const b = board.value;
   const view = currentView();
   try {
-    await writeTo(h, boardToSave(), view);
+    await writeTo(h, b, view);
     const modified = (await h.getFile()).lastModified;
     clearTimeout(timer);
     if (writing) await writing;
@@ -647,7 +645,7 @@ function downloadCopy() {
   if (!kept) return;
   const b = board.value;
   const view = currentView();
-  download(fileNameFromTitle(b.title), serialize(boardToSave(), view));
+  download(fileNameFromTitle(b.title), serialize(b, view));
   if (!file.handle) {
     file.board = b;
     file.view = view;

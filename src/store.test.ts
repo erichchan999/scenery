@@ -3,7 +3,6 @@ import type { Board } from "./model";
 import { updateCard } from "./ops";
 import {
   board,
-  boardToSave,
   canRedo,
   canUndo,
   colorSelection,
@@ -107,24 +106,18 @@ describe("editing", () => {
 });
 
 describe("creating", () => {
-  it("a new card left blank disappears without an undo step", () => {
+  it("a new card left blank stays, selected; one undo takes it away", () => {
     const id = newScratchCard({ x: 0, y: 0 });
     expect(board.value.cards[id]).toBeDefined();
     expect(editing.value).toMatchObject({ id });
     stopEditing();
+    expect(board.value.cards[id]).toEqual({ text: "", color: null });
+    expect(board.value.scratch[id]).toEqual({ x: 0, y: 0 });
+    expect([...selection.value]).toEqual([id]);
+    expect(canUndo.value).toBe(true);
+    undo();
     expect(board.value.cards[id]).toBeUndefined();
-    expect(board.value.scratch[id]).toBeUndefined();
-    expect(selection.value.size).toBe(0);
     expect(canUndo.value).toBe(false);
-  });
-
-  it("what gets saved leaves out a new card while it's still blank", () => {
-    const before = board.value;
-    const id = newScratchCard({ x: 0, y: 0 });
-    expect(boardToSave()).toEqual(before);
-    editChange((b) => updateCard(b, id, { text: "N" }));
-    expect(boardToSave()).toBe(board.value);
-    expect(boardToSave().cards[id].text).toBe("N");
   });
 
   it("creating and typing is one undo step", () => {
@@ -153,5 +146,11 @@ describe("creating", () => {
     expect(editing.value).toMatchObject({ id, selectAll: true });
     stopEditing();
     expect(board.value.timeline[1]).toMatchObject({ type: "divider", label: "New section" });
+  });
+
+  it("a section goes where asked, whatever is selected", () => {
+    selectOnly("b");
+    const id = newActBreak(0);
+    expect(order()).toEqual([id, "a", "b"]);
   });
 });

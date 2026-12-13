@@ -1,11 +1,11 @@
 // The Tab menu: with the pointer over the board, Tab opens a small menu
 // right there; type to narrow it down, Enter (or a click) adds that thing
-// where the pointer was. Only cards for now.
+// where the pointer was: a card, or (in the timeline) a section.
 
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Point } from "../model";
-import { board, newScratchCard, newTimelineCard } from "../store";
+import { board, newActBreak, newScratchCard, newTimelineCard } from "../store";
 import { timelineIndexAt } from "../drag";
 import type { Area } from "../pointer";
 import { composing } from "../dom";
@@ -18,6 +18,8 @@ interface Item {
   name: string;
   /** Other words it's found by. */
   also: string[];
+  /** Where it can go. */
+  areas: Area[];
   add: (t: Target) => void;
 }
 
@@ -25,14 +27,40 @@ const ITEMS: Item[] = [
   {
     name: "Card",
     also: ["scene", "note", "beat", "idea"],
+    areas: ["timeline", "scratch"],
     add: (t) => (t.area === "scratch" ? newScratchCard(t.spot) : newTimelineCard(t.index)),
+  },
+  {
+    name: "Section",
+    also: ["act", "break", "divider", "chapter", "sequence"],
+    areas: ["timeline"], // sections only go in the timeline
+    add: (t) => t.area === "timeline" && newActBreak(t.index),
   },
 ];
 
-/** The things whose name (or another word for them) contains what's typed. */
-export function matching(query: string): Item[] {
+const AREA_NAMES: Record<Area, string> = { timeline: "the timeline", scratch: "the scratch area" };
+
+/**
+ * How well an item matches what's typed: 0 its name starts with it, 1 its
+ * name has it, 2 another word for it has it; -1 not at all.
+ */
+function rank(item: Item, query: string) {
   const q = query.trim().toLowerCase();
-  return ITEMS.filter((i) => [i.name, ...i.also].some((w) => w.toLowerCase().includes(q)));
+  const name = item.name.toLowerCase();
+  if (name.startsWith(q)) return 0;
+  if (name.includes(q)) return 1;
+  return item.also.some((w) => w.includes(q)) ? 2 : -1;
+}
+
+/** The things that can go in `area` matching what's typed, best first (as listed, when as good). */
+export function matching(query: string, area: Area): Item[] {
+  return ITEMS.filter((i) => i.areas.includes(area) && rank(i, query) >= 0).sort((a, b) => rank(a, query) - rank(b, query));
+}
+
+/** With nothing to offer here: what's typed matches something that goes somewhere else. */
+function onlyElsewhere(query: string, area: Area): string | null {
+  const item = ITEMS.find((i) => !i.areas.includes(area) && rank(i, query) >= 0);
+  return item ? `${item.name} only goes in ${item.areas.map((a) => AREA_NAMES[a]).join(" or ")}` : null;
 }
 
 const addMenu = signal<{ at: Point; target: Target } | null>(null);
@@ -70,7 +98,7 @@ function Menu({ at, target }: { at: Point; target: Target }) {
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const items = matching(query);
+  const items = matching(query, target.area);
   const current = Math.min(active, items.length - 1);
 
   // At the pointer, but inside the window: above it if there's no room below.
@@ -122,7 +150,7 @@ function Menu({ at, target }: { at: Point; target: Target }) {
     e.preventDefault();
   };
 
-  const where = target.area === "timeline" ? "the timeline" : "the scratch area";
+  const where = AREA_NAMES[target.area];
   return (
     <div
       ref={ref}
@@ -133,7 +161,6 @@ function Menu({ at, target }: { at: Point; target: Target }) {
       // A press anywhere in it but the search box mustn't take the focus from the box.
       onMouseDown={(e) => e.target !== input.current && e.preventDefault()}
     >
-      <div class="menu-heading">Add to {where}</div>
       <input
         ref={input}
         class="add-search"
@@ -166,7 +193,7 @@ function Menu({ at, target }: { at: Point; target: Target }) {
             {item.name}
           </li>
         ))}
-        {items.length === 0 && <li class="add-none">Nothing called that yet</li>}
+        {items.length === 0 && <li class="add-none">{onlyElsewhere(query, target.area) ?? "Nothing called that yet"}</li>}
       </ul>
     </div>
   );

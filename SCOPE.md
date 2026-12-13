@@ -71,15 +71,18 @@ that off).
   there; in the timeline the scene goes in where you double-clicked (the
   same spot a drop there would choose: between two scenes, or after the
   last). You're typing straight away; the empty card just says "Write
-  something". A new card left completely empty is dropped when you finish,
-  with nothing to undo.
+  something". A card stays even if you write nothing on it (it shows
+  "Untitled"); Ctrl+Z takes it away.
 - Or **Tab**, as in Houdini's network editor: with the pointer over the
-  timeline or the scratch area, a small menu opens right there, headed with
-  where it adds ("Add to the timeline"), with a search box. Typing narrows
-  the list (by name or another word for it: "scene" finds Card); arrows or
-  Tab move through it, Enter or a click adds the thing where the pointer
-  was, exactly as a double-click there would; Esc, pressing elsewhere or
-  the wheel (the board would move under it) closes it. Only cards for now.
+  timeline or the scratch area, a small menu opens right there: a search
+  box and what can go there, nothing else. **Card** anywhere; **Section**
+  (an act break) over the timeline only. Typing narrows the list (by name
+  or another word for it: "scene" finds Card, "act" finds Section); arrows
+  or Tab move through it, Enter or a click adds the thing where the pointer
+  was: a card exactly as a double-click there would, a section at that
+  spot in the timeline with its name ready to type (as Add Section does).
+  Esc, pressing elsewhere or the wheel (the board would move under it)
+  closes it.
   With the pointer anywhere else (over the File menu, say), while typing,
   or going from button to button with the keyboard, Tab moves the focus as
   usual.
@@ -294,7 +297,7 @@ works, except what needs a file:
 | Ctrl+D | Duplicate selected |
 | Ctrl+A | Select all in the area under the pointer (timeline or scratch; elsewhere, everything) |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste cards and act breaks |
-| Tab | Add something where the pointer is (over the timeline or scratch area): type to search, Enter to add |
+| Tab | Add a card or section where the pointer is (over the timeline or scratch area): type to search, Enter to add |
 | Enter | Edit the selected card or act break |
 | Esc | Stop editing / clear selection / cancel a drag |
 | Ctrl+S | Save to the board's file (the first time, choose the file). In Firefox and Safari: download a copy |

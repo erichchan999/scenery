@@ -17,8 +17,8 @@ test("Tab over the scratch area opens a menu at the pointer; Enter adds a card t
   await page.keyboard.press("Tab");
 
   await expect(menu(page)).toBeVisible();
-  await expect(menu(page).locator(".menu-heading")).toHaveText("Add to the scratch area");
   await expect(search(page)).toBeFocused();
+  // Just what can go here: sections only go in the timeline.
   await expect(page.getByRole("option")).toHaveText(["Card"]);
   const m = await box(page, ".add-menu");
   expect(m.x).toBeCloseTo(spot.x, 0);
@@ -47,7 +47,7 @@ test("Tab over the timeline adds a scene where the pointer is, found by another 
   const c3 = await box(page, '[data-card-id="c3"]');
   await page.mouse.move((c2.x + c2.width + c3.x) / 2, c2.y + c2.height / 2);
   await page.keyboard.press("Tab");
-  await expect(menu(page).locator(".menu-heading")).toHaveText("Add to the timeline");
+  await expect(page.getByRole("option")).toHaveText(["Card", "Section"]);
 
   await page.keyboard.type("scene");
   await expect(page.getByRole("option", { name: "Card" })).toHaveAttribute("aria-selected", "true");
@@ -150,14 +150,54 @@ test("the wheel closes the menu: the board would move under it", async ({ app: p
   await expect(page.locator(".timeline .card")).toHaveCount(12);
 });
 
-test("pressing the menu's heading leaves the search box focused, so Esc still closes it", async ({ app: page }) => {
+test("pressing the menu's own space leaves the search box focused, so Esc still closes it", async ({ app: page }) => {
   await page.locator('[data-card-id="s1"]').click();
   const spot = await emptyScratchSpot(page);
   await page.mouse.move(spot.x, spot.y);
   await page.keyboard.press("Tab");
-  await menu(page).locator(".menu-heading").click();
+  await page.keyboard.type("zzz");
+  await menu(page).locator(".add-none").click();
   await expect(search(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
   await expect(page.locator('[data-card-id="s1"]')).toHaveClass(/selected/);
+});
+
+test("over the timeline, Section adds an act break where the pointer is, its name ready to type", async ({ app: page }) => {
+  // The gap between scenes 2 and 3.
+  const c2 = await box(page, '[data-card-id="c2"]');
+  const c3 = await box(page, '[data-card-id="c3"]');
+  await page.mouse.move((c2.x + c2.width + c3.x) / 2, c2.y + c2.height / 2);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("act");
+  await expect(page.getByRole("option")).toHaveText(["Section"]);
+  await page.keyboard.press("Enter");
+  await expect(menu(page)).toHaveCount(0);
+  await page.keyboard.type("The Chase");
+  await page.keyboard.press("Enter");
+
+  await expect(page.locator(".act-label")).toHaveText(["Act I", "The Chase", "Act II", "Act III"]);
+  // Right before scene 3, which now starts the new section.
+  const next = page.locator('.act:has(.act-label:text-is("The Chase")) + .slot .card');
+  await expect(next).toHaveAttribute("data-card-id", "c3");
+  // Scene numbers carry on through the acts, unchanged.
+  await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 12 }, (_, i) => String(i + 1)));
+});
+
+test("what's typed picks the best match first; a section asked for over the scratch area says where it goes", async ({ app: page }) => {
+  const c2 = await box(page, '[data-card-id="c2"]');
+  await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2);
+  await page.keyboard.press("Tab");
+  // "s" starts Section's name; for Card it's only in another word ("scene").
+  await page.keyboard.type("s");
+  await expect(page.getByRole("option")).toHaveText(["Section", "Card"]);
+  await expect(page.getByRole("option", { name: "Section" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+
+  const spot = await emptyScratchSpot(page);
+  await page.mouse.move(spot.x, spot.y);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("section");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(menu(page).locator(".add-none")).toHaveText("Section only goes in the timeline");
 });

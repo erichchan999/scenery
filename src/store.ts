@@ -7,7 +7,6 @@ import {
   addTimelineCard,
   duplicateItems,
   idTaken,
-  isBlank,
   removeItems,
   setColor,
   timelineIndex,
@@ -49,7 +48,7 @@ const HISTORY_LIMIT = 500;
 let undoStack: Board[] = [];
 let redoStack: Board[] = [];
 /** Open while one card or divider is being edited: all its typing is one undo step. */
-let group: { start: Board; newId?: string } | null = null;
+let group: { start: Board } | null = null;
 
 export const canUndo = signal(false);
 export const canRedo = signal(false);
@@ -84,16 +83,9 @@ export function editChange(fn: (b: Board) => Board) {
 
 function closeGroup() {
   if (!group) return;
-  const { start, newId } = group;
+  const { start } = group;
   group = null;
-  // A brand-new card left empty is dropped as if it never existed.
-  const created = newId ? board.value.cards[newId] : undefined;
-  if (created && isBlank(created)) {
-    board.value = start;
-    pruneSelection();
-  } else if (board.value !== start) {
-    record(start);
-  }
+  if (board.value !== start) record(start);
   syncHistory();
 }
 
@@ -115,18 +107,6 @@ export function redo() {
   board.value = next;
   pruneSelection();
   syncHistory();
-}
-
-/**
- * The board as it should be written out (to the browser or a file). A new
- * card that's still blank is left out: it's dropped if the edit ends that
- * way, and closing the tab mid-edit mustn't leave it behind.
- */
-export function boardToSave(): Board {
-  const b = board.value;
-  const id = group?.newId;
-  const card = id ? b.cards[id] : undefined;
-  return id && card && isBlank(card) ? removeItems(b, [id]) : b;
 }
 
 /** Replace the whole board (opening a file): forgets history and selection. */
@@ -212,10 +192,13 @@ function newId(kind: "card" | "divider") {
   }
 }
 
-/** Create something and start typing into it, as one undo step. */
-function createAndEdit(id: string, create: (b: Board) => Board, target: Omit<EditTarget, "id">, dropIfBlank: boolean) {
+/**
+ * Create something and start typing into it, as one undo step. It stays
+ * even if nothing is typed: a card with nothing on it is still a card.
+ */
+function createAndEdit(id: string, create: (b: Board) => Board, target: Omit<EditTarget, "id">) {
   stopEditing();
-  group = { start: board.value, newId: dropIfBlank ? id : undefined };
+  group = { start: board.value };
   board.value = create(board.value);
   selection.value = new Set([id]);
   editing.value = { id, ...target };
@@ -226,7 +209,7 @@ function createAndEdit(id: string, create: (b: Board) => Board, target: Omit<Edi
 
 export function newScratchCard(at: Point): CardId {
   const id = newId("card");
-  createAndEdit(id, (b) => addScratchCard(b, id, at), {}, true);
+  createAndEdit(id, (b) => addScratchCard(b, id, at), {});
   return id;
 }
 
@@ -245,16 +228,20 @@ export function afterSelectedInTimeline(): number | null {
 /** New scene at a timeline position; by default after the selected timeline item, or at the end. */
 export function newTimelineCard(index = afterSelectedInTimeline() ?? board.value.timeline.length): CardId {
   const id = newId("card");
-  createAndEdit(id, (b) => addTimelineCard(b, id, index), {}, true);
+  createAndEdit(id, (b) => addTimelineCard(b, id, index), {});
   return id;
 }
 
-/** New section (act break) before the selected timeline item, or at the end. */
-export function newActBreak(): string {
+/** Just before the first selected timeline item; null if nothing in the timeline is selected. */
+function beforeSelectedInTimeline(): number | null {
   const indexes = selectedTimelineIndexes();
-  const index = indexes.length ? Math.min(...indexes) : board.value.timeline.length;
+  return indexes.length ? Math.min(...indexes) : null;
+}
+
+/** New section (act break) at a timeline position; by default before the selected timeline item, or at the end. */
+export function newActBreak(index = beforeSelectedInTimeline() ?? board.value.timeline.length): string {
   const id = newId("divider");
-  createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { selectAll: true }, false);
+  createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { selectAll: true });
   return id;
 }
 

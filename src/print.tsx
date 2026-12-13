@@ -6,7 +6,7 @@
 
 import { render } from "preact";
 import { UNTITLED, UNTITLED_SECTION, sceneNumbers, type Board } from "./model";
-import { boardToSave } from "./store";
+import { board } from "./store";
 import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
 
@@ -18,7 +18,7 @@ function mountPrint() {
     root.id = "print-root";
     document.body.append(root);
   }
-  render(<BeatSheet board={boardToSave()} />, root);
+  render(<BeatSheet board={board.value} />, root);
   document.body.classList.add("printing");
 }
 
@@ -29,7 +29,7 @@ function unmountPrint() {
 
 /** Open the browser's print dialog with the beat sheet; or say why there's nothing to print. */
 export function printBeatSheet() {
-  if (!boardToSave().timeline.some((i) => i.type === "card")) {
+  if (!board.value.timeline.some((i) => i.type === "card")) {
     notice.value = "There's nothing to print yet: the timeline has no scenes.";
     return;
   }

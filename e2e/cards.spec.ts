@@ -65,11 +65,14 @@ test.describe("creating", () => {
     expect(b.y + b.height / 2).toBeCloseTo(spot.y, 0);
   });
 
-  test("a new card left empty disappears, leaving nothing to undo", async ({ app: page }) => {
+  test("a new card left empty stays, showing it's untitled; Ctrl+Z takes it away", async ({ app: page }) => {
     const spot = await emptyScratchSpot(page);
     await page.mouse.dblclick(spot.x, spot.y);
     await expect(page.locator(".scratch .card")).toHaveCount(6);
     await page.keyboard.press("Escape");
+    await expect(page.locator(".scratch .card")).toHaveCount(6);
+    await expect(page.locator(".scratch .card.selected .placeholder")).toHaveText("Untitled");
+    await page.keyboard.press("Control+z");
     await expect(page.locator(".scratch .card")).toHaveCount(5);
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
   });
