@@ -1,5 +1,6 @@
 import { helpOpen } from "../dialogs";
 import { Modal } from "./Modal";
+import { SAVE_AS_LABEL } from "./FileBar";
 
 const close = () => (helpOpen.value = false);
 
@@ -27,7 +28,7 @@ const KEYS: [string, string][] = [
   ["Ctrl+A", "Select everything in the area under the pointer"],
   ["Ctrl+0", "Fit the scratch area's cards in view"],
   ["Ctrl+S", "Save now (with Auto save on, it also saves by itself)"],
-  ["Ctrl+Shift+S", "Save As"],
+  ["Ctrl+Shift+S", SAVE_AS_LABEL.replace("…", "")],
   ["Ctrl+O", "Open a board"],
   ["Ctrl+P", "Export: the beat sheet, to print or save as a PDF"],
   ["?", "This list"],

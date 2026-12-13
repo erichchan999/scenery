@@ -1,8 +1,12 @@
 // The open board file: new, open, reopen, autosave, Save As, and what to do
 // when saving can't go ahead (file changed elsewhere, permission, errors).
 //
-// Uses Chrome's File System Access API, which works for a page opened from
-// disk (see SCOPE.md, "File-saving test").
+// Where the browser can (Chrome, Edge and other Chromium browsers), a board
+// is a file on disk, saved straight into with the File System Access API,
+// which works for a page opened from disk too (see SCOPE.md, "File-saving
+// test"). Elsewhere (Firefox, Safari), boards are kept in the browser (see
+// browserBoards.ts): Open board… brings a file in and Download a copy takes
+// one out. Both kinds look the same to the code below.
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import type { Board } from "./model";
@@ -12,13 +16,36 @@ import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
   emptyBoard,
+  fileNameFromTitle,
   parseBoardFile,
   serialize,
   titleFromFileName,
   type SavedView,
 } from "./fileFormat";
 import { kvDelete, kvGet, kvSet } from "./idb";
+import {
+  BrowserBoard,
+  askToKeepStorage,
+  chooseFile,
+  createBrowserBoard,
+  download,
+  findBrowserBoard,
+  listBrowserBoards,
+  removeBrowserBoard,
+  unusedTitle,
+  type BrowserBoardInfo,
+} from "./browserBoards";
+import { titleEditing } from "./dialogs";
 import { APP_NAME } from "./appName";
+
+/** A board's file on disk, or a board kept in the browser. */
+type BoardHandle = FileSystemFileHandle | BrowserBoard;
+
+const inBrowser = (h: BoardHandle | null): h is BrowserBoard => h instanceof BrowserBoard;
+/** Where a change the app didn't make came from. */
+const elsewhere = (h: BoardHandle) => (inBrowser(h) ? "in another tab" : `outside ${APP_NAME}`);
+/** The open board, by name: its file's, or (kept in the browser) its title here, which another tab may have changed. */
+const nameOf = (h: BoardHandle) => (inBrowser(h) ? board.value.title : h.name);
 
 /** Autosave waits this long after the last change. */
 export const SAVE_DELAY = 800;
@@ -66,18 +93,28 @@ export const problem = signal<{ kind: ProblemKind; message: string } | null>(nul
 export const notice = signal<string | null>(null);
 
 export interface Recent {
-  handle: FileSystemFileHandle;
+  handle: BoardHandle;
   name: string;
   title: string;
 }
 /** The last board opened, for the Reopen button. */
 export const recent = signal<Recent | null>(null);
 
-export const canUseFiles = typeof window !== "undefined" && "showSaveFilePicker" in window && "showOpenFilePicker" in window;
+/** What's remembered of the last board: a file's handle, or which board kept in the browser. */
+type StoredRecent = { handle?: FileSystemFileHandle; browser?: string; name: string; title: string };
+
+/** This browser can save straight into a file on disk (Chrome, Edge...). */
+export const savesToDisk = typeof window !== "undefined" && "showSaveFilePicker" in window && "showOpenFilePicker" in window;
+
+/** This browser can't (Firefox, Safari...): boards are kept in it instead. */
+export const keptInBrowser = typeof window !== "undefined" && !savesToDisk;
+
+/** Boards kept in this browser, for the start screen; the last one opened is left out (it's Reopen). */
+export const browserBoards = signal<BrowserBoardInfo[]>([]);
 
 // ---------- The open file ----------
 
-let handle: FileSystemFileHandle | null = null;
+let handle: BoardHandle | null = null;
 /** The file's lastModified as of our last read or write: anything else means someone else wrote it. */
 let lastModified = 0;
 /** What the file holds, as far as we know. */
@@ -113,10 +150,17 @@ const errorText = (e: unknown) => (e instanceof Error || e instanceof DOMExcepti
 
 /** Autosave stopped because a write failed: say why, in words. */
 function writeFailed(e: unknown) {
-  const name = fileName.value ?? "the file";
   const kind = errorName(e);
+  if (inBrowser(handle)) {
+    const title = board.value.title;
+    if (kind === "NotFoundError") stop("missing", `${title} has been removed from this browser (in another tab), so changes can't be kept.`);
+    else if (kind === "QuotaExceededError") stop("error", `Couldn't keep ${title}: this browser's storage for ${APP_NAME} is full.`);
+    else stop("error", `Couldn't keep ${title} in this browser. ${errorText(e)}`);
+    return;
+  }
+  const name = fileName.value ?? "the file";
   if (kind === "NotAllowedError" || kind === "SecurityError") {
-    stop("permission", `Chrome isn't letting ${APP_NAME} save to ${name}.`);
+    stop("permission", `The browser isn't letting ${APP_NAME} save to ${name}.`);
   } else if (kind === "NotFoundError") {
     stop("missing", `${name} has been moved, renamed or deleted, so changes can't be saved to it.`);
   } else {
@@ -124,7 +168,7 @@ function writeFailed(e: unknown) {
   }
 }
 
-async function writeTo(h: FileSystemFileHandle, b: Board, view: SavedView) {
+async function writeTo(h: BoardHandle, b: Board, view: SavedView) {
   const w = await h.createWritable();
   try {
     await w.write(serialize(b, view));
@@ -176,7 +220,7 @@ export async function save(): Promise<void> {
     try {
       const onDisk = await h.getFile();
       if (onDisk.lastModified !== lastModified) {
-        if (h === handle) stop("conflict", `${h.name} was changed outside ${APP_NAME} since it was last saved here.`);
+        if (h === handle) stop("conflict", `${nameOf(h)} was changed ${elsewhere(h)} since it was last saved here.`);
         return;
       }
       await writeTo(h, b, view);
@@ -243,19 +287,19 @@ export async function checkOutside() {
   }
   if (h !== handle || file.lastModified === lastModified || writing) return;
   if (board.value !== savedBoard) {
-    stop("conflict", `${h.name} was changed outside ${APP_NAME}, and you have changes here that aren't saved yet.`);
+    stop("conflict", `${nameOf(h)} was changed ${elsewhere(h)}, and you have changes here that aren't saved yet.`);
     return;
   }
   await takeFileVersion(h, file);
 }
 
 /** Replace the board with what's in the file now (undoable). */
-async function takeFileVersion(h: FileSystemFileHandle, file: File) {
+async function takeFileVersion(h: BoardHandle, file: File) {
   let parsed;
   try {
     parsed = parseBoardFile(await file.text());
   } catch (e) {
-    if (h === handle) stop("unreadable", `${h.name} was changed outside ${APP_NAME} and can't be read any more. ${errorText(e)}`);
+    if (h === handle) stop("unreadable", `${nameOf(h)} was changed ${elsewhere(h)} and can't be read any more. ${errorText(e)}`);
     return;
   }
   if (h !== handle) return;
@@ -300,7 +344,7 @@ export async function keepMine() {
   await save();
 }
 
-/** Permission: ask Chrome again (must come from a click). */
+/** Permission: ask the browser again (must come from a click). */
 export async function allowSaving() {
   const h = handle;
   if (!h) return;
@@ -330,7 +374,7 @@ async function pick<T>(fn: () => Promise<T>): Promise<T | null> {
     return await fn();
   } catch (e) {
     if (errorName(e) === "AbortError") return null;
-    notice.value = `Chrome couldn't show the file dialog. ${errorText(e)}`;
+    notice.value = `The browser couldn't show the file dialog. ${errorText(e)}`;
     return null;
   }
 }
@@ -350,27 +394,28 @@ async function readyToLeave(): Promise<boolean> {
     }
   }
   if (!hasUnsavedChanges() || board.value === agreedToLose) return true;
+  const name = inBrowser(handle) ? board.value.title : fileName.value;
   const msg =
     problem.value || autoSave.value
-      ? `Your latest changes to ${fileName.value} couldn't be saved and will be lost. Continue anyway?`
-      : `Your changes to ${fileName.value} aren't saved (Auto save is off) and will be lost. Continue anyway?`;
+      ? `Your latest changes to ${name} couldn't be saved and will be lost. Continue anyway?`
+      : `Your changes to ${name} aren't saved (Auto save is off) and will be lost. Continue anyway?`;
   const ok = typeof confirm === "function" ? confirm(msg) : true;
   if (ok) agreedToLose = board.value;
   return ok;
 }
 
 /**
- * Chrome shows a file dialog only shortly after a click or key press, and a
+ * Browsers show a file dialog only shortly after a click or key press, and a
  * slow answer to readyToLeave's question uses that time up. Then say so
  * rather than fail; trying again doesn't ask the question again.
  */
 function clickStillCounts(): boolean {
   if (navigator.userActivation?.isActive !== false) return true;
-  notice.value = "Chrome only shows the file dialog straight after a click, so it didn't this time. Try again: you won't be asked about your changes again.";
+  notice.value = "The browser only shows the file dialog straight after a click, so it didn't this time. Try again: you won't be asked about your changes again.";
   return false;
 }
 
-async function adopt(h: FileSystemFileHandle, b: Board, view: SavedView, modified: number) {
+async function adopt(h: BoardHandle, b: Board, view: SavedView, modified: number) {
   clearTimeout(timer);
   if (writing) await writing;
   handle = h;
@@ -386,14 +431,15 @@ async function adopt(h: FileSystemFileHandle, b: Board, view: SavedView, modifie
     notice.value = null;
     saveState.value = "saved";
     screen.value = "board";
+    titleEditing.value = false;
   });
   await remember(h, b.title);
 }
 
-async function remember(h: FileSystemFileHandle, title: string) {
-  const r: Recent = { handle: h, name: h.name, title };
-  recent.value = r;
-  await kvSet("last", r);
+async function remember(h: BoardHandle, title: string) {
+  recent.value = { handle: h, name: h.name, title };
+  const stored: StoredRecent = inBrowser(h) ? { browser: h.id, name: h.name, title } : { handle: h, name: h.name, title };
+  await kvSet("last", stored);
 }
 
 async function forget() {
@@ -402,7 +448,7 @@ async function forget() {
 }
 
 /** Open a board file already chosen. False (with a notice) if it couldn't be. */
-export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
+export async function openHandle(h: BoardHandle): Promise<boolean> {
   let b: Board;
   let view: SavedView;
   let file: File;
@@ -413,8 +459,11 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
     ({ board: b, view } = text.trim() === "" ? { board: emptyBoard(titleFromFileName(h.name)), view: DEFAULT_VIEW } : parseBoardFile(text));
   } catch (e) {
     if (errorName(e) === "NotFoundError") {
-      notice.value = `Couldn't find ${h.name}. It may have been moved, renamed or deleted.`;
+      notice.value = inBrowser(h)
+        ? `${h.name} is no longer kept in this browser.`
+        : `Couldn't find ${h.name}. It may have been moved, renamed or deleted.`;
       if (recent.value?.handle === h) await forget();
+      if (inBrowser(h)) await refreshBrowserBoards();
     } else {
       notice.value = e instanceof BoardFileError ? `Couldn't open ${h.name}. ${e.message}` : `Couldn't open ${h.name}. ${errorText(e)}`;
     }
@@ -433,8 +482,12 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
   return true;
 }
 
-/** Start a new, empty board in a file chosen first. */
+/** Start a new, empty board: in a file chosen first, or kept in this browser. */
 export async function newBoard() {
+  if (keptInBrowser) {
+    if (await readyToLeave()) await newBrowserBoard();
+    return;
+  }
   if (!(await readyToLeave()) || !clickStillCounts()) return;
   const h = await pick(() =>
     window.showSaveFilePicker({ suggestedName: `Untitled${FILE_EXTENSION}`, types: FILE_TYPES, startIn: "documents", id: PICKER_ID }),
@@ -453,13 +506,59 @@ export async function createIn(h: FileSystemFileHandle) {
   }
 }
 
+/** A new board kept in this browser, "Untitled" (or "Untitled 2"...), with its title ready to retype. */
+async function newBrowserBoard() {
+  try {
+    const taken = (await listBrowserBoards()).map((b) => b.title);
+    const b = emptyBoard(unusedTitle("Untitled", taken));
+    const h = await createBrowserBoard(serialize(b, DEFAULT_VIEW));
+    await adopt(h, b, DEFAULT_VIEW, (await h.getFile()).lastModified);
+  } catch (e) {
+    notice.value = `Couldn't start a new board in this browser. ${errorText(e)}`;
+    return;
+  }
+  // Name it now, as the file dialog would have.
+  titleEditing.value = true;
+  void askToKeepStorage();
+}
+
 export async function openBoard() {
   if (!(await readyToLeave()) || !clickStillCounts()) return;
+  if (keptInBrowser) {
+    const file = await chooseFile();
+    if (file) await openCopy(file);
+    return;
+  }
   const picked = await pick(() => window.showOpenFilePicker({ types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
   if (picked?.[0]) await openHandle(picked[0]);
 }
 
-/** Reopen the last board. Its click is also what Chrome needs to ask for permission. */
+/**
+ * Keep a copy of a board file in this browser and open that. The file
+ * itself isn't changed. Opening a file that's already kept here, unchanged,
+ * opens the copy already kept rather than adding another.
+ */
+export async function openCopy(file: File) {
+  let text: string;
+  try {
+    text = await file.text();
+    if (text.trim() === "") text = serialize(emptyBoard(titleFromFileName(file.name)), DEFAULT_VIEW);
+    else parseBoardFile(text); // only boards are kept
+  } catch (e) {
+    notice.value = e instanceof BoardFileError ? `Couldn't open ${file.name}. ${e.message}` : `Couldn't open ${file.name}. ${errorText(e)}`;
+    return;
+  }
+  let h: BrowserBoard;
+  try {
+    h = (await findBrowserBoard(text)) ?? (await createBrowserBoard(text));
+  } catch (e) {
+    notice.value = `Couldn't keep ${file.name} in this browser. ${errorText(e)}`;
+    return;
+  }
+  if (await openHandle(h)) void askToKeepStorage();
+}
+
+/** Reopen the last board. Its click is also what the browser needs to ask for permission. */
 export async function reopen() {
   const r = recent.value;
   if (!r) return;
@@ -471,14 +570,18 @@ export async function reopen() {
     // Treated as refused.
   }
   if (state !== "granted") {
-    notice.value = `Chrome didn't give ${APP_NAME} permission to edit ${r.name}. Click Reopen to be asked again.`;
+    notice.value = `The browser didn't give ${APP_NAME} permission to edit ${r.name}. Click Reopen to be asked again.`;
     return;
   }
   await openHandle(r.handle);
 }
 
-/** Write the board to a new file and carry on in that one. The old file stays as it was last saved. */
+/**
+ * Write the board to a new file and carry on in that one. The old file stays
+ * as it was last saved. For a board kept in this browser: download a copy.
+ */
 export async function saveAs() {
+  if (inBrowser(handle)) return downloadCopy();
   const suggestedName = fileName.value ?? `${board.value.title}${FILE_EXTENSION}`;
   const h = await pick(() => window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
   if (h) await saveAsHandle(h);
@@ -508,6 +611,11 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
   }
 }
 
+/** Save the board as it is now as a file, the browser's usual way (into Downloads). It carries on being kept here. */
+export function downloadCopy() {
+  download(fileNameFromTitle(board.value.title), serialize(board.value, currentView()));
+}
+
 /** Back to the start screen, once the board is saved. */
 export async function closeBoard() {
   if (!(await readyToLeave())) return;
@@ -520,10 +628,52 @@ export async function closeBoard() {
     notice.value = null;
     screen.value = "start";
   });
+  if (keptInBrowser) await refreshBrowserBoards();
+}
+
+// ---------- Boards kept in this browser, on the start screen ----------
+
+const recentBrowserId = () => {
+  const h = recent.value?.handle ?? null;
+  return inBrowser(h) ? h.id : undefined;
+};
+
+/** Read the list again. Reopen offers the board opened last (else the one changed last); the list has the rest. */
+async function refreshBrowserBoards(lastId = recentBrowserId()) {
+  let all: BrowserBoardInfo[];
+  try {
+    all = await listBrowserBoards();
+  } catch (e) {
+    notice.value = `This browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
+    all = [];
+  }
+  const last = all.find((b) => b.id === lastId) ?? all[0];
+  recent.value = last ? { handle: new BrowserBoard(last.id, last.title), name: last.title, title: last.title } : null;
+  browserBoards.value = all.filter((b) => b !== last);
+}
+
+/** Open one of the boards listed on the start screen. */
+export async function openKept(info: BrowserBoardInfo) {
+  await openHandle(new BrowserBoard(info.id, info.title));
+}
+
+/** Remove a board kept in this browser, once you've said so. */
+export async function removeKept(info: BrowserBoardInfo) {
+  const ok = confirm(
+    `Remove “${info.title}” from this browser? This can't be undone. To keep a copy, open it and use File → Download a copy first.`,
+  );
+  if (!ok) return;
+  try {
+    await removeBrowserBoard(info.id);
+  } catch (e) {
+    notice.value = `Couldn't remove ${info.title}. ${errorText(e)}`;
+  }
+  await refreshBrowserBoards();
 }
 
 /** On page load: the start screen, offering to reopen the last board. */
 export async function startUp() {
-  const r = await kvGet<Recent>("last");
-  if (r?.handle) recent.value = r;
+  const r = await kvGet<StoredRecent>("last");
+  if (keptInBrowser) await refreshBrowserBoards(r?.browser);
+  else if (r?.handle) recent.value = { handle: r.handle, name: r.name, title: r.title };
 }

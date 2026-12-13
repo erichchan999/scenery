@@ -148,6 +148,19 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .start-row { display: flex; gap: 10px; }
 .start-row button { flex: 1; }
 .start-notice { margin: 0; padding: 10px 12px; font-size: 13px; color: #f3c1c5; background: #3d2226; border-radius: 6px; }
+/* Where boards are kept in the browser: the others kept there, and a word on where they live. */
+.start-kept { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.start-kept h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.start-kept ul { max-height: 216px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid #3a404b; border-radius: 6px; }
+.start-kept li { display: flex; }
+.start-kept li + li { border-top: 1px solid var(--line); }
+.start-panel .start-kept button { height: 36px; border: 0; border-radius: 0; }
+.start-panel .start-kept-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px; text-align: left; }
+.start-kept-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-kept-when { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.start-panel .start-kept-remove { flex: none; width: 36px; padding: 0; color: var(--muted); font-size: 16px; }
+.start-panel .start-kept-remove:hover { color: var(--text); }
+.start-where { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 .selbar { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .sel-count { color: var(--muted); white-space: nowrap; }

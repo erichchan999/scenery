@@ -164,7 +164,7 @@ test.describe("Auto save", () => {
     await controls(page, { failWrite: "NotAllowedError" });
     await page.keyboard.press("Control+s");
     const banner = page.locator(".banner");
-    await expect(banner).toContainText("Chrome isn't letting Scenery save to Heist.scenes.json");
+    await expect(banner).toContainText("The browser isn't letting Scenery save to Heist.scenes.json");
 
     await addScene(page, "EXT. ALLEY - NIGHT");
     await controls(page, { failWrite: undefined, permission: "prompt" });
@@ -198,7 +198,7 @@ test.describe("Auto save", () => {
       await page.getByRole("menuitem", { name: /Open board/ }).click();
     };
     await openBoard();
-    await expect(page.locator(".banner")).toContainText("Chrome only shows the file dialog straight after a click", { timeout: 10_000 });
+    await expect(page.locator(".banner")).toContainText("The browser only shows the file dialog straight after a click", { timeout: 10_000 });
     expect(asked).toHaveLength(1);
     await expect(page.locator(".board-title")).toHaveText("Heist");
 
@@ -362,7 +362,7 @@ test("when Chrome stops allowing writes: saving waits, and Allow saving fixes it
   await controls(page, { failWrite: "NotAllowedError" });
   await addScene(page, "INT. BANK - DAY");
   const banner = page.locator(".banner");
-  await expect(banner).toContainText("Chrome isn't letting Scenery save to Heist.scenes.json");
+  await expect(banner).toContainText("The browser isn't letting Scenery save to Heist.scenes.json");
   await expect(status(page)).toHaveAttribute("data-state", "stopped");
   await expect(unsavedDot(page)).toBeVisible();
 

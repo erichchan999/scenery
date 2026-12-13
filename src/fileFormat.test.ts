@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BoardFileError, DEFAULT_VIEW, emptyBoard, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
+import { BoardFileError, DEFAULT_VIEW, emptyBoard, fileNameFromTitle, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
 import { sampleBoard } from "./sample";
 
 const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scene-cards", version: 1, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
@@ -102,4 +102,22 @@ describe("titleFromFileName", () => {
     ["draft2.json", "draft2"],
     [".scenes.json", "Untitled"],
   ])("%s → %s", (name, title) => expect(titleFromFileName(name)).toBe(title));
+});
+
+describe("fileNameFromTitle", () => {
+  it("names a downloaded copy after the board", () => {
+    expect(fileNameFromTitle("Heist")).toBe("Heist.scenes.json");
+    expect(fileNameFromTitle("The Last Fare")).toBe("The Last Fare.scenes.json");
+  });
+
+  it("leaves out what a file name can't have, and round-trips the title where it can", () => {
+    expect(fileNameFromTitle('Act 1: "Heist" / draft?')).toBe("Act 1 Heist draft.scenes.json");
+    expect(fileNameFromTitle("  ..Hidden.  ")).toBe("Hidden.scenes.json");
+    expect(titleFromFileName(fileNameFromTitle("Heist"))).toBe("Heist");
+  });
+
+  it("is never empty", () => {
+    expect(fileNameFromTitle("")).toBe("Untitled.scenes.json");
+    expect(fileNameFromTitle("???")).toBe("Untitled.scenes.json");
+  });
 });

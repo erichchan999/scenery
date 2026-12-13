@@ -28,7 +28,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
 
-  // Files and printing: these work everywhere, even while typing, instead of Chrome's own.
+  // Files and printing: these work everywhere, even while typing, instead of the browser's own.
   if (mod && key === "p" && screen.value === "board") {
     e.preventDefault();
     printBeatSheet();

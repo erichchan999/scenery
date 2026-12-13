@@ -33,6 +33,17 @@ export function titleFromFileName(name: string): string {
   return base || "Untitled";
 }
 
+/** "Heist" → "Heist.scenes.json", leaving out characters a file name can't have (on Windows, the strictest). */
+export function fileNameFromTitle(title: string): string {
+  const base = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.]+|[\s.]+$/g, "")
+    .slice(0, 120)
+    .trim();
+  return (base || "Untitled") + FILE_EXTENSION;
+}
+
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export function serialize(board: Board, view: SavedView): string {

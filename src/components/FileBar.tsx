@@ -8,6 +8,7 @@ import {
   autoSave,
   fileName,
   keepMine,
+  keptInBrowser,
   loadFileVersion,
   newBoard,
   notice,
@@ -19,6 +20,10 @@ import {
   setAutoSave,
 } from "../files";
 import { printBeatSheet } from "../print";
+import { titleEditing } from "../dialogs";
+
+/** Save As, where boards are files; where they're kept in the browser, the way to get a file out. */
+export const SAVE_AS_LABEL = keptInBrowser ? "Download a copy" : "Save As…";
 
 export function FileMenu() {
   const [open, setOpen] = useState(false);
@@ -63,9 +68,9 @@ export function FileMenu() {
       </button>
       {open && (
         <div class="menu" role="menu">
-          {item("New board…", "", newBoard)}
+          {item(keptInBrowser ? "New board" : "New board…", "", newBoard)}
           {item("Open board…", "Ctrl+O", openBoard)}
-          {item("Save As…", "Ctrl+Shift+S", saveAs)}
+          {item(SAVE_AS_LABEL, "Ctrl+Shift+S", saveAs)}
           <hr />
           {item("Export…", "Ctrl+P", printBeatSheet)}
         </div>
@@ -76,7 +81,8 @@ export function FileMenu() {
 
 /** The board's title; click to rename. */
 export function BoardTitle() {
-  const [editing, setEditing] = useState(false);
+  const editing = titleEditing.value;
+  const setEditing = (on: boolean) => (titleEditing.value = on);
   const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     input.current?.focus();
@@ -125,10 +131,15 @@ export function SaveStatus() {
   if (!name) return null;
   const state = saveState.value;
   const unsaved = state === "stopped" || (!autoSave.value && state !== "saved");
+  // Where boards are kept in the browser, there's no file to name: say where it is instead.
+  const shown = keptInBrowser ? "In this browser" : name;
+  const tip = keptInBrowser
+    ? `Kept in this browser, which can't save into files on your disk. File → ${SAVE_AS_LABEL} saves it as a file.`
+    : name;
   return (
     <span class="file-status" data-state={state}>
-      <span class="file-name" title={name}>
-        {name}
+      <span class="file-name" title={tip}>
+        {shown}
       </span>
       <span
         class={`unsaved-dot${unsaved ? " shown" : ""}`}
@@ -181,16 +192,22 @@ export function FileBanner() {
         <span class="banner-text">
           {p.message} {p.kind === "conflict" ? "Changes here are on hold until you choose." : "Changes are on hold until this is sorted."}
         </span>
-        {p.kind === "conflict" && (
-          <>
-            {btn("Load the file's version", loadFileVersion)}
-            {btn("Keep mine, overwrite the file", keepMine)}
-          </>
-        )}
+        {p.kind === "conflict" &&
+          (keptInBrowser ? (
+            <>
+              {btn("Load the other tab's version", loadFileVersion)}
+              {btn("Keep mine", keepMine)}
+            </>
+          ) : (
+            <>
+              {btn("Load the file's version", loadFileVersion)}
+              {btn("Keep mine, overwrite the file", keepMine)}
+            </>
+          ))}
         {p.kind === "unreadable" && btn("Overwrite it with mine", keepMine)}
         {p.kind === "permission" && btn("Allow saving", allowSaving)}
         {p.kind === "error" && btn("Try again", retrySave)}
-        {p.kind !== "conflict" && p.kind !== "permission" && btn("Save As…", saveAs)}
+        {p.kind !== "conflict" && p.kind !== "permission" && btn(SAVE_AS_LABEL, saveAs)}
       </div>
     );
   }

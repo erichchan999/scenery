@@ -13,12 +13,16 @@ polish. Ready to host on Cloudflare Pages, installable and usable offline
 (see "Hosting"). Some things still need a check by hand in real Chrome
 (see "Still to check by hand").
 
+2026-12-13: works in other browsers too (Firefox, Safari): there, boards
+are kept in the browser rather than in a file on disk; see "In browsers
+that can't save into files".
+
 ## Decisions
 
 | Area | Decision |
 |---|---|
 | Form | A website on Cloudflare Pages, installable as an app in Chrome and usable offline. Still one self-contained page, which also opens straight from disk |
-| Browser | Chrome (needed for autosaving straight into a file on disk) |
+| Browser | Chrome (or Edge) autosaves straight into the board's file on disk. Firefox and Safari can't, so there boards are kept in the browser, with Open board… to bring a file in and Download a copy to save one out |
 | Users | Just you, one Windows PC, mouse and keyboard |
 | Layout | Timeline on top, scratch area below, draggable divider between |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N |
@@ -180,9 +184,38 @@ polish. Ready to host on Cloudflare Pages, installable and usable offline
   repaired on opening without losing any card.
 - Format: readable JSON, e.g. `heist.scenes.json`.
 
+### In browsers that can't save into files
+
+Firefox and Safari (and Brave, which turns it off) can't write into a file
+on disk, so there Scenery keeps boards in the browser's own storage on your
+computer (IndexedDB), and everything above works on those instead:
+autosave, the Auto save switch, Ctrl+S, undo, and the banners. Chrome and
+Edge carry on with real files; nothing changes there.
+
+- The start screen says so in one line under the buttons, and lists the
+  other boards kept in the browser below **Reopen**, each with when it was
+  last changed and an **×** to remove it (it asks first; there's no undo).
+- **New board** (no dialog) starts "Untitled" (or "Untitled 2"...) with
+  its title ready to retype, as the file dialog would have named it.
+- **Open board…** shows the browser's Open dialog and keeps a *copy* of the
+  file in the browser; the file itself isn't changed afterwards. Opening
+  the same file again unchanged opens the copy already kept.
+- **Download a copy** (Ctrl+Shift+S, in place of Save As) saves the board
+  as it is now as `Title.scenes.json`, the browser's usual way: into
+  Downloads, adding "(1)" if that name is taken. The board carries on in
+  the browser. That's the way to back up, version, or move a board to Chrome.
+- The top bar shows **In this browser** where the file name would be; its
+  tooltip says how to get a file.
+- Another tab changing the same board counts as a change made elsewhere:
+  picked up on coming back, or a banner (**Load the other tab's version** /
+  **Keep mine**) if you have changes too. A board removed in another tab, or
+  storage that's full, stops autosave with a banner and **Download a copy**.
+- The first New or Open asks the browser to keep the boards even if the disk
+  runs low (Firefox asks you once; others decide by themselves).
+
 ### Export (print)
 - **Export** (Ctrl+P, or File → Export…) goes straight to
-  Chrome's print dialog, where you can print or choose "Save as PDF" (with its preview), showing the **beat sheet**:
+  the browser's print dialog (Chrome's described here), where you can print or choose "Save as PDF" (with its preview), showing the **beat sheet**:
   the title, date and scene count, then each section with its numbered
   scenes: colour dot, heading in bold, summary after it. Only the timeline
   prints, not the scratch area. 12 scenes fit easily on one page; a long
@@ -237,7 +270,7 @@ boards saved before the rename open as before.
 
 ## Out of scope for v1
 
-Collaboration or sync; phone, tablet or touch; Firefox; notes, characters or
+Collaboration or sync; phone, tablet or touch; notes, characters or
 other metadata on cards; regions, stacks or arrows in scratch; named colour
 legend; parallel storyline lanes; in-app snapshots; a deleted-cards bin;
 importing script files (pasting plain text does make cards, a paragraph
@@ -286,6 +319,16 @@ itself rather than the page:
   permission prompts behave as described under "Hosting".
 - Middle-drag with your mouse moves the scratch area, without Windows'
   middle-click scrolling taking over.
+- In Firefox (not tested yet: the tests run in Chrome with its file access
+  taken away, and a check by machine ran in WebKit, Safari's engine, not
+  Safari itself): New board, Open board…, Download a copy, Reopen after
+  closing Firefox; the shortcuts above, and Ctrl+Shift+S (Firefox's own
+  screenshot key); Ctrl+wheel zooms the scratch area, not the page; the
+  beat sheet without Firefox's own headers and footers; one prompt about
+  keeping data, on the first New board.
+- In Safari, the same. Safari clears a website's stored data after seven
+  days of using Safari without visiting it; adding Scenery to the Dock (File →
+  Add to Dock) exempts it.
 
 ## File-saving test (2026-12-12)
 
@@ -311,7 +354,8 @@ disk. The app doesn't use it.
 
 The site is static: `dist/` after `npm run build`. Nothing runs on a server
 and nothing about your boards is ever sent anywhere; they stay files on your
-disk, opened and saved by Chrome. The website only delivers the app.
+disk, opened and saved by Chrome (in Firefox and Safari, in that browser's
+own storage on your computer). The website only delivers the app.
 
 What's in it:
 - `index.html`: the app, with its own Content Security Policy written in
@@ -369,6 +413,10 @@ after the dialog (writes, timestamps, remembering the file across a reload)
 is Chrome's real code. Most tests start by writing a made-up board
 (`src/sample.ts`, test data only; the app doesn't include it) to such a
 file and opening it with Open board….
+
+`e2e/browser.spec.ts` covers boards kept in the browser: it takes Chrome's
+file access away before the app starts, which is how Firefox and Safari
+look to the app, and uses Chrome's real file chooser and downloads.
 
 Tech: Vite + TypeScript + Preact (small, React-style components), with a
 hand-written pointer-based drag system (one system for scratch, timeline and
