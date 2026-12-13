@@ -1,8 +1,6 @@
-// Every board is kept in the browser (IndexedDB), in every browser: it's
-// saved there a moment after each change, so closing the tab never loses
-// work. Where the browser can (Chrome, Edge), a board can also have a file on
-// disk, kept up to date live (Auto save) or with Ctrl+S; its record here
-// remembers which file, and whether the file has everything (see files.ts).
+// The boards kept in the browser (IndexedDB), one record each: the board's
+// text and, if it has one, its file. files.ts keeps the open board's record
+// in step with the board.
 
 import { kvDeleteStrict, kvGetStrict, kvList, kvUpdate } from "./idb";
 

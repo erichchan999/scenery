@@ -85,7 +85,6 @@ export function Scratch() {
       const r = ref.current!.getBoundingClientRect();
       const m = { x0: b.from.x, y0: b.from.y, x1: e.clientX - r.left, y1: e.clientY - r.top };
       setMarquee(m);
-      // Add every card the box touches to what was selected before.
       const cam = camera.value;
       const a = toWorld({ x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1) }, cam);
       const z = toWorld({ x: Math.max(m.x0, m.x1), y: Math.max(m.y0, m.y1) }, cam);
@@ -110,7 +109,6 @@ export function Scratch() {
     // Its release doesn't paste: see installClipboard.
   };
 
-  // Double-click empty space: new card centred on the pointer, ready to type.
   const onDblClick = (e: MouseEvent) => {
     if ((e.target as Element).closest(".card")) return;
     const r = ref.current!.getBoundingClientRect();

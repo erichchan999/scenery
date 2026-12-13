@@ -148,10 +148,10 @@ export function BoardTitle() {
 }
 
 /**
- * The board's file name, with a dot after it while it has changes its file
- * doesn't, that won't get there by themselves: without a file, with Auto save
- * off, or when saving has stopped. No "Saving…" text, and the dot always
- * keeps its space, so nothing in the top bar moves as it saves.
+ * The board's file name, with a dot after it while the file is missing
+ * changes that won't reach it by themselves (no file yet, Auto save off, or
+ * saving stopped). The dot always keeps its space, so nothing in the top
+ * bar moves as it saves.
  */
 export function SaveStatus() {
   const name = fileName.value;

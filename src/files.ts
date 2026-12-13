@@ -1,15 +1,12 @@
-// The open board: new, open, reopen, saving, Save As, and what to do when
-// saving can't go ahead (changed elsewhere, permission, errors).
+// The open board: opening, creating and saving it, and what to do when
+// saving can't go ahead (changed elsewhere, no permission, errors).
 //
-// Every board is kept in the browser (browserBoards.ts), stored there a
-// moment after each change, so closing the tab never loses work. Where the
-// browser can write into files on disk (Chrome, Edge and other Chromium
-// browsers, with the File System Access API, which works for a page opened
-// from disk too), a board can also have a file: chosen the first time you
-// save it (Ctrl+S), or the one you opened. Auto save on keeps that file up to
-// date live; off, changes wait for Ctrl+S. Elsewhere (Firefox, Safari) a page
-// can't write into a file: Open board… keeps a copy of one, and Ctrl+S
-// downloads a copy.
+// Every board is kept in the browser (browserBoards.ts) a moment after each
+// change, so closing the tab never loses work. Where the browser can write
+// into files on disk (Chromium's File System Access API, which works for a
+// page opened from disk too), a board can also have a file, kept up to date
+// live by Auto save or by Ctrl+S. Elsewhere (Firefox, Safari), Open board…
+// keeps a copy of a file and Ctrl+S downloads one.
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
@@ -239,7 +236,7 @@ const needsPermission = (name: string) => stop("file", "permission", `${APP_NAME
 /** The end of a notice when the browser's storage refused a new or opened board. */
 const cantKeep = (e: unknown) => `this browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
 
-/** Saving to the file stopped because something failed: say why, in words. */
+/** A write to the file failed: stop saving to it, and say why. */
 function fileFailed(e: unknown) {
   const name = file.handle?.name ?? "the file";
   const kind = errorName(e);
@@ -252,7 +249,7 @@ function fileFailed(e: unknown) {
   }
 }
 
-/** Keeping the board in the browser failed: say why. */
+/** Storing the board in the browser failed: stop, and say why. */
 function keptFailed(e: unknown) {
   const title = board.value.title;
   const kind = errorName(e);

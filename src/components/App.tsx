@@ -98,7 +98,6 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // The tab shows which board is open.
   const tabTitle = screen.value === "board" ? `${board.value.title} · ${APP_NAME}` : APP_NAME;
   useEffect(() => {
     document.title = tabTitle;

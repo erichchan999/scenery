@@ -2,8 +2,8 @@
 //
 // Every request goes to the network first, so when you're online you always
 // get the latest version; each answer is kept, and used only when the
-// network can't be reached. Your boards aren't involved: they're files on
-// your disk, never sent anywhere.
+// network can't be reached. Your boards aren't involved: they stay in the
+// browser's storage and your own files, and are never sent anywhere.
 
 const CACHE = "scenery";
 const SHELL = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];

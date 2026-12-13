@@ -135,7 +135,6 @@ export function Timeline() {
   const ref = useRef<HTMLElement>(null);
   const { box, ...boxHandlers } = useBoxSelect(ref);
 
-  // Double-clicking empty space starts a new scene right there, ready to type.
   const onDblClick = (e: MouseEvent) => {
     if (!e.shiftKey && emptyAt(e)) newTimelineCard(timelineIndexAt({ x: e.clientX, y: e.clientY }));
   };

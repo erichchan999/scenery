@@ -2,7 +2,7 @@
 //
 // The page to print is drawn into its own element (#print-root) just before
 // printing and removed afterwards; the print styles hide the app meanwhile.
-// It's drawn synchronously, so printing from Chrome's own menu works too.
+// It's drawn synchronously, so printing from the browser's own menu works too.
 
 import { render } from "preact";
 import { UNTITLED, UNTITLED_SECTION, sceneNumbers, type Board } from "./model";
