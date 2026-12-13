@@ -134,7 +134,8 @@ test("copy from one board, paste into another", async ({ app: page, context }) =
   const copy = other.locator(".timeline .card.selected");
   await expect(copy.locator(".heading .text")).toHaveText("INT. TAXI - CONTINUOUS");
   // Colour comes along too.
-  const colour = (l: ReturnType<Page["locator"]>) => l.evaluate((el) => getComputedStyle(el).borderTopColor);
+  const colour = (l: ReturnType<Page["locator"]>) => l.evaluate((el) => getComputedStyle(el).getPropertyValue("--c"));
+  expect(await colour(card(page, "c3"))).not.toBe("");
   expect(await colour(copy)).toBe(await colour(card(page, "c3")));
 });
 

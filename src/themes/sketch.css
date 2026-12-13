@@ -1,0 +1,166 @@
+/* Sketch: an Excalidraw-like whiteboard. Cards are pastel sticky notes with
+   hand-drawn outlines, each drawn a little differently; what's written on
+   them, section names and pane names are in Virgil, Excalidraw's handwriting
+   font. Menus, buttons and dialogs keep the plain UI font, so they stay easy
+   to read.
+
+   The shapes come from scripts/make-sketch.mjs (sketch-shapes.css). */
+@import "./sketch-shapes.css";
+
+/* Virgil, by Ellinor Rapp, under the SIL Open Font License 1.1
+   (node_modules/@fontsource/virgil/LICENSE). The build puts it in the page. */
+@font-face {
+  font-family: "Virgil";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/virgil/files/virgil-latin-400-normal.woff2") format("woff2");
+}
+
+:root[data-theme="sketch"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --panel: #fafafc;
+  --raised: #ffffff;
+  --raised-line: #e6e6ef;
+  --raised-hover: #f1f0ff;
+  --hover: #f1f0ff;
+  --hover-strong: #e8e7fc;
+
+  --line: #e6e6ee;
+  --line-strong: #cfcfdb;
+  --line-hover: #b6b3ea;
+  --line-stronger: #a3a3b3;
+
+  --text: #1e1e1e;
+  --text-2: #3d3d44;
+  --muted: #74747e;
+  --placeholder: #a3a3ad;
+
+  --accent: #6965db;
+  --accent-hover: #5753d0;
+  --on-accent: #ffffff;
+
+  --warn-fg: #6b4e00;
+  --warn-bg: #fff3bf;
+  --error-fg: #8c1d26;
+  --error-bg: #ffe3e3;
+  --info-bg: #f1f0ff;
+
+  /* Squared paper, as Excalidraw's grid. */
+  --grid: #efeff4;
+  --grid-image: linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+
+  --card: #ffffff;
+  --card-line: #1e1e1e;
+  --card-tint: 100%;
+  --card-text: #1e1e1e;
+  --card-text-2: #3a3a40;
+  --card-muted: #6f6f78;
+  --swatch-edge: rgb(30 30 30 / 0.3);
+
+  --shadow-card: none;
+  --shadow-lift: 0 10px 24px rgb(30 30 60 / 0.14);
+  --shadow-drag: 0 14px 30px rgb(30 30 60 / 0.18);
+  --shadow-pop: 0 0 0 1px rgb(30 30 60 / 0.03), 0 10px 28px rgb(30 30 60 / 0.12);
+  --shadow-modal: 0 24px 60px rgb(30 30 60 / 0.18);
+  --backdrop: rgb(30 30 40 / 0.25);
+
+  --font-ui: system-ui, "Segoe UI", sans-serif;
+  --font-hand: "Virgil", "Segoe Print", "Comic Sans MS", cursive;
+
+  /* Card colours: Excalidraw's pastel fills. */
+  --red: #ffc9c9;
+  --orange: #ffd8a8;
+  --yellow: #ffec99;
+  --green: #b2f2bb;
+  --teal: #96f2d7;
+  --blue: #a5d8ff;
+  --purple: #d0bfff;
+  --pink: #fcc2d7;
+}
+
+/* ---------- Cards: the colour, with a hand-drawn outline over it ---------- */
+:root[data-theme="sketch"] .card {
+  padding: 10px 11px;
+  background: none;
+  border: 0;
+  /* Round with the outline, so the selection ring follows it. */
+  border-radius: calc(var(--sketch-inset) + var(--sketch-radius));
+  box-shadow: none;
+  isolation: isolate;
+}
+:root[data-theme="sketch"] .card::before,
+:root[data-theme="sketch"] .card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* The colour: a plain rounded shape just inside the outline, so the two stay
+   together at any size, as when a card grows while you write on it. */
+:root[data-theme="sketch"] .card::before {
+  z-index: -1;
+  inset: var(--sketch-inset);
+  border-radius: var(--sketch-radius);
+  background: var(--c, var(--card));
+}
+/* The outline, drawn once round: its corners keep their shape and only the
+   middle of each side stretches to fit the card. */
+:root[data-theme="sketch"] .card::after {
+  border: calc(var(--sketch-slice) * 1px) solid transparent;
+  border-image: var(--sketch-outline) var(--sketch-slice);
+}
+:root[data-theme="sketch"] .card.selected { outline: 1.5px solid var(--accent); outline-offset: 0; }
+:root[data-theme="sketch"] .card.editing {
+  box-shadow: none;
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 0;
+  filter: drop-shadow(0 8px 14px rgb(30 30 60 / 0.14));
+}
+:root[data-theme="sketch"] .ghost .card { box-shadow: none; filter: drop-shadow(0 12px 16px rgb(30 30 60 / 0.2)); }
+
+/* Virgil has one weight: no made-up bold or slant. Its capitals are wide, so
+   headings are a size smaller than you might expect: the longest usual
+   slugline line ("LAUNDROMAT - NIGHT") still fits a timeline card. */
+:root[data-theme="sketch"] .card .heading,
+:root[data-theme="sketch"] .card textarea.heading { font-size: 13px; font-weight: 400; line-height: 1.25; }
+:root[data-theme="sketch"] .card .summary,
+:root[data-theme="sketch"] .card textarea.summary { font-size: 12.5px; line-height: 1.3; }
+:root[data-theme="sketch"] .card .placeholder,
+:root[data-theme="sketch"] .card textarea::placeholder { font-style: normal; }
+
+/* ---------- Sections, labels and hints in handwriting ---------- */
+:root[data-theme="sketch"] .act,
+:root[data-theme="sketch"] .act-input,
+:root[data-theme="sketch"] .ghost-divider {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-theme="sketch"] .act { color: var(--text); }
+:root[data-theme="sketch"] .act::after {
+  height: 10px;
+  background: var(--line-stronger);
+  mask: var(--sketch-rule) 0 50% / 100% 100% no-repeat;
+}
+:root[data-theme="sketch"] .act.selected::after { background: var(--accent); }
+
+:root[data-theme="sketch"] .pane-label {
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+:root[data-theme="sketch"] .flow-empty,
+:root[data-theme="sketch"] .scratch-empty { font-size: 16px; }
+
+:root[data-theme="sketch"] .app-name { font-family: var(--font-hand); font-size: 18px; font-weight: 400; }
+:root[data-theme="sketch"] .start h1 { font-size: 44px; font-weight: 400; letter-spacing: 0; }
+
+/* Colour swatches as Excalidraw's: rounded squares. */
+:root[data-theme="sketch"] .swatch { border-width: 1px; border-radius: 5px; }
+:root[data-theme="sketch"] .swatch.none { border-width: 1.5px; }

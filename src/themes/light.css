@@ -1,0 +1,64 @@
+/* Light: the dark theme's layout on white, for daylight. Sets every variable
+   dark.css lists. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f3f4f6;
+  --panel: #ffffff;
+  --raised: #ffffff;
+  --raised-line: #d9dce1;
+  --raised-hover: #eef1f5;
+  --hover: #f0f2f5;
+  --hover-strong: #e8ebef;
+
+  --line: #e3e5e9;
+  --line-strong: #cdd1d7;
+  --line-hover: #b9bec6;
+  --line-stronger: #a4aab3;
+
+  --text: #1f2328;
+  --text-2: #3d434b;
+  --muted: #6b7280;
+  --placeholder: #9aa1ab;
+
+  --accent: #2f6fde;
+  --accent-hover: #255fc4;
+  --on-accent: #ffffff;
+
+  --warn-fg: #6b4e00;
+  --warn-bg: #fff3d1;
+  --error-fg: #8c1d26;
+  --error-bg: #fde4e6;
+  --info-bg: #e7effd;
+
+  --grid: #d3d7dd;
+  --grid-image: radial-gradient(circle, var(--grid) 1px, transparent 1.3px);
+
+  --card: #ffffff;
+  --card-line: #d9dce1;
+  --card-tint: 10%;
+  --card-text: var(--text);
+  --card-text-2: #4a515b;
+  --card-muted: var(--muted);
+  --swatch-edge: rgb(0 0 0 / 0.08);
+
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.08);
+  --shadow-lift: 0 8px 24px rgb(16 24 40 / 0.16);
+  --shadow-drag: 0 14px 30px rgb(16 24 40 / 0.2);
+  --shadow-pop: 0 12px 30px rgb(16 24 40 / 0.14);
+  --shadow-modal: 0 24px 60px rgb(16 24 40 / 0.22);
+  --backdrop: rgb(16 24 40 / 0.35);
+
+  --font-ui: system-ui, "Segoe UI", sans-serif;
+  --font-hand: var(--font-ui);
+
+  /* Card colours, strong enough to read as a strip on white. */
+  --red: #e5484d;
+  --orange: #f2771c;
+  --yellow: #e4ab12;
+  --green: #30a46c;
+  --teal: #12a594;
+  --blue: #2f80ed;
+  --purple: #8e4ec6;
+  --pink: #d6409f;
+}

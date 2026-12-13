@@ -11,7 +11,8 @@ import { viteSingleFile } from "vite-plugin-singlefile";
  * The app's code is inlined into index.html, so the policy allows exactly
  * that script (by its hash) and no other: nothing injected into the page can
  * run, and the page can't send anything anywhere. Styles may be inline (the
- * app sets them as it draws); images only from the site itself or data: URIs.
+ * app sets them as it draws); images only from the site itself or data: URIs;
+ * fonts only from data: URIs (the Sketch theme's font is built into the page).
  */
 export function securityPolicy(html: string) {
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.trim());
@@ -21,6 +22,7 @@ export function securityPolicy(html: string) {
     `script-src ${hashes.join(" ")}`,
     "style-src 'unsafe-inline'",
     "img-src 'self' data:",
+    "font-src data:",
     "manifest-src 'self'",
     "worker-src 'self'",
     "connect-src 'self'",

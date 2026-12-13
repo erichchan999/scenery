@@ -18,7 +18,8 @@ deliberately leaves out: [SCOPE.md](SCOPE.md).
 | `npm test` | Unit tests (`src/**/*.test.ts`) |
 | `npm run e2e` | Builds, then drives the built page in your installed Chrome (`e2e/`) |
 
-Redraw the icons in `public/` with `node scripts/make-icons.mjs`.
+Redraw the icons in `public/` with `node scripts/make-icons.mjs`, and the
+Sketch theme's hand-drawn shapes with `node scripts/make-sketch.mjs`.
 
 ### Tests
 
@@ -46,6 +47,7 @@ which is how Firefox and Safari look to the app.
 | `src/clip.ts`, `src/clipboard.ts` | Copy, cut and paste |
 | `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and act breaks, and where a drop lands |
 | `src/print.tsx` | The printed beat sheet |
+| `src/theme.ts`, `src/themes/` | The themes: which one is picked, and each one's colours and fonts. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
 | `src/components/` | The UI (Preact) |
 
 Built with Vite, TypeScript and Preact into a single self-contained

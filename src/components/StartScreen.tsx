@@ -1,5 +1,6 @@
 import { downloadsOnly, keptBoards, lastOpened, newBoard, notice, openBoard, openFromList, removeFromList } from "../files";
 import { APP_NAME } from "../appName";
+import { ThemePicker } from "./ThemePicker";
 
 /** "14:05" today, "12 Dec" this year, else "12 Dec 2025". */
 function when(ms: number) {
@@ -75,6 +76,8 @@ export function StartScreen() {
             This browser can't save into files on your disk, so {APP_NAME} keeps your boards in it. Ctrl+S downloads a copy as a file.
           </p>
         )}
+
+        <ThemePicker />
       </div>
     </div>
   );

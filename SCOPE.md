@@ -26,7 +26,7 @@ that off).
 | Versions | Your own Save As copies (draft1, draft2...). No in-app snapshots |
 | Export | None. Print a beat sheet |
 | Import | None; you start fresh |
-| Look | Dark theme |
+| Look | Three themes: Dark (to begin with), Light, and Sketch (hand-drawn sticky notes). A choice for this browser, not saved with the board |
 
 ## How it behaves
 
@@ -36,7 +36,7 @@ that off).
   new row. Its header is just the word "Timeline" and an **Add Section**
   button; the scratch area's is just "Scratch". No undo/redo buttons: use
   Ctrl+Z / Ctrl+Y.
-- Bottom: **scratch area**, an endless dark canvas. Middle-drag anywhere
+- Bottom: **scratch area**, an endless canvas. Middle-drag anywhere
   (even starting on a card) to move around, wheel to scroll, Ctrl+wheel to
   zoom around the cursor (20%–200%), a button or Ctrl+0 to fit everything
   in view. Left-drag on empty space draws a selection box.
@@ -174,7 +174,7 @@ that off).
 - **Open board…** (Ctrl+O): the chosen file becomes the board's file.
   Opening a file that's already in the list opens that board.
 - The **File** menu: New board, Open board…, Save, Save As…, Revert to
-  saved, Export… (Ctrl+P).
+  saved, Export… (Ctrl+P), and the themes (see Themes).
 - Clicking the app's name, **Scenery**, at the top left closes the board
   and goes back to the start screen, saving what's waiting first.
 - Click the board's title in the top bar to rename it (undoable).
@@ -231,6 +231,19 @@ works, except what needs a file:
   the same file again unchanged opens the copy already kept.
 - When a board can't be kept (removed in another tab, storage full), the
   banner offers **Download a copy** too.
+
+### Themes
+- **Dark** (to begin with), **Light**, and **Sketch**: a whiteboard in the
+  manner of Excalidraw. Sketch's cards are pastel sticky notes, square to
+  the page, each with its own hand-drawn outline (one wobbly line, rounded
+  corners), and what's written on them, section names and pane names are in
+  a handwriting font (Virgil). Menus, buttons and dialogs keep the plain
+  font.
+- Picked from the File menu (it stays open, to try each in turn) or the row
+  under the start screen's buttons. Remembered in this browser; other open
+  tabs switch too. Only colours and lettering change: cards keep their size
+  and place in every theme.
+- The beat sheet prints the same whatever the theme.
 
 ### Export (print)
 - **Export** (Ctrl+P, or File → Export…) goes straight to the browser's
@@ -310,6 +323,7 @@ itself rather than the page:
   permission again? (Works either way.) On the website, Chrome may offer
   **Allow on every visit**, which saves that click from then on.
 - The beat sheet on your own printer and paper.
+- An installed app's title bar takes the theme's colour when you switch.
 - On the real website: Install works and the app opens offline.
 - Middle-drag with your mouse moves the scratch area, without Windows'
   middle-click scrolling taking over.

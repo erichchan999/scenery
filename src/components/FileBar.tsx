@@ -27,6 +27,7 @@ import {
 import { printBeatSheet } from "../print";
 import { titleEditing } from "../dialogs";
 import { composing } from "../dom";
+import { ThemeMenuItems } from "./ThemePicker";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
 const SAVE_AS_LABEL = downloadsOnly ? "Download a copy" : "Save As…";
@@ -88,6 +89,8 @@ export function FileMenu() {
           )}
           <hr />
           {item("Export…", "Ctrl+P", printBeatSheet)}
+          <hr />
+          <ThemeMenuItems />
         </div>
       )}
     </div>
