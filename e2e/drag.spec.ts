@@ -57,6 +57,28 @@ test.describe("in the scratch area", () => {
     expect(after.y - before.y).toBeCloseTo(64, 0);
   });
 
+  test("while dragging, the card leaves its spot; Esc puts it back", async ({ app: page }) => {
+    const s1 = await box(page, '[data-card-id="s1"]');
+    await page.mouse.move(s1.x + 100, s1.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(s1.x + 300, s1.y + 160, { steps: 6 });
+    await expect(page.locator(".drag-layer .ghost")).toHaveCount(1);
+    await expect(card(page, "s1")).toBeHidden();
+    await page.mouse.up();
+    await expect(card(page, "s1")).toBeVisible();
+    expect((await box(page, '[data-card-id="s1"]')).x - s1.x).toBeCloseTo(200, 0);
+
+    // Esc mid-drag brings it back where it was.
+    await page.mouse.move(s1.x + 300, s1.y + 160);
+    await page.mouse.down();
+    await page.mouse.move(s1.x + 500, s1.y + 260, { steps: 6 });
+    await expect(card(page, "s1")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(card(page, "s1")).toBeVisible();
+    await page.mouse.up();
+    expect((await box(page, '[data-card-id="s1"]')).x - s1.x).toBeCloseTo(200, 0);
+  });
+
   test("Shift+drag on empty space selects the cards it touches; they then move together", async ({ app: page }) => {
     const s1 = await box(page, '[data-card-id="s1"]');
     const s2 = await box(page, '[data-card-id="s2"]');
@@ -91,11 +113,10 @@ test.describe("in the timeline", () => {
     await expect(page.locator(".drop-marker")).toBeVisible();
     await expect(page.locator(".drag-layer .ghost")).toHaveCount(1);
     await expect(card(page, "c2")).toHaveClass(/dragged/);
-    // No faded copy left in its place: just an open gap, so the row holds still.
+    // Its spot stays open, so the row holds still.
     await expect(card(page, "c2")).toBeHidden();
     const gap = (await page.locator(".timeline .slot").nth(1).boundingBox())!;
     expect(gap.width).toBeGreaterThan(100);
-    await page.screenshot({ path: "test-results/timeline-drag.png" });
     await page.keyboard.press("Escape");
     await expect(card(page, "c2")).toBeVisible();
     await page.mouse.up();
@@ -133,7 +154,7 @@ test.describe("in the timeline", () => {
     const to = await half(card(page, "c3"), "left");
     await press(page, await center(label));
     await page.mouse.move(to.x, to.y, { steps: 8 });
-    await expect(page.locator('[data-divider-id="d4"]')).toBeHidden(); // no faded copy left behind
+    await expect(page.locator('[data-divider-id="d4"]')).toBeHidden();
     await page.mouse.up();
     const next = page.locator('.act:has(.act-label:text-is("Act II")) + .slot .card');
     await expect(next).toHaveAttribute("data-card-id", "c3");
@@ -210,15 +231,4 @@ test.describe("between the two", () => {
     expect(await order(page)).toEqual(start);
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
   });
-});
-
-test("screenshots for review: dragging", async ({ app: page }) => {
-  await press(page, await center(card(page, "s1")));
-  await page.mouse.move(...Object.values(await half(card(page, "c6"), "left")) as [number, number], { steps: 8 });
-  await page.screenshot({ path: "test-results/drag-into-timeline.png" });
-  const spot = await emptyScratchSpot(page);
-  await page.mouse.move(spot.x, spot.y, { steps: 8 });
-  await page.screenshot({ path: "test-results/drag-in-scratch.png" });
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
 });

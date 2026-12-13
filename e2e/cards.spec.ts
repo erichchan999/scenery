@@ -246,20 +246,3 @@ test.describe("sections (act breaks)", () => {
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Midpoint", "Finale"]);
   });
 });
-
-test("screenshots for review: selection and editing", async ({ app: page }) => {
-  await card(page, "c2").click();
-  await card(page, "c3").click({ modifiers: ["Shift"] });
-  await page.screenshot({ path: "test-results/cards-selection.png" });
-  await page.keyboard.press("Escape");
-
-  await card(page, "c4").locator(".summary .text").dblclick();
-  await page.keyboard.press("Control+End");
-  await page.keyboard.type(" He calls her. Straight to voicemail.");
-  const spot = await emptyScratchSpot(page);
-  await page.screenshot({ path: "test-results/cards-editing-timeline.png" });
-  await page.mouse.dblclick(spot.x, spot.y);
-  await page.keyboard.type("EXT. PIER - NIGHT");
-  await page.keyboard.press("Enter");
-  await page.screenshot({ path: "test-results/cards-editing-scratch.png" });
-});

@@ -131,7 +131,6 @@ test("the start screen says boards are kept in the browser, with New board and O
   await expect(page.getByRole("button")).toHaveText(["New board", "Open board…"]);
   await expect(page.locator(".start")).toContainText("This browser can't save into files on your disk, so Scenery keeps your boards in it.");
   await expect(page.getByText(/needs Chrome/)).toHaveCount(0);
-  await page.screenshot({ path: "test-results/kept-start-empty.png" });
 });
 
 test("New board: named straight away, saved as you go, and reopened after the page is closed", async ({ kept: page }) => {
@@ -162,7 +161,6 @@ test("several boards: all in one list on the start screen, the last one opened f
   await closeBoard(page);
   await expect(boardNames(page)).toHaveText(["Untitled 2", "Untitled"]);
   await expect(reopen(page)).toContainText("Untitled 2");
-  await page.screenshot({ path: "test-results/kept-start-list.png" });
 
   await boardList(page).getByRole("listitem").nth(1).locator(".start-board-open").click();
   await expect(title(page)).toHaveText("Untitled");
@@ -231,7 +229,6 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
 
   await page.getByRole("button", { name: "File" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([/^New board$/, /^Open board…Ctrl\+O$/, /^Download a copyCtrl\+S$/, /^Export…/]);
-  await page.screenshot({ path: "test-results/kept-file-menu.png" });
   const viaMenu = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /Download a copy/ }).click();
   expect((await viaMenu).suggestedFilename()).toBe("The Last Fare.scenery");
@@ -255,7 +252,6 @@ test("Auto save is shown off and greyed out, saying why", async ({ kept: page })
   await autoSave(page).click({ force: true });
   await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
   await expect(status(page).locator(".file-name")).toHaveAttribute("title", /Ctrl\+S downloads a copy/);
-  await page.screenshot({ path: "test-results/kept-top-bar.png" });
 });
 
 test("a change made in another tab is picked up on coming back to this one", async ({ kept: page, context }) => {
@@ -288,7 +284,6 @@ test.describe("changed in another tab while you have changes here too", () => {
     const banner = page.locator(".banner");
     await expect(banner).toContainText("The Last Fare was changed in another tab since it was last saved here.");
     await expect(status(page)).toHaveAttribute("data-kept", "stopped");
-    await page.screenshot({ path: "test-results/kept-conflict.png" });
     await banner.getByRole("button", { name: "Keep mine" }).click();
     await kept(page);
     expect((await stored(page))[0].board).toMatchObject({ title: "The Last Fare", timeline: expect.any(Array) });

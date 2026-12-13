@@ -1,6 +1,8 @@
 import { test, expect, box } from "./fixtures";
 
-// Headless Chrome hides scrollbars; Chrome on Windows draws real ones.
+// Headless Chrome hides scrollbars; Chrome on Windows draws real ones. Showing
+// them is a launch option, which applies to the whole file, so this test has
+// a file of its own.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 test("pressing on the timeline's scrollbar scrolls instead of drawing a box", async ({ app: page }) => {

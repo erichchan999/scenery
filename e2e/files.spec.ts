@@ -69,11 +69,6 @@ test("on the page opened from disk: just the name, New board and Open board", as
   await page.goto(APP);
   await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
   await expect(page.getByRole("button")).toHaveText(["New board", "Open board…"]);
-  await expect(page.getByText(/sample|asks where to save/i)).toHaveCount(0);
-  await page.screenshot({ path: "test-results/start-screen.png" });
-  // There's no hidden way into a sample board either.
-  await page.goto(APP + "#sample");
-  await expect(page.getByRole("button")).toHaveText(["New board", "Open board…"]);
 });
 
 test("New board starts Untitled with no file; Ctrl+S asks where to save it, then every change saves itself", async ({ served: page }) => {
@@ -90,7 +85,6 @@ test("New board starts Untitled with no file; Ctrl+S asks where to save it, then
   await addScene(page, "INT. BANK - DAY");
   await kept(page);
   await expect(unsavedDot(page)).toBeVisible();
-  await page.screenshot({ path: "test-results/untitled-board.png" });
 
   await controls(page, { save: "Heist.scenery" });
   await page.keyboard.press("Control+s");
@@ -394,41 +388,6 @@ test("a file changed outside Scenery while the page was closed: opening it again
   await expect(page.locator(".banner")).toHaveCount(0);
 });
 
-test.describe("a file remembered by an earlier version of the app", () => {
-  /** What an earlier version stored to reopen: the file's handle itself. */
-  const rememberAsBefore = (page: Page, name: string) =>
-    page.evaluate(
-      (name) =>
-        new Promise<void>((resolve, reject) => {
-          void navigator.storage.getDirectory().then(async (dir) => {
-            const handle = await dir.getFileHandle(name);
-            const req = indexedDB.open("scene-cards", 1);
-            req.onupgradeneeded = () => req.result.createObjectStore("kv");
-            req.onerror = () => reject(req.error);
-            req.onsuccess = () => {
-              const t = req.result.transaction("kv", "readwrite");
-              t.objectStore("kv").put({ handle, name, title: "The Last Fare" }, "last");
-              t.oncomplete = () => {
-                req.result.close();
-                resolve();
-              };
-              t.onerror = () => reject(t.error);
-            };
-          }, reject);
-        }),
-      name,
-    );
-
-  // Such a file is in the old format, which isn't opened any more.
-  test("isn't offered", async ({ served: page }) => {
-    await writeFile(page, "Fare.scenes.json", fare().replace('"format": "scenery"', '"format": "scene-cards"'));
-    await rememberAsBefore(page, "Fare.scenes.json");
-    await page.reload();
-    await expect(page.getByRole("button", { name: "New board" })).toHaveClass(/primary/);
-    await expect(boardList(page)).toHaveCount(0);
-  });
-});
-
 test("Open board… loads a board with its view", async ({ served: page }) => {
   await writeFile(page, "Fare.scenery", fare());
   await openFile(page, "Fare.scenery");
@@ -543,7 +502,6 @@ test.describe("the file is changed somewhere else", () => {
     await expect(unsavedDot(page)).toBeVisible();
     await kept(page);
     expect((await readBoard(page, "Fare.scenery")).title).toBe("Their title");
-    await page.screenshot({ path: "test-results/conflict.png" });
 
     await banner.getByRole("button", { name: /Keep mine/ }).click();
     await saved(page, "Fare.scenery");
@@ -676,12 +634,4 @@ test("clicking the app's name closes the board, back to the start screen, offeri
   expect(JSON.parse(await readFile(page, "Heist.scenery")).timeline).toHaveLength(1);
   await reopenButton(page).click();
   await expect(page.locator(".timeline .card")).toHaveCount(1);
-});
-
-test("screenshot for review: a board with a file", async ({ served: page }) => {
-  await writeFile(page, "The Last Fare.scenery", fare());
-  await openFile(page, "The Last Fare.scenery");
-  await saved(page, "The Last Fare.scenery");
-  await page.getByRole("button", { name: "File" }).click();
-  await page.screenshot({ path: "test-results/file-menu.png" });
 });

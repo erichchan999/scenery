@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
+import { test as base } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
+import { test as servedTest, loadSample } from "./fakeFiles";
 
 /** A spot in the scratch area with no card under it (top right). */
 async function emptyScratchSpot(page: Page) {
@@ -161,8 +163,61 @@ test("zoom buttons step and reset", async ({ app: page }) => {
   await expect(pct).toHaveText("100%");
 });
 
-test("screenshots for review", async ({ app: page }) => {
-  await page.screenshot({ path: "test-results/shell-1440.png" });
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.screenshot({ path: "test-results/shell-1920.png" });
+servedTest("a new, empty board says how to begin", async ({ served: page }) => {
+  await expect(page).toHaveTitle("Scenery");
+  await page.getByRole("button", { name: "New board" }).click();
+  await expect(page.locator(".flow-empty")).toContainText("Double-click here to add a scene");
+  await expect(page.locator(".scratch-empty")).toContainText("Double-click anywhere here");
+
+  const vp = await box(page, ".viewport");
+  await page.mouse.dblclick(vp.x + 300, vp.y + 200);
+  await page.keyboard.type("An idea");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".scratch-empty")).toHaveCount(0);
+
+  // Double-clicking right on the hint works too.
+  const hint = await box(page, ".flow-empty");
+  await page.mouse.dblclick(hint.x + hint.width / 2, hint.y + hint.height / 2);
+  await page.keyboard.type("INT. BANK - DAY");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".flow-empty")).toHaveCount(0);
+  await expect(page.locator(".timeline .card .heading .text")).toHaveText(["INT. BANK - DAY"]);
+});
+
+test("? opens the mouse and keyboard sheet; Esc closes it", async ({ app: page }) => {
+  await page.keyboard.press("?");
+  const help = page.getByRole("dialog", { name: "Mouse and keyboard" });
+  await expect(help).toBeVisible();
+  await expect(help).toContainText("Middle-drag");
+  await expect(help).toContainText("Ctrl+A");
+  // The board's keys are off while it's open.
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+  await expect(page.locator(".timeline .card")).toHaveCount(12);
+
+  await page.getByRole("button", { name: "Mouse and keyboard help" }).click();
+  await expect(help).toBeVisible();
+  await help.getByRole("button", { name: "Close" }).click();
+  await expect(help).toHaveCount(0);
+});
+
+test("the browser tab shows the board's name", async ({ app: page }) => {
+  await expect(page).toHaveTitle("The Last Fare · Scenery");
+  await page.locator(".board-title").click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Night Shift");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveTitle("Night Shift · Scenery");
+  expect(await page.locator('link[rel="icon"]').getAttribute("href")).toMatch(/^data:image\/svg\+xml/);
+});
+
+base("an unexpected error shows a message instead of failing silently", async ({ page }) => {
+  await loadSample(page);
+  await page.evaluate(() => setTimeout(() => { throw new Error("test failure"); }));
+  await expect(page.locator(".banner")).toContainText("Something went wrong in Scenery (test failure)");
+  await page.evaluate(() => {
+    void Promise.reject(new Error("async failure"));
+  });
+  await expect(page.locator(".banner")).toContainText("async failure");
 });

@@ -35,7 +35,7 @@ test("Ctrl+P goes straight to Chrome's print preview with the beat sheet", async
   await expect(page.locator(".card.selected")).toHaveCount(1);
 });
 
-test("File → Export prints the beat sheet; Close board has moved to the app's name", async ({ app: page }) => {
+test("File → Export prints the beat sheet", async ({ app: page }) => {
   await stubPrint(page);
   await page.getByRole("button", { name: "File" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([/New board/, /Open board/, /^SaveCtrl\+S$/, /Save As/, /Revert to saved/, /^Export…/]);
@@ -90,11 +90,4 @@ test("the app itself never prints, and the printed copy is removed afterwards", 
   await page.emulateMedia({ media: "screen" });
   await expect(page.locator("#print-root > *")).toHaveCount(0);
   await expect(page.locator(".app")).toBeVisible();
-});
-
-test("screenshot for review: the printed page, at A4 size", async ({ app: page }) => {
-  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
-  await page.emulateMedia({ media: "print" });
-  await page.setViewportSize({ width: 794, height: 1123 }); // A4 portrait at 96 px to the inch
-  await page.screenshot({ path: "test-results/print-beats-page1.png" });
 });

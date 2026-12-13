@@ -1,7 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test as base } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
-import { test as servedTest, loadSample } from "./fakeFiles";
 
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const selectedIds = (page: Page) =>
@@ -79,7 +77,6 @@ test.describe("selecting with a box in the timeline", () => {
     await page.mouse.move(c2.x + 40, from.y + 20, { steps: 6 });
     await expect(page.locator(".timeline .marquee")).toBeVisible();
     expect(await selectedIds(page)).toEqual(["c2", "c3", "c4"]);
-    await page.screenshot({ path: "test-results/timeline-box.png" });
     await page.mouse.up();
     await expect(page.locator(".marquee")).toHaveCount(0);
     expect(await selectedIds(page)).toEqual(["c2", "c3", "c4"]);
@@ -162,88 +159,4 @@ test.describe("Ctrl+A", () => {
     await page.keyboard.type("INT. NEW PLACE - DAY");
     await expect(card(page, "c1").locator("textarea.heading")).toHaveValue("INT. NEW PLACE - DAY");
   });
-});
-
-test("? opens the mouse and keyboard sheet; Esc closes it", async ({ app: page }) => {
-  await page.keyboard.press("?");
-  const help = page.getByRole("dialog", { name: "Mouse and keyboard" });
-  await expect(help).toBeVisible();
-  await expect(help).toContainText("Middle-drag");
-  await expect(help).toContainText("Ctrl+A");
-  await page.screenshot({ path: "test-results/help.png" });
-  // The board's keys are off while it's open.
-  await page.keyboard.press("Delete");
-  await page.keyboard.press("Escape");
-  await expect(help).toHaveCount(0);
-  await expect(page.locator(".timeline .card")).toHaveCount(12);
-
-  await page.getByRole("button", { name: "Mouse and keyboard help" }).click();
-  await expect(help).toBeVisible();
-  await help.getByRole("button", { name: "Close" }).click();
-  await expect(help).toHaveCount(0);
-});
-
-test("the browser tab shows the board's name", async ({ app: page }) => {
-  await expect(page).toHaveTitle("The Last Fare · Scenery");
-  await page.locator(".board-title").click();
-  await page.keyboard.press("Control+a");
-  await page.keyboard.type("Night Shift");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveTitle("Night Shift · Scenery");
-  expect(await page.locator('link[rel="icon"]').getAttribute("href")).toMatch(/^data:image\/svg\+xml/);
-});
-
-servedTest("a new, empty board says how to begin", async ({ served: page }) => {
-  await expect(page).toHaveTitle("Scenery");
-  await page.getByRole("button", { name: "New board" }).click();
-  await expect(page.locator(".flow-empty")).toContainText("Double-click here to add a scene");
-  await expect(page.locator(".scratch-empty")).toContainText("Double-click anywhere here");
-  await page.screenshot({ path: "test-results/empty-board.png" });
-
-  const vp = await box(page, ".viewport");
-  await page.mouse.dblclick(vp.x + 300, vp.y + 200);
-  await page.keyboard.type("An idea");
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".scratch-empty")).toHaveCount(0);
-
-  // Double-clicking right on the hint works too.
-  const hint = await box(page, ".flow-empty");
-  await page.mouse.dblclick(hint.x + hint.width / 2, hint.y + hint.height / 2);
-  await page.keyboard.type("INT. BANK - DAY");
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".flow-empty")).toHaveCount(0);
-  await expect(page.locator(".timeline .card .heading .text")).toHaveText(["INT. BANK - DAY"]);
-});
-
-test("dragging in the scratch area leaves no faded copy behind", async ({ app: page }) => {
-  const s1 = await box(page, '[data-card-id="s1"]');
-  await page.mouse.move(s1.x + 100, s1.y + 60);
-  await page.mouse.down();
-  await page.mouse.move(s1.x + 300, s1.y + 160, { steps: 6 });
-  await expect(page.locator(".drag-layer .ghost")).toHaveCount(1);
-  await expect(card(page, "s1")).toBeHidden();
-  await page.screenshot({ path: "test-results/scratch-drag.png" });
-  await page.mouse.up();
-  await expect(card(page, "s1")).toBeVisible();
-  expect((await box(page, '[data-card-id="s1"]')).x - s1.x).toBeCloseTo(200, 0);
-
-  // Esc mid-drag brings it back where it was.
-  await page.mouse.move(s1.x + 300, s1.y + 160);
-  await page.mouse.down();
-  await page.mouse.move(s1.x + 500, s1.y + 260, { steps: 6 });
-  await expect(card(page, "s1")).toBeHidden();
-  await page.keyboard.press("Escape");
-  await expect(card(page, "s1")).toBeVisible();
-  await page.mouse.up();
-  expect((await box(page, '[data-card-id="s1"]')).x - s1.x).toBeCloseTo(200, 0);
-});
-
-base("an unexpected error shows a message instead of failing silently", async ({ page }) => {
-  await loadSample(page);
-  await page.evaluate(() => setTimeout(() => { throw new Error("test failure"); }));
-  await expect(page.locator(".banner")).toContainText("Something went wrong in Scenery (test failure)");
-  await page.evaluate(() => {
-    void Promise.reject(new Error("async failure"));
-  });
-  await expect(page.locator(".banner")).toContainText("async failure");
 });
