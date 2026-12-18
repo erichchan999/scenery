@@ -1,5 +1,23 @@
 import { useEffect, useRef } from "preact/hooks";
-import { board, canRedo, canUndo, clearSelection, deleteSelection, duplicateSelection, redo, selectAll, selection, split, startEditing, tab, undo } from "../store";
+import {
+  board,
+  canRedo,
+  canUndo,
+  clearSelection,
+  deleteSelection,
+  duplicateSelection,
+  layout,
+  redo,
+  selectAll,
+  selection,
+  showTab,
+  sideSplit,
+  split,
+  startEditing,
+  tab,
+  toggleSideBySide,
+  undo,
+} from "../store";
 import { Timeline, fitTimeline } from "./Timeline";
 import { Scratch, fitScratch } from "./Scratch";
 import { SplitBar } from "./SplitBar";
@@ -11,13 +29,15 @@ import { closeBoard, openBoard, saveAs, saveNow, screen } from "../files";
 import { APP_NAME } from "../appName";
 import { printTab } from "../print";
 import { Tabs } from "./Tabs";
-import { ScriptTab, selectAllScript, zoomScriptTo } from "./ScriptTab";
+import { ScriptTab, selectAllScript, setElementAtCaret, zoomScriptTo } from "./ScriptTab";
+import { SideDivider, hiding } from "./SideDivider";
+import { ELEMENTS } from "../script";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
 import { dialogOpen, helpOpen } from "../dialogs";
 import { HelpButton, HelpDialog } from "./HelpDialog";
-import { isTextField, shortcutKey } from "../dom";
+import { elementKey, isTextField, shortcutKey } from "../dom";
 
 /** Rename the board to what's typed in its title field, if that's open. */
 function finishTitle() {
@@ -68,6 +88,13 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (mod && key === "d") e.preventDefault();
+
+  // The cards and the script side by side, or the one being worked in alone.
+  if (mod && !e.altKey && (e.code === "Backslash" || e.key === "\\")) {
+    e.preventDefault();
+    toggleSideBySide();
+    return;
+  }
 
   if (isTextField(e.target)) return; // text fields (and the script) have their own undo, Delete, Enter
   if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return; // pressing a focused button
@@ -124,13 +151,17 @@ function scriptKey(e: KeyboardEvent) {
   } else if (mod && key === "a") {
     e.preventDefault();
     selectAllScript();
+  } else if (elementKey(e) !== null) {
+    e.preventDefault();
+    setElementAtCaret(ELEMENTS[elementKey(e)!]);
   } else if (e.key === "?") {
     helpOpen.value = true;
   }
 }
 
 export function App() {
-  const panes = useRef<HTMLElement>(null);
+  const panes = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLElement>(null);
 
   useEffect(() => {
     window.addEventListener("keydown", onKeyDown);
@@ -145,6 +176,23 @@ export function App() {
   if (screen.value === "start") return <StartScreen />;
 
   const s = split.value;
+  const l = layout.value;
+  const both = l === "both";
+  const side = sideSplit.value;
+  // Side by side, the side last clicked or tabbed into is the one the keys, Ctrl+Z and Ctrl+P go to.
+  const sideProps = (t: "cards" | "script") => ({
+    class: "side",
+    "data-side": t,
+    "data-active": String(both && tab.value === t),
+    "data-hiding": hiding.value === t ? (t === "cards" ? "Let go to hide the cards" : "Let go to hide the script") : undefined,
+    onPointerDownCapture: (e: PointerEvent) => {
+      showTab(t);
+      // The cards keep the focus where it is when pressed: out of the script, or keys would still type there.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused.closest(".side") && !(e.currentTarget as HTMLElement).contains(focused)) focused.blur();
+    },
+    onFocusCapture: () => showTab(t),
+  });
   return (
     <div class="app" data-can-undo={String(canUndo.value)} data-can-redo={String(canRedo.value)}>
       <header class="topbar">
@@ -155,21 +203,32 @@ export function App() {
         <span class="topbar-rule" aria-hidden="true" />
         <BoardTitle />
         <Tabs />
-        <div class="topbar-middle">{tab.value === "cards" && <SelectionBar />}</div>
+        <div class="topbar-middle">{l !== "script" && <SelectionBar />}</div>
         <SaveStatus />
         <AutoSaveToggle />
         <HelpButton />
       </header>
       <FileBanner />
-      {tab.value === "script" ? (
-        <ScriptTab />
-      ) : (
+      {/* The same three places whatever shows, so a side that stays keeps its scroll and caret. */}
+      <main ref={view} class={both ? "view both" : "view"} style={both ? { gridTemplateColumns: `minmax(0, ${side}fr) 7px minmax(0, ${1 - side}fr)` } : undefined}>
+        {l !== "script" ? (
+          <section {...sideProps("cards")} aria-label="Cards">
+            <div ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
+              <Timeline />
+              <SplitBar container={panes} />
+              <Scratch />
+            </div>
+          </section>
+        ) : null}
+        {both ? <SideDivider container={view} /> : null}
+        {l !== "cards" ? (
+          <section {...sideProps("script")} aria-label="Script">
+            <ScriptTab />
+          </section>
+        ) : null}
+      </main>
+      {l !== "script" && (
         <>
-          <main ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
-            <Timeline />
-            <SplitBar container={panes} />
-            <Scratch />
-          </main>
           <DragLayer />
           <AddMenu />
         </>

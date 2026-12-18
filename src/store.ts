@@ -1,6 +1,6 @@
 import { batch, signal } from "@preact/signals";
-import { UNTITLED, type Board, type CardId, type ColorName, type Point, type Tab } from "./model";
-import { DEFAULT_SPLIT, type Camera } from "./geometry";
+import { UNTITLED, type Board, type CardId, type ColorName, type Layout, type Point, type Tab } from "./model";
+import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, type Camera } from "./geometry";
 import type { Sel, Script } from "./script";
 import {
   addDivider,
@@ -30,37 +30,67 @@ export const camera = signal<Camera>({ pan: { x: 24, y: 44 }, zoom: 1 });
 /** How big the timeline's cards are drawn: 1 is 100%. */
 export const timelineZoom = signal(1);
 
-/** The tab showing: the cards, or the script. */
+/** The tab being worked in: the one showing, or (side by side) the side the keys go to. */
 export const tab = signal<Tab>("cards");
+
+/** One tab showing, or both side by side. */
+export const layout = signal<Layout>("cards");
+
+/** Side by side: the cards' share of the width. */
+export const sideSplit = signal(DEFAULT_SIDE_SPLIT);
 
 /** How big the script's page is drawn: 1 is 100%. */
 export const scriptZoom = signal(1);
 
-// A new project opens on the tab last used anywhere in this browser:
+// A new project opens as the last one was left, anywhere in this browser:
 // someone who only writes scripts always lands on the script.
 const TAB_KEY = "scenery.tab";
+const LAYOUT_KEY = "scenery.layout";
 
-/** The tab last used, in any project. */
-export function lastTab(): Tab {
+/** The tab and layout last used, in any project. */
+export function lastView(): { tab: Tab; layout: Layout } {
   try {
-    return localStorage.getItem(TAB_KEY) === "script" ? "script" : "cards";
+    const t: Tab = localStorage.getItem(TAB_KEY) === "script" ? "script" : "cards";
+    return { tab: t, layout: localStorage.getItem(LAYOUT_KEY) === "both" ? "both" : t };
   } catch {
-    return "cards"; // no storage here: the default
+    return { tab: "cards", layout: "cards" }; // no storage here: the default
   }
 }
 
-/** Show a tab; it's remembered as the last one used. */
-export function showTab(t: Tab) {
-  if (tab.value !== t) {
-    stopEditing();
-    tab.value = t;
-    syncHistory();
-  }
+function remember() {
   try {
-    localStorage.setItem(TAB_KEY, t);
+    localStorage.setItem(TAB_KEY, tab.value);
+    localStorage.setItem(LAYOUT_KEY, layout.value === "both" ? "both" : "one");
   } catch {
     // Not remembered next time; it still applies now.
   }
+}
+
+/** Work in a tab: show it, or side by side, make it the side the keys go to. Remembered as the last used. */
+export function showTab(t: Tab) {
+  batch(() => {
+    if (tab.value !== t) {
+      stopEditing();
+      tab.value = t;
+      syncHistory();
+    }
+    if (layout.value !== "both") layout.value = t;
+  });
+  remember();
+}
+
+/** Show one tab, or both side by side. */
+export function showLayout(l: Layout) {
+  batch(() => {
+    layout.value = l;
+    if (l !== "both") showTab(l);
+  });
+  remember();
+}
+
+/** Ctrl+\: side by side, or back to the tab being worked in alone. */
+export function toggleSideBySide() {
+  showLayout(layout.value === "both" ? tab.value : "both");
 }
 
 /** Selected card and divider ids. */
@@ -123,14 +153,14 @@ function apply(current: Board, from: Board, to: Board): Board {
   return next;
 }
 
-/** One undoable change, in the history of the tab showing. Ends any edit in progress first. */
-export function change(fn: (b: Board) => Board) {
+/** One undoable change, in the cards' history (or `where`'s). Ends any edit in progress first. */
+export function change(fn: (b: Board) => Board, where: Tab = "cards") {
   stopEditing();
   const previous = board.value;
   const next = fn(previous);
   if (next === previous) return;
   board.value = next;
-  record({ before: previous, after: next });
+  record({ before: previous, after: next }, where);
   syncHistory();
 }
 
@@ -199,14 +229,14 @@ export function loadBoard(b: Board) {
 
 /** Swap in another version of the board (the file's, after an outside change) as one undoable step. */
 export function replaceBoard(b: Board) {
-  change(() => b);
+  change(() => b, tab.value);
   pruneSelection();
 }
 
 export function renameBoard(title: string) {
   const t = title.trim() || UNTITLED;
   // Unchanged: not a change, so it doesn't end an edit in progress either.
-  if (board.value.title !== t) change((b) => ({ ...b, title: t }));
+  if (board.value.title !== t) change((b) => ({ ...b, title: t }), tab.value);
 }
 
 // ---------- The script ----------

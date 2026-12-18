@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, editScript, redo, scriptCaretRequest, scriptSel, scriptZoom, undo } from "../store";
+import { board, editScript, layout, redo, scriptCaretRequest, scriptSel, scriptZoom, tab, undo } from "../store";
 import { ELEMENT, ELEMENTS, caretAt, clampSel, type ElementType, type Script } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { pageAt, paginate, type Page } from "../paginate";
-import { clampScriptZoom, wheelPixels } from "../geometry";
+import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
 
 /** The editor on the Script tab, while it's showing. */
@@ -19,8 +19,21 @@ export function selectAllScript() {
   editor?.selectAll();
 }
 
+/**
+ * While the page is kept as wide as the room it has (as the window or the
+ * divider moves): the most it may be zoomed to. Fit keeps it filling the
+ * width; side by side, a page too wide for its half is kept just narrow
+ * enough, never bigger than it was. Zooming by hand stops it.
+ */
+let fitUpTo: number | null = null;
+
 /** Zoom the page, keeping the spot at the middle of the view (or under the pointer) where it is. */
 export function zoomScriptTo(zoom: number, at?: { x: number; y: number }) {
+  fitUpTo = null;
+  setZoom(zoom, at);
+}
+
+function setZoom(zoom: number, at?: { x: number; y: number }) {
   const z = clampScriptZoom(zoom);
   const scroller = document.querySelector<HTMLElement>(".script-scroll");
   const old = scriptZoom.value;
@@ -35,13 +48,25 @@ export function zoomScriptTo(zoom: number, at?: { x: number; y: number }) {
   scroller.scrollTop = ((scroller.scrollTop + py) * z) / old - py;
 }
 
-/** Zoom so the page fills the width of the window. */
+/** Zoom so the page fills the width it has, and keep it so. */
 export function fitScript() {
+  fitUpTo = MAX_SCRIPT_ZOOM;
+  refit();
+}
+
+/** The zoom at which the page is just as wide as its pane; null if it's not showing. */
+function fitZoom(): number | null {
   const scroller = document.querySelector<HTMLElement>(".script-scroll");
   const sheet = scroller?.querySelector<HTMLElement>(".script-sheet");
-  if (!scroller || !sheet) return;
+  if (!scroller || !sheet || scroller.clientWidth === 0) return null;
   const width = sheet.offsetWidth / scriptZoom.value; // at 100%
-  zoomScriptTo((scroller.clientWidth - 48) / width);
+  const padding = parseFloat(getComputedStyle(scroller).paddingLeft) + parseFloat(getComputedStyle(scroller).paddingRight);
+  return (scroller.clientWidth - padding) / width;
+}
+
+function refit() {
+  const z = fitZoom();
+  if (fitUpTo !== null && z !== null) setZoom(Math.min(fitUpTo, z));
 }
 
 /**
@@ -106,13 +131,36 @@ export function ScriptTab() {
     });
     editor = ed;
     ed.render(board.peek().script);
-    ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
+    // Side by side with the cards being worked in, it waits for a click.
+    if (tab.peek() === "script") ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
     return () => {
       ed.destroy();
       if (editor === ed) editor = null;
     };
   }, []);
   const marks = useMarks(pages, zoom);
+
+  // Made the side being worked in (Both, Ctrl+\): the keyboard comes here, the caret where it was.
+  // A click in the script puts the caret where it's clicked straight after.
+  const active = tab.value === "script";
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    if (!mounted.current) return void (mounted.current = true);
+    if (active && editor && document.activeElement !== editor.root) editor.select(clampSel(editor.lines, scriptSel.peek() ?? caretAt(0, 0)), false);
+  }, [active]);
+
+  // Side by side, a page wider than its half shrinks to fit it, and follows the divider.
+  const both = layout.value === "both";
+  useLayoutEffect(() => {
+    const z = fitZoom();
+    if (both && fitUpTo === null && z !== null && z < scriptZoom.peek()) fitUpTo = scriptZoom.peek();
+    refit();
+  }, [both]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => refit());
+    ro.observe(scroller.current!);
+    return () => ro.disconnect();
+  }, []);
 
   // Undo, redo, another version of the file: draw it.
   useLayoutEffect(() => {
@@ -134,7 +182,7 @@ export function ScriptTab() {
   };
 
   return (
-    <main class="script-pane">
+    <div class="script-pane">
       <ScriptToolbar pages={pages} />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => editor?.reposition()}>
         <div class="script-sheet" style={{ "--script-zoom": String(zoom) }}>
@@ -150,7 +198,7 @@ export function ScriptTab() {
       </div>
       <ElementPicker />
       <CompletionList />
-    </main>
+    </div>
   );
 }
 
@@ -168,27 +216,39 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
             type="button"
             key={t}
             aria-pressed={current === t}
-            title={`${ELEMENT[t].name} (Alt+${i + 1})`}
+            aria-label={ELEMENT[t].name}
+            title={`${ELEMENT[t].name} (Ctrl+${i + 1})`}
             // Keep the keyboard in the script.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setElementAtCaret(t)}
           >
-            {ELEMENT[t].name}
+            <span class="long">{ELEMENT[t].name}</span>
+            <span class="short">{ELEMENT[t].short}</span>
           </button>
         ))}
       </div>
-      <span class="script-pages" title="Pages as printed: US Letter, Courier 12pt">
-        {pages.length === 0 ? "No pages yet" : `Page ${page} of ${pages.length}`}
-      </span>
-      <ZoomControls
-        label="Page zoom"
-        zoom={scriptZoom.value}
-        zoomTo={(z) => zoomScriptTo(z)}
-        fit={fitScript}
-        outLabel="Zoom out"
-        inLabel="Zoom in"
-        fitTitle="Fit the page to the window's width"
-      />
+      {/* Where it's narrow, these go under the elements together. */}
+      <div class="script-view">
+        <span class="script-pages" title="Pages as printed: US Letter, Courier 12pt">
+          {pages.length === 0 ? (
+            "No pages yet"
+          ) : (
+            <>
+              <span class="long">Page </span>
+              {page} of {pages.length}
+            </>
+          )}
+        </span>
+        <ZoomControls
+          label="Page zoom"
+          zoom={scriptZoom.value}
+          zoomTo={(z) => zoomScriptTo(z)}
+          fit={fitScript}
+          outLabel="Zoom out"
+          inLabel="Zoom in"
+          fitTitle="Fit the page to the width it has, and keep it so"
+        />
+      </div>
     </div>
   );
 }

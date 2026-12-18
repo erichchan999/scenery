@@ -40,6 +40,8 @@ export const PAGE = {
 
 export interface ElementInfo {
   name: string;
+  /** Its name where there's little room (a narrow toolbar). */
+  short: string;
   /** The picker's key for it. */
   key: string;
   /** Where its text starts, in characters from the page's left edge. */
@@ -56,13 +58,13 @@ export interface ElementInfo {
 
 /** Each element's place on the page: the common Hollywood layout. Enter goes on as a screenwriter usually would. */
 export const ELEMENT: Record<ElementType, ElementInfo> = {
-  scene: { name: "Scene heading", key: "S", left: 15, width: 60, caps: true, next: "action" },
-  action: { name: "Action", key: "A", left: 15, width: 60, caps: false, next: "action" },
-  character: { name: "Character", key: "C", left: 37, width: 38, caps: true, next: "dialogue" },
-  parenthetical: { name: "Parenthetical", key: "P", left: 31, width: 25, caps: false, next: "dialogue" },
-  dialogue: { name: "Dialogue", key: "D", left: 25, width: 35, caps: false, next: "action" },
-  transition: { name: "Transition", key: "T", left: 45, width: 30, right: true, caps: true, next: "scene" },
-  shot: { name: "Shot", key: "H", left: 15, width: 60, caps: true, next: "action" },
+  scene: { name: "Scene", short: "Scene", key: "S", left: 15, width: 60, caps: true, next: "action" },
+  action: { name: "Action", short: "Action", key: "A", left: 15, width: 60, caps: false, next: "action" },
+  character: { name: "Character", short: "Char.", key: "C", left: 37, width: 38, caps: true, next: "dialogue" },
+  parenthetical: { name: "Parenthetical", short: "Paren.", key: "P", left: 31, width: 25, caps: false, next: "dialogue" },
+  dialogue: { name: "Dialogue", short: "Dial.", key: "D", left: 25, width: 35, caps: false, next: "action" },
+  transition: { name: "Transition", short: "Trans.", key: "T", left: 45, width: 30, right: true, caps: true, next: "scene" },
+  shot: { name: "Shot", short: "Shot", key: "H", left: 15, width: 60, caps: true, next: "action" },
 };
 
 const SPEECH = new Set<ElementType>(["character", "parenthetical", "dialogue"]);

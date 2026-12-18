@@ -37,7 +37,7 @@ import {
   type Sel,
 } from "./script";
 import { completionFor, type Completion } from "./scriptComplete";
-import { composing, historyKey, shortcutKey } from "./dom";
+import { composing, elementKey, historyKey, shortcutKey } from "./dom";
 
 /** Lines copied from the script, elements and all: pasted back in, they keep them. */
 export const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
@@ -87,6 +87,8 @@ export class ScriptEditor {
   /** The line and text whose completions Esc closed: they stay closed until it changes. */
   private dismissed: { line: number; text: string } | null = null;
   private readonly owner: EditorOwner;
+  /** The selection last seen in the script, for when the keyboard is elsewhere. */
+  private lastSel: Sel | null = null;
 
   constructor(holder: HTMLElement, owner: EditorOwner) {
     this.owner = owner;
@@ -306,9 +308,10 @@ export class ScriptEditor {
     this.before = null;
   }
 
-  /** Make lines `from`..`to` an element, the selection following the text. */
+  /** Make the lines selected an element, the selection following the text. */
   setElement(type: ElementType) {
-    const sel = this.selection() ?? caretAt(0, 0);
+    // From outside the script (Ctrl+1 on a button, say): where its caret last was.
+    const sel = this.selection() ?? clampSel(this.lines, this.lastSel ?? caretAt(0, 0));
     const [from, to] = linesOf(sel);
     const { lines, shift } = setElement(this.lines, from, to, type);
     picker.value = null;
@@ -403,9 +406,9 @@ export class ScriptEditor {
     } else if (e.key === "Tab" && !mod && !e.altKey) {
       e.preventDefault();
       this.cycle(e.shiftKey);
-    } else if (e.altKey && !mod && /^Digit[1-7]$/.test(e.code)) {
+    } else if (elementKey(e) !== null) {
       e.preventDefault();
-      this.setElement(ELEMENTS[Number(e.code.slice(5)) - 1]);
+      this.setElement(ELEMENTS[elementKey(e)!]);
     }
   };
 
@@ -544,6 +547,7 @@ export class ScriptEditor {
   private onSelectionChange = () => {
     const sel = this.selection();
     if (!sel) return;
+    this.lastSel = sel;
     this.markCurrent(sel.focus.line);
     this.owner.selected(sel);
     const p = picker.value;

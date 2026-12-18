@@ -58,7 +58,7 @@ test.describe("the tabs", () => {
     await page.keyboard.press("Enter"); // keep the name it's given
     await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
     expect(await lines(page)).toEqual([["scene", ""]]);
-    await expect(page.locator(".script-text .ln.empty")).toHaveAttribute("data-name", "Scene heading");
+    await expect(page.locator(".script-text .ln.empty")).toHaveAttribute("data-name", "Scene");
   });
 
   test("a project saved on the Script tab opens on it", async ({ app: page }) => {
@@ -155,7 +155,7 @@ test.describe("writing", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     const picker = page.locator(".element-picker");
-    await expect(picker.getByRole("option")).toHaveText(["SScene heading", "AAction", "CCharacter", "PParenthetical", "DDialogue", "TTransition", "HShot"]);
+    await expect(picker.getByRole("option")).toHaveText(["SScene", "AAction", "CCharacter", "PParenthetical", "DDialogue", "TTransition", "HShot"]);
     await expect(picker.getByRole("option", { selected: true })).toHaveText("AAction");
     await page.keyboard.press("c");
     await expect(picker).toHaveCount(0);

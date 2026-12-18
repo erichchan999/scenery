@@ -16,14 +16,14 @@ switch that off).
 | Browser | Every project is kept in the browser's storage on your computer as you go. Chrome (or Edge) also autosaves it straight into its file on disk. Firefox and Safari can't write into files, so there Open project… brings a file in and Ctrl+S downloads a copy |
 | Privacy | Projects never leave your computer; the website only delivers the app |
 | Users | Just you, one Windows PC, mouse and keyboard |
-| Tabs | Cards and Script, in one project and one file. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
-| Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints |
+| Tabs | Cards and Script, in one project and one file: one at a time, or both side by side. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
+| Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints. Side by side: the cards on the left, the script on the right, a draggable divider between |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
 | Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
 | Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
 | Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
-| Script | Standard screenplay format as you type: scene heading, action, character, parenthetical, dialogue, transition, shot. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
+| Script | Standard screenplay format as you type: scene, action, character, parenthetical, dialogue, transition, shot. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
 | Pages | US Letter, Courier 12pt, 54 lines a page, broken where screenwriting programs break them, and shown as you write |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
@@ -40,15 +40,30 @@ switch that off).
   the project's title: **Cards** (the timeline and scratch area) and
   **Script** (the screenplay). They are kept apart on purpose: nothing on
   one tab reads or changes the other, so either can be used alone, or both.
+- **Both**, between them, shows the two side by side: the cards on the
+  left, the script on the right, each working just as it does alone. So
+  does **Ctrl+\\**, from either; pressed again, it goes back to the side
+  being worked in, alone.
+- Side by side, the side last clicked or tabbed into is the one being worked
+  in, marked by a line of the accent colour along its top. The keys go to
+  it, and so do Ctrl+Z, Ctrl+P, the File menu's print and export, and the
+  **?** sheet. Clicking a card takes the keyboard out of the script; clicking
+  the script puts the caret where it's clicked.
+- The bar between the sides shares out the width (each keeps at least a
+  fifth): drag it, or focus it and press ← →; double-click shares it evenly.
+  Dragged right up to an edge, the side there says it will go; letting go
+  there shows the other side alone, and Both brings it back as it was.
 - Both are in the one project and its one `.scenery` file, and share
   everything about it: the start screen, saving and Auto save, the title,
   the themes.
-- A project opens on the tab it was on when last saved. A new project opens
-  on the tab last used in this browser.
+- A project opens as it was when last saved: on one tab or both, the width
+  shared out the same. A new project opens as the last one was left in
+  this browser.
 - With a tab focused, ← and → move between them. Switching finishes any
   edit of a card.
 - Each tab has its own undo (see Undo). Ctrl+P and the File menu's print and
-  export act on the tab showing, and so does the **?** sheet.
+  export act on the tab showing (side by side, the side being worked in),
+  and so does the **?** sheet.
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
@@ -178,24 +193,31 @@ switch that off).
   Light and Sketch a white one; it prints the same whatever the theme.
 - Above it, a toolbar: the seven elements as buttons, the one the caret is
   in lit up (a click makes the line, or every line selected, that element);
-  **Page 3 of 34**, the page the caret is on; and the zoom buttons.
+  **Page 3 of 34**, the page the caret is on; and the zoom buttons. Where
+  it's narrow (side by side), the elements are shortened (Char., Paren.,
+  Dial., Trans.) and the page count is **3 of 34**.
 - Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
   **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
-  100%; **Fit** makes the page as wide as the window. Remembered in the file.
+  100%; **Fit** makes the page as wide as the room it has, and keeps it so
+  as the window or the divider moves, until it's zoomed by hand. Remembered
+  in the file.
+- Side by side, a page too wide for its half is made just narrow enough,
+  and follows the divider; given more room, it grows back, never past the
+  zoom it had.
 - A dashed line across the page shows where each new page starts, with its
   number in the margin (see Pages).
 - The empty line the caret is on says in grey what it is ("Action",
   "Character"...), so you can see what you're about to type. A new project's
-  script is one empty scene heading.
+  script is one empty scene.
 
 | Element | Where it sits on the paper | Capitals | Enter goes on to |
 |---|---|---|---|
-| Scene heading | 1.5" from the left edge, 6" wide | Yes | Action |
+| Scene | 1.5" from the left edge, 6" wide | Yes | Action |
 | Action | 1.5", 6" wide | No | Action |
 | Character | 3.7" | Yes | Dialogue |
 | Parenthetical | 3.1", 2.5" wide, in brackets | No | Dialogue |
 | Dialogue | 2.5", 3.5" wide | No | Action |
-| Transition | Ending 1" from the right edge | Yes | Scene heading |
+| Transition | Ending 1" from the right edge | Yes | Scene |
 | Shot | 1.5", 6" wide | Yes | Action |
 
 A blank line comes before each element, except between a character's name
@@ -206,14 +228,16 @@ and the parentheticals and dialogue under it.
   next (see the table). **Shift+Enter** starts another line of the same
   element.
 - **Enter on an empty line** opens a list of the elements, each with its
-  letter: **S** scene heading, **A** action, **C** character, **P**
+  letter: **S** scene, **A** action, **C** character, **P**
   parenthetical, **D** dialogue, **T** transition, **H** shot. The letter
   (or ↑ ↓ and Enter, or a click) makes the line that element; Esc closes the
   list; any other key closes it and types.
 - **Tab** makes the line the next element in the toolbar's order,
-  **Shift+Tab** the one before; **Alt+1** … **Alt+7** or the toolbar pick
-  one. With several lines selected, they all change.
-- Text is kept as you typed it; scene headings, character names,
+  **Shift+Tab** the one before; **Ctrl+1** … **Ctrl+7** (or **Alt+1** …
+  **Alt+7**) or the toolbar pick one, in the toolbar's order: scene, action,
+  character, parenthetical, dialogue, transition, shot. With several lines
+  selected, they all change.
+- Text is kept as you typed it; scenes, character names,
   transitions and shots show and print in capitals.
 - Brackets look after themselves: `(` on an empty line of dialogue starts a
   parenthetical with the caret inside its brackets; `)` at the closing
@@ -221,13 +245,13 @@ and the parentheticals and dialogue under it.
   dialogue. Making a line a parenthetical puts it in brackets; making it
   anything else takes them off.
 - Action typed to start with INT. or EXT. (or EST., INT./EXT., I/E) becomes
-  a scene heading.
+  a scene.
 - **(CONT'D)** follows a character's name by itself when they were the last
   to speak in the scene, with no one else speaking in between. It isn't
   typed or saved: it comes and goes as the script changes, and a name that
   already says CONT'D doesn't get another.
 - **Suggestions** show under the caret while typing at the end of a line:
-  - in a scene heading, INT. / EXT. / INT./EXT. / EST. to begin with; then
+  - in a scene, INT. / EXT. / INT./EXT. / EST. to begin with; then
     the places already used in the script; then, after the dash, times of
     day (DAY, NIGHT, CONTINUOUS, LATER...) and any others already used;
   - in a character's name, the names already used, the one who spoke
@@ -251,7 +275,7 @@ and the parentheticals and dialogue under it.
 - Ctrl+A selects the whole script. Dragging text around isn't part of it,
   nor are bold, italics or underlining.
 - The browser's spell check underlines words in action, dialogue and
-  parentheticals; not in headings, names, transitions or shots.
+  parentheticals; not in scenes, names, transitions or shots.
 
 ### Pages
 - The script is laid out on pages as it prints: US Letter (8.5" × 11"),
@@ -259,7 +283,7 @@ and the parentheticals and dialogue under it.
   margins, each element wrapped to its own width. The page number is at the
   top right from page 2 ("2.").
 - Pages break the way screenwriting programs break them:
-  - a scene heading or shot never ends a page: it goes over with what
+  - a scene or shot never ends a page: it goes over with what
     follows;
   - action that doesn't fit breaks at the end of a sentence, leaving at
     least two lines on each page, or else goes over whole;
@@ -456,6 +480,7 @@ On both tabs:
 | Ctrl+O | Open project |
 | Ctrl+Shift+S | Save As (Chrome and Edge) |
 | Ctrl+P | Print the beat sheet, or the script |
+| Ctrl+\ | The cards and the script side by side, or back to the side being worked in alone |
 | ? | Mouse and keyboard help, for the tab showing |
 
 On the Cards tab:
@@ -480,7 +505,7 @@ On the Script tab:
 | Enter on an empty line | Choose what it is: S, A, C, P, D, T, H |
 | Shift+Enter | A new line of the same element |
 | Tab / Shift+Tab | Make the line the next / the previous element |
-| Alt+1 … Alt+7 | Scene heading, action, character, parenthetical, dialogue, transition, shot |
+| Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7) | Scene, action, character, parenthetical, dialogue, transition, shot |
 | ( on an empty line of dialogue | Start a parenthetical |
 | ↑ ↓, Enter, Tab, Esc | With suggestions showing: choose, take and go on, take and keep typing, hide them |
 | Ctrl+Z / Ctrl+Y | Undo / redo the script's changes |
@@ -516,7 +541,7 @@ the Auto save setting and the folder the file dialogs remember.
     { "type": "character", "text": "Maya" },
     { "type": "dialogue", "text": "He's not coming." }
   ],
-  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "scriptZoom": 1 }
+  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "layout": "both", "sideSplit": 0.5, "scriptZoom": 1 }
 }
 ```
 
@@ -538,8 +563,10 @@ open: they say it was saved by a newer version.
 
 `view` is where you were looking: `split` is the timeline's share of the
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's
-(a file without it opens at 100%), `tab` the tab showing, `scriptZoom` the
-script page's zoom.
+(a file without it opens at 100%), `tab` the tab showing (side by side,
+the side being worked in), `layout` `"cards"`, `"script"` or `"both"`
+(a file without it shows its `tab` alone), `sideSplit` the cards' share
+of the width side by side, and `scriptZoom` the script page's zoom.
 
 ## Out of scope
 
@@ -566,7 +593,8 @@ itself rather than the page:
 - Chrome lets the app have these shortcuts instead of doing its own thing:
   Ctrl+S (not "Save page"), Ctrl+O (not "Open file"), Ctrl+P (the beat sheet
   or the script, not the screen as it looks), Ctrl+0 (not "reset page
-  zoom"), Ctrl+D (not "bookmark"), Alt+1 … Alt+7 in the script.
+  zoom"), Ctrl+D (not "bookmark"), Ctrl+1 … Ctrl+7 in the script (not
+  "go to the first tab"... of the browser), Alt+1 … Alt+7, Ctrl+\\.
 - Typing in the script with an input method that composes characters
   (Japanese, Chinese, Korean), and with dead keys (é, ñ).
 - The script printed on your own printer, on Letter paper; and saved as a

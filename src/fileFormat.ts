@@ -4,8 +4,8 @@
 // card or line of the script is ever dropped) but refuses anything that
 // isn't one of our projects.
 
-import { COLORS, UNTITLED, type Board, type Card, type ColorName, type Point, type Tab, type TimelineItem } from "./model";
-import { DEFAULT_SPLIT, clampScriptZoom, clampSplit, clampZoom } from "./geometry";
+import { COLORS, UNTITLED, type Board, type Card, type ColorName, type Layout, type Point, type Tab, type TimelineItem } from "./model";
+import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, clampScriptZoom, clampSideSplit, clampSplit, clampZoom } from "./geometry";
 import { emptyScript, readScript } from "./script";
 import { APP_NAME } from "./appName";
 
@@ -26,13 +26,17 @@ export interface SavedView {
   zoom: number;
   /** How big the timeline's cards are drawn: 1 is 100%. */
   timelineZoom: number;
-  /** The tab it was on. */
+  /** The tab it was on (side by side, the one being worked in). */
   tab: Tab;
+  /** One tab showing, or both side by side. */
+  layout: Layout;
+  /** Side by side: the cards' share of the width. */
+  sideSplit: number;
   /** How big the script's page is drawn: 1 is 100%. */
   scriptZoom: number;
 }
 
-export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1, timelineZoom: 1, tab: "cards", scriptZoom: 1 };
+export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1, timelineZoom: 1, tab: "cards", layout: "cards", sideSplit: DEFAULT_SIDE_SPLIT, scriptZoom: 1 };
 
 /** A file that can't be loaded; the message is shown to the user as is. */
 export class BoardFileError extends Error {}
@@ -78,6 +82,8 @@ export function serialize(board: Board, view: SavedView): string {
     zoom: round(view.zoom),
     timelineZoom: round(view.timelineZoom),
     tab: view.tab,
+    layout: view.layout,
+    sideSplit: round(view.sideSplit),
     scriptZoom: round(view.scriptZoom),
   };
   // The script one line of it per line of the file, so it reads (and compares) like a script.
@@ -166,14 +172,17 @@ export function parseBoardFile(text: string): BoardFile {
 
   const v = isObject(data.view) ? data.view : {};
   const pan = isObject(v.pan) ? v.pan : {};
+  // Boards from before the script open on their cards.
+  const tab: Tab = v.tab === "script" ? "script" : "cards";
   const view: SavedView = {
     split: clampSplit(num(v.split, DEFAULT_VIEW.split)),
     pan: { x: num(pan.x, DEFAULT_VIEW.pan.x), y: num(pan.y, DEFAULT_VIEW.pan.y) },
     zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
     // Boards saved before the timeline could zoom have none: 100%.
     timelineZoom: clampZoom(num(v.timelineZoom, DEFAULT_VIEW.timelineZoom)),
-    // Boards from before the script open on their cards.
-    tab: v.tab === "script" ? "script" : "cards",
+    tab,
+    layout: v.layout === "both" ? "both" : tab,
+    sideSplit: clampSideSplit(num(v.sideSplit, DEFAULT_VIEW.sideSplit)),
     scriptZoom: clampScriptZoom(num(v.scriptZoom, DEFAULT_VIEW.scriptZoom)),
   };
 

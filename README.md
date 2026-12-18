@@ -43,7 +43,7 @@ which is how Firefox and Safari look to the app.
 |---|---|
 | `src/model.ts` | The project's types (called a board in the code) and the cards' layout sizes |
 | `src/ops.ts` | Pure edits to the cards: add, remove, move, colour, duplicate |
-| `src/store.ts` | The project, the tab showing, selection and editing state; each tab's undo and redo |
+| `src/store.ts` | The project, the tab showing (or both side by side), selection and editing state; each tab's undo and redo |
 | `src/files.ts` | The open project: opening, creating, saving, and what happens when saving can't go ahead |
 | `src/browserBoards.ts`, `src/idb.ts` | Projects kept in the browser (IndexedDB) |
 | `src/fileFormat.ts` | The `.scenery` file: writing and (forgivingly) reading it |
@@ -52,7 +52,7 @@ which is how Firefox and Safari look to the app.
 | `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and act breaks, and where a drop lands |
 | `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
 | `src/scriptEditor.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand |
-| `src/scriptComplete.ts` | The suggestions while typing a scene heading, a name or a transition |
+| `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
 | `src/scriptExport.ts`, `src/exportScript.ts` | The script as Final Draft and Fountain files, and saving them |
 | `src/print.tsx` | What prints: the beat sheet, or the script's pages |

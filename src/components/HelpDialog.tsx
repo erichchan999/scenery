@@ -29,6 +29,7 @@ const FILE_KEYS: [string, string][] = [
       ]
     : [["Ctrl+S", "Download a copy of the project as a file"]]) as [string, string][]),
   ["Ctrl+O", "Open a project"],
+  ["Ctrl+\\", "The cards and the script side by side, or back to the side being worked in alone"],
 ];
 
 const KEYS: [string, string][] = [
@@ -47,13 +48,13 @@ const KEYS: [string, string][] = [
 ];
 
 const SCRIPT_TYPING: [string, string][] = [
-  ["Enter", "A new line, of what usually comes next: action after a scene heading, dialogue after a character, action after dialogue"],
-  ["Enter on an empty line", "Choose what it is: S scene heading, A action, C character, P parenthetical, D dialogue, T transition, H shot"],
+  ["Enter", "A new line, of what usually comes next: action after a scene, dialogue after a character, action after dialogue"],
+  ["Enter on an empty line", "Choose what it is: S scene, A action, C character, P parenthetical, D dialogue, T transition, H shot"],
   ["Shift+Enter", "A new line of the same element"],
   ["Tab · Shift+Tab", "Make the line the next or the previous element, in the toolbar's order"],
-  ["Alt+1 … Alt+7", "Scene heading · action · character · parenthetical · dialogue · transition · shot"],
+  ["Ctrl+1 … Ctrl+7", "Scene · action · character · parenthetical · dialogue · transition · shot (Alt+1 … Alt+7 too)"],
   ["( on an empty line of dialogue", "Start a parenthetical"],
-  ["INT. or EXT. at the start of action", "Makes it a scene heading"],
+  ["INT. or EXT. at the start of action", "Makes it a scene"],
   ["While suggestions show", "↑ ↓ to choose · Enter to take one and go on · Tab to take one and keep typing · Esc to close them"],
 ];
 

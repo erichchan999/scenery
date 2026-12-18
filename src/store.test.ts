@@ -11,6 +11,7 @@ import {
   editChange,
   editScript,
   editing,
+  layout,
   loadBoard,
   newActBreak,
   newScratchCard,
@@ -20,10 +21,12 @@ import {
   scriptCaretRequest,
   selectOnly,
   selection,
+  showLayout,
   showTab,
   startEditing,
   stopEditing,
   tab,
+  toggleSideBySide,
   undo,
 } from "./store";
 import { caretAt, type ScriptLine } from "./script";
@@ -263,5 +266,47 @@ describe("each tab's own undo", () => {
     showTab("script");
     expect(editing.value).toBeNull();
     expect(tab.value).toBe("script");
+  });
+});
+
+describe("side by side", () => {
+  afterEach(() => showLayout("cards"));
+
+  it("Both shows the two; working in either keeps both showing; Ctrl+\\ toggles", () => {
+    showLayout("both");
+    expect([layout.value, tab.value]).toEqual(["both", "cards"]);
+    showTab("script");
+    expect([layout.value, tab.value]).toEqual(["both", "script"]);
+    toggleSideBySide();
+    expect([layout.value, tab.value]).toEqual(["script", "script"]);
+    toggleSideBySide();
+    expect([layout.value, tab.value]).toEqual(["both", "script"]);
+    showLayout("cards");
+    expect([layout.value, tab.value]).toEqual(["cards", "cards"]);
+    showTab("script"); // one tab showing: the other takes its place
+    expect([layout.value, tab.value]).toEqual(["script", "script"]);
+  });
+
+  it("a change to the cards goes in the cards' history, whichever side is being worked in", () => {
+    showLayout("both");
+    showTab("script");
+    selectOnly("a");
+    colorSelection("red"); // the selection bar, clicked while writing
+    expect(canUndo.value).toBe(false);
+    showTab("cards");
+    expect(canUndo.value).toBe(true);
+    undo();
+    expect(board.value.cards.a.color).toBeNull();
+  });
+
+  it("renaming the project goes in the history of the side being worked in", () => {
+    showLayout("both");
+    showTab("script");
+    renameBoard("Renamed");
+    expect(canUndo.value).toBe(true);
+    undo();
+    expect(board.value.title).toBe("T");
+    showTab("cards");
+    expect(canUndo.value).toBe(false);
   });
 });

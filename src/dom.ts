@@ -47,3 +47,13 @@ export function isOver(el: Element | null, p: Point | null) {
 export function releaseButtonFocus() {
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
 }
+
+/**
+ * Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7): which of the script's elements, by
+ * its place in the toolbar (0 for the first). Null for any other key.
+ */
+export function elementKey(e: KeyboardEvent): number | null {
+  const mod = e.ctrlKey || e.metaKey;
+  if (e.shiftKey || mod === e.altKey || !/^Digit[1-7]$/.test(e.code)) return null;
+  return Number(e.code.slice(5)) - 1;
+}

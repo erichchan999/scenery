@@ -63,7 +63,7 @@ function errorsIn(p: Page) {
   return errors;
 }
 
-const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", scriptZoom: 1 });
+const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", layout: "cards", sideSplit: 0.5, scriptZoom: 1 });
 
 test("on the page opened from disk: just the name, New project and Open project", async ({ page }) => {
   await page.goto(APP);

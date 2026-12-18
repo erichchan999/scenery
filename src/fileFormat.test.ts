@@ -7,7 +7,7 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scene
 describe("serialize / parseBoardFile", () => {
   it("round-trips a board and its view", () => {
     const board = sampleBoard();
-    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75, timelineZoom: 1.5, tab: "script" as const, scriptZoom: 1.25 };
+    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75, timelineZoom: 1.5, tab: "script" as const, layout: "both" as const, sideSplit: 0.35, scriptZoom: 1.25 };
     const back = parseBoardFile(serialize(board, view));
     expect(back.board).toEqual(board);
     expect(back.view).toEqual(view);
@@ -76,7 +76,7 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
 
   it("opens a board saved before the timeline could zoom at 100%", () => {
     const { view } = parseBoardFile(file({ view: { split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8 } }));
-    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1, tab: "cards", scriptZoom: 1 });
+    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1, tab: "cards", layout: "cards", sideSplit: 0.5, scriptZoom: 1 });
   });
 
   it("loads ids that are names every object has, without mixing them up", () => {
@@ -161,7 +161,10 @@ describe("the script in the file (version 3)", () => {
     const { view } = parseBoardFile(file({ version: 3, view: { tab: "script", scriptZoom: 1.5 } }));
     expect(view.tab).toBe("script");
     expect(view.scriptZoom).toBe(1.5);
-    expect(parseBoardFile(file({ view: { tab: "mind map", scriptZoom: 40 } })).view).toMatchObject({ tab: "cards", scriptZoom: 2 });
+    expect(parseBoardFile(file({ view: { tab: "mind map", scriptZoom: 40 } })).view).toMatchObject({ tab: "cards", layout: "cards", scriptZoom: 2 });
+    // Side by side, with either tab the one worked in; a layout it doesn't know is the tab alone.
+    expect(parseBoardFile(file({ view: { tab: "script", layout: "both", sideSplit: 0.99 } })).view).toMatchObject({ tab: "script", layout: "both", sideSplit: 0.8 });
+    expect(parseBoardFile(file({ view: { tab: "script", layout: "cards" } })).view).toMatchObject({ tab: "script", layout: "script" });
   });
 
   it("repairs a script without losing lines", () => {
