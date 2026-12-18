@@ -16,6 +16,7 @@ const MOUSE: [string, string][] = [
   ["Wheel · Shift+wheel", "Scroll · scroll sideways"],
   ["Ctrl+wheel", "Zoom the timeline or the scratch area, whichever is under the pointer"],
   ["Drag the bar between the areas", "Resize them (double-click it to reset)"],
+  ["Drag a tab (Cards, Script)", "To the left or right of the page: the two side by side. Onto the other's tabs: one at a time again"],
   ["Click the app's name (top left)", "Close the project and go back to the start screen"],
 ];
 
@@ -29,7 +30,7 @@ const FILE_KEYS: [string, string][] = [
       ]
     : [["Ctrl+S", "Download a copy of the project as a file"]]) as [string, string][]),
   ["Ctrl+O", "Open a project"],
-  ["Ctrl+\\", "The cards and the script side by side, or back to the side being worked in alone"],
+  ["Ctrl+\\", "The two tabs side by side, or back to one at a time"],
 ];
 
 const KEYS: [string, string][] = [

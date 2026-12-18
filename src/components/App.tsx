@@ -6,7 +6,7 @@ import {
   clearSelection,
   deleteSelection,
   duplicateSelection,
-  layout,
+  groups,
   redo,
   selectAll,
   selection,
@@ -28,7 +28,9 @@ import { AutoSaveToggle, BoardTitle, FileBanner, FileMenu, SaveStatus } from "./
 import { closeBoard, openBoard, saveAs, saveNow, screen } from "../files";
 import { APP_NAME } from "../appName";
 import { printTab } from "../print";
-import { Tabs } from "./Tabs";
+import { TabBar, TabDragLayer } from "./Tabs";
+import { TABS, type Tab } from "../model";
+import { groupOf, isShowing } from "../tabs";
 import { ScriptTab, selectAllScript, setElementAtCaret, zoomScriptTo } from "./ScriptTab";
 import { SideDivider, hiding } from "./SideDivider";
 import { ELEMENTS } from "../script";
@@ -176,15 +178,18 @@ export function App() {
   if (screen.value === "start") return <StartScreen />;
 
   const s = split.value;
-  const l = layout.value;
-  const both = l === "both";
+  const g = groups.value;
+  const sideBySide = g.length > 1;
+  const showing = (t: Tab) => isShowing(g, tab.value, t);
   const side = sideSplit.value;
   // Side by side, the side last clicked or tabbed into is the one the keys, Ctrl+Z and Ctrl+P go to.
-  const sideProps = (t: "cards" | "script") => ({
+  const sideProps = (t: Tab) => ({
     class: "side",
     "data-side": t,
-    "data-active": String(both && tab.value === t),
-    "data-hiding": hiding.value === t ? (t === "cards" ? "Let go to hide the cards" : "Let go to hide the script") : undefined,
+    "data-group": groupOf(g, t),
+    "data-active": String(sideBySide && tab.value === t),
+    "data-hiding": hiding.value === groupOf(g, t) ? (t === "cards" ? "Let go to hide the cards" : "Let go to hide the script") : undefined,
+    style: { gridColumn: groupOf(g, t) * 2 + 1 },
     onPointerDownCapture: (e: PointerEvent) => {
       showTab(t);
       // The cards keep the focus where it is when pressed: out of the script, or keys would still type there.
@@ -202,32 +207,37 @@ export function App() {
         <FileMenu />
         <span class="topbar-rule" aria-hidden="true" />
         <BoardTitle />
-        <Tabs />
-        <div class="topbar-middle">{l !== "script" && <SelectionBar />}</div>
+        <div class="topbar-middle">{showing("cards") && <SelectionBar />}</div>
         <SaveStatus />
         <AutoSaveToggle />
         <HelpButton />
       </header>
       <FileBanner />
-      {/* The same three places whatever shows, so a side that stays keeps its scroll and caret. */}
-      <main ref={view} class={both ? "view both" : "view"} style={both ? { gridTemplateColumns: `minmax(0, ${side}fr) 7px minmax(0, ${1 - side}fr)` } : undefined}>
-        {l !== "script" ? (
-          <section {...sideProps("cards")} aria-label="Cards">
-            <div ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
-              <Timeline />
-              <SplitBar container={panes} />
-              <Scratch />
-            </div>
-          </section>
-        ) : null}
-        {both ? <SideDivider container={view} /> : null}
-        {l !== "cards" ? (
-          <section {...sideProps("script")} aria-label="Script">
-            <ScriptTab />
-          </section>
-        ) : null}
+      {/* A tab bar over each side. The pages are always in the same order here, whichever side
+          each is on, so one that stays on screen as the tabs move keeps its scroll and caret. */}
+      <main ref={view} class={sideBySide ? "view split" : "view"} style={sideBySide ? { gridTemplateColumns: `minmax(0, ${side}fr) 7px minmax(0, ${1 - side}fr)` } : undefined}>
+        {g.map((_, i) => (
+          <TabBar key={i} index={i} />
+        ))}
+        {sideBySide ? <SideDivider container={view} /> : null}
+        {TABS.map((t) =>
+          !showing(t) ? null : t === "cards" ? (
+            <section key={t} {...sideProps("cards")} aria-label="Cards">
+              <div ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
+                <Timeline />
+                <SplitBar container={panes} />
+                <Scratch />
+              </div>
+            </section>
+          ) : (
+            <section key={t} {...sideProps("script")} aria-label="Script">
+              <ScriptTab />
+            </section>
+          ),
+        )}
       </main>
-      {l !== "script" && (
+      <TabDragLayer />
+      {showing("cards") && (
         <>
           <DragLayer />
           <AddMenu />

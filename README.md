@@ -43,7 +43,8 @@ which is how Firefox and Safari look to the app.
 |---|---|
 | `src/model.ts` | The project's types (called a board in the code) and the cards' layout sizes |
 | `src/ops.ts` | Pure edits to the cards: add, remove, move, colour, duplicate |
-| `src/store.ts` | The project, the tab showing (or both side by side), selection and editing state; each tab's undo and redo |
+| `src/store.ts` | The project, the tab showing and how the tabs are arranged, selection and editing state; each tab's undo and redo |
+| `src/tabs.ts` | How the tabs are arranged (one at a time, or side by side), and what dragging a tab somewhere does |
 | `src/files.ts` | The open project: opening, creating, saving, and what happens when saving can't go ahead |
 | `src/browserBoards.ts`, `src/idb.ts` | Projects kept in the browser (IndexedDB) |
 | `src/fileFormat.ts` | The `.scenery` file: writing and (forgivingly) reading it |

@@ -419,11 +419,11 @@ test.describe("pages", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   });
 
-  test("printed to a PDF: one US Letter sheet per page", async ({ app: page }) => {
+  test("printed to a PDF: one US Letter sheet per page", async ({ app: page }, info) => {
     await openLong(page, 8);
     const shown = Number((await page.locator(".script-pages").textContent())!.match(/of (\d+)/)![1]);
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
-    const path = "test-results/script.pdf";
+    const path = info.outputPath("script.pdf"); // its own, should another run of it be going at once
     await page.pdf({ path, preferCSSPageSize: true });
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     const pdf = readFileSync(path, "latin1");

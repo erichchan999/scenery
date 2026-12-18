@@ -3,50 +3,139 @@ import { test, expect, box } from "./fixtures";
 import { SAMPLE_FILE, controls, readBoard, readFile, writeFile } from "./fakeFiles";
 import { sampleScript } from "../src/sample";
 
-// Cards | Both | Script: the cards and the script side by side, each usable
-// as if it had the window to itself. See SCOPE.md, "Tabs".
+// The tabs, one at a time over the whole window or side by side, arranged
+// by dragging them about. See SCOPE.md, "Tabs".
 
-const tab = (page: Page, name: "Cards" | "Both" | "Script") => page.getByRole("tab", { name });
+const tab = (page: Page, name: "Cards" | "Script") => page.getByRole("tab", { name });
 const side = (page: Page, which: "cards" | "script") => page.locator(`.side[data-side="${which}"]`);
 const editor = (page: Page) => page.locator(".script-text");
 const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const types = (page: Page) => page.locator(".script-text .ln").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.type));
-/** The cards' share of the width, as drawn. */
-const cardsShare = async (page: Page) => (await box(page, `.side[data-side="cards"]`)).width / (await box(page, ".view")).width;
+/** Each tab bar's tabs, left to right. */
+const bars = (page: Page) =>
+  page.getByRole("tablist").evaluateAll((lists) => lists.map((l) => [...l.querySelectorAll('[role="tab"]')].map((t) => t.textContent)));
+/** The left side's share of the width, as drawn. */
+const leftShare = async (page: Page) => (await box(page, '.view > .side[data-group="0"]')).width / (await box(page, ".view")).width;
 
-async function both(page: Page) {
-  await tab(page, "Both").click();
+/** Press on a tab and move it to `to` (a fraction across and down the area under the tab bars), letting go unless told not to. */
+async function dragTab(page: Page, name: "Cards" | "Script", to: { x: number; y: number }, letGo = true) {
+  const from = (await tab(page, name).boundingBox())!;
+  const view = await box(page, ".view");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(view.x + view.width * to.x, view.y + 40 + (view.height - 40) * to.y, { steps: 6 });
+  if (letGo) await page.mouse.up();
+}
+
+async function sideBySide(page: Page) {
+  await page.getByRole("button", { name: "Side by side" }).click();
   await expect(side(page, "cards")).toBeVisible();
   await expect(side(page, "script")).toBeVisible();
 }
 
-test("Both shows the cards and the script side by side; Ctrl+\\ toggles", async ({ app: page }) => {
-  await both(page);
-  await expect(tab(page, "Both")).toHaveAttribute("aria-selected", "true");
+test("a tab dragged to the right of the page: the two side by side; dragged back onto the other's tabs: one at a time", async ({ app: page }) => {
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+  await dragTab(page, "Script", { x: 0.9, y: 0.5 }, false);
+  // While it's dragged: the tab under the pointer, and the half of the page it would take.
+  await expect(page.locator(".tab-ghost")).toHaveText("Script");
+  const zone = await box(page, ".tab-drop-zone");
+  const view = await box(page, ".view");
+  expect(zone.x).toBeCloseTo(view.x + view.width / 2, -1);
+  await page.mouse.up();
+  await expect(page.locator(".tab-ghost")).toHaveCount(0);
+
+  expect(await bars(page)).toEqual([["Cards"], ["Script"]]);
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(page.locator(".script-text .ln")).toHaveCount(sampleScript().length);
-  // The cards were being worked in: they still are, and the script waits for a click.
-  await expect(side(page, "cards")).toHaveAttribute("data-active", "true");
-  await expect(editor(page)).not.toBeFocused();
-  expect(await cardsShare(page)).toBeCloseTo(0.5, 1);
-
-  await page.keyboard.press("Control+Backslash"); // back to the side being worked in, alone
+  await expect(tab(page, "Script")).toHaveAttribute("data-active", "true"); // the one moved is the one worked in
   await expect(tab(page, "Cards")).toHaveAttribute("aria-selected", "true");
-  await expect(side(page, "script")).toHaveCount(0);
-  await page.keyboard.press("Control+Backslash");
-  await expect(tab(page, "Both")).toHaveAttribute("aria-selected", "true");
+  expect(await leftShare(page)).toBeCloseTo(0.5, 1);
 
-  await line(page, 1).click();
-  await expect(side(page, "script")).toHaveAttribute("data-active", "true");
-  await page.keyboard.press("Control+Backslash");
+  // Onto the cards' tab bar, after Cards.
+  const cards = (await tab(page, "Cards").boundingBox())!;
+  const from = (await tab(page, "Script").boundingBox())!;
+  await page.mouse.move(from.x + 10, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(cards.x + cards.width + 20, cards.y + cards.height / 2, { steps: 6 });
+  await expect(page.locator(".tab-drop-marker")).toBeVisible();
+  await page.mouse.up();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
   await expect(tab(page, "Script")).toHaveAttribute("aria-selected", "true");
   await expect(side(page, "cards")).toHaveCount(0);
   await expect(editor(page)).toBeFocused();
 });
 
-test("the page fits its half, and the toolbar says less", async ({ app: page }) => {
-  await both(page);
+test("dragged to the left, it's on the left; to the right of the other, they change places", async ({ app: page }) => {
+  await dragTab(page, "Script", { x: 0.1, y: 0.5 });
+  expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
+  expect((await box(page, `.side[data-side="script"]`)).x).toBeLessThan((await box(page, `.side[data-side="cards"]`)).x);
+
+  await dragTab(page, "Script", { x: 0.95, y: 0.5 });
+  expect(await bars(page)).toEqual([["Cards"], ["Script"]]);
+});
+
+test("onto the middle of the other side's page, back in with it; Esc leaves it be; a click is still a click", async ({ app: page }) => {
+  await sideBySide(page);
+  await dragTab(page, "Script", { x: 0.25, y: 0.6 }, false);
+  const zone = await box(page, ".tab-drop-zone");
+  expect(zone.width).toBeCloseTo((await box(page, `.side[data-side="cards"]`)).width, -1); // the whole of the cards' page
+  await page.mouse.up();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+  await expect(tab(page, "Script")).toHaveAttribute("aria-selected", "true");
+
+  await dragTab(page, "Script", { x: 0.9, y: 0.5 }, false);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tab-ghost")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+
+  await tab(page, "Cards").click();
+  await expect(tab(page, "Cards")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".timeline .card")).toHaveCount(12);
+  // Let go where it already is: nothing happens.
+  await dragTab(page, "Cards", { x: 0.5, y: 0.5 }, false);
+  await expect(page.locator(".tab-drop-zone")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+});
+
+test("along its own tab bar, a tab changes places, and splitting keeps that order", async ({ app: page }) => {
+  const script = (await tab(page, "Script").boundingBox())!;
+  const cards = (await tab(page, "Cards").boundingBox())!;
+  await page.mouse.move(cards.x + 10, cards.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(script.x + script.width - 4, script.y + script.height / 2, { steps: 6 });
+  await page.mouse.up();
+  expect(await bars(page)).toEqual([["Script", "Cards"]]);
+  await page.keyboard.press("Control+Backslash");
+  expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
+  await page.keyboard.press("Control+Backslash");
+  expect(await bars(page)).toEqual([["Script", "Cards"]]);
+});
+
+test("the button and Ctrl+\\ split the tabs and put them back", async ({ app: page }) => {
+  await sideBySide(page);
+  expect(await bars(page)).toEqual([["Cards"], ["Script"]]);
+  // The cards were being worked in: they still are, and the script waits for a click.
+  await expect(tab(page, "Cards")).toHaveAttribute("data-active", "true");
+  await expect(editor(page)).not.toBeFocused();
+
+  await page.getByRole("button", { name: "One at a time" }).click();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+  await expect(side(page, "script")).toHaveCount(0);
+
+  await page.keyboard.press("Control+Backslash");
+  await line(page, 1).click();
+  await expect(tab(page, "Script")).toHaveAttribute("data-active", "true");
+  await page.keyboard.press("Control+Backslash"); // back together, on the side being worked in
+  await expect(tab(page, "Script")).toHaveAttribute("aria-selected", "true");
+  await expect(side(page, "cards")).toHaveCount(0);
+  await expect(editor(page)).toBeFocused();
+});
+
+test("side by side, the page fits its half, and the toolbar says less", async ({ app: page }) => {
+  await sideBySide(page);
   const zoom = page.locator(".script-toolbar .pct");
   await expect(zoom).not.toHaveText("100%");
   const scroller = await box(page, ".script-scroll");
@@ -64,7 +153,7 @@ test("the page fits its half, and the toolbar says less", async ({ app: page }) 
 });
 
 test("keys go to the side clicked last", async ({ app: page }) => {
-  await both(page);
+  await sideBySide(page);
   await line(page, 1).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" X");
@@ -72,7 +161,7 @@ test("keys go to the side clicked last", async ({ app: page }) => {
 
   // A click on a card: the script lets go of the keyboard, and Delete deletes the card.
   await card(page, "c1").click();
-  await expect(side(page, "cards")).toHaveAttribute("data-active", "true");
+  await expect(tab(page, "Cards")).toHaveAttribute("data-active", "true");
   await expect(editor(page)).not.toBeFocused();
   await page.keyboard.press("Delete");
   await expect(page.locator(".timeline .card")).toHaveCount(11);
@@ -90,7 +179,7 @@ test("keys go to the side clicked last", async ({ app: page }) => {
 });
 
 test("the divider shares out the width, and hides a side dragged to the edge", async ({ app: page }) => {
-  await both(page);
+  await sideBySide(page);
   const view = await box(page, ".view");
   const bar = await box(page, ".side-divider");
   const y = bar.y + bar.height / 2;
@@ -98,10 +187,10 @@ test("the divider shares out the width, and hides a side dragged to the edge", a
   await page.mouse.down();
   await page.mouse.move(view.x + view.width * 0.35, y, { steps: 4 });
   await page.mouse.up();
-  expect(await cardsShare(page)).toBeCloseTo(0.35, 1);
+  expect(await leftShare(page)).toBeCloseTo(0.35, 1);
 
   await page.locator(".side-divider").dblclick();
-  expect(await cardsShare(page)).toBeCloseTo(0.5, 1);
+  expect(await leftShare(page)).toBeCloseTo(0.5, 1);
 
   await page.locator(".side-divider").focus();
   await page.keyboard.press("ArrowRight");
@@ -114,34 +203,38 @@ test("the divider shares out the width, and hides a side dragged to the edge", a
   await page.mouse.move(view.x + view.width - 10, y, { steps: 4 });
   await expect(side(page, "script")).toHaveAttribute("data-hiding", "Let go to hide the script");
   await page.mouse.up();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
   await expect(tab(page, "Cards")).toHaveAttribute("aria-selected", "true");
   await expect(side(page, "script")).toHaveCount(0);
 
-  // Both again: as it was before the drag.
-  await both(page);
-  expect(await cardsShare(page)).toBeCloseTo(0.55, 1);
+  // Side by side again: as it was before the drag.
+  await sideBySide(page);
+  expect(await leftShare(page)).toBeCloseTo(0.55, 1);
 });
 
-test("Both, and how the width is shared, are saved with the project and kept for new ones", async ({ app: page }) => {
-  await both(page);
+test("how the tabs are arranged is saved with the project, and kept for new ones", async ({ app: page }) => {
+  await dragTab(page, "Script", { x: 0.1, y: 0.5 });
   await page.locator(".side-divider").focus();
   await page.keyboard.press("ArrowLeft");
-  await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).view).toMatchObject({ tab: "cards", layout: "both", sideSplit: 0.45 });
+  await expect
+    .poll(async () => (await readBoard(page, SAMPLE_FILE)).view)
+    .toMatchObject({ tab: "script", groups: [["script"], ["cards"]], sideSplit: 0.45 });
+  const saved = await readFile(page, SAMPLE_FILE);
+  expect(saved).toContain(`"groups": [["script"], ["cards"]],`); // on one line
 
   // Opened again, it's as it was left.
-  const saved = await readFile(page, SAMPLE_FILE);
-  await tab(page, "Cards").click();
-  await writeFile(page, "Both.scenery", saved);
-  await controls(page, { open: "Both.scenery" });
+  await page.keyboard.press("Control+Backslash");
+  await writeFile(page, "Arranged.scenery", saved);
+  await controls(page, { open: "Arranged.scenery" });
   await page.keyboard.press("Control+o");
-  await expect(page.locator(".file-status")).toHaveText("Both.scenery");
-  await expect(tab(page, "Both")).toHaveAttribute("aria-selected", "true");
-  expect(await cardsShare(page)).toBeCloseTo(0.45, 1);
+  await expect(page.locator(".file-status")).toHaveText("Arranged.scenery");
+  expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
+  expect(await leftShare(page)).toBeCloseTo(0.45, 1);
 
   await page.getByRole("button", { name: "File" }).click();
   await page.getByRole("menuitem", { name: "New project" }).click();
   await page.keyboard.press("Enter"); // keep the name it's given
-  await expect(tab(page, "Both")).toHaveAttribute("aria-selected", "true");
+  expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
 });
 
 test("Ctrl+1 … Ctrl+7 make the line an element, from the script or its toolbar", async ({ app: page }) => {

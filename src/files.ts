@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { board, camera, lastView, layout, loadBoard, replaceBoard, scriptZoom, sideSplit, split, tab, timelineZoom } from "./store";
+import { board, camera, groups, lastView, loadBoard, replaceBoard, scriptZoom, sideSplit, split, tab, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -42,6 +42,7 @@ import {
 } from "./browserBoards";
 import { titleEditing } from "./dialogs";
 import { APP_NAME } from "./appName";
+import { sameGroups } from "./tabs";
 
 /** Autosave waits this long after the last change. */
 export const SAVE_DELAY = 800;
@@ -173,7 +174,7 @@ const currentView = (): SavedView => ({
   zoom: camera.value.zoom,
   timelineZoom: timelineZoom.value,
   tab: tab.value,
-  layout: layout.value,
+  groups: groups.value,
   sideSplit: sideSplit.value,
   scriptZoom: scriptZoom.value,
 });
@@ -184,7 +185,7 @@ const sameView = (a: SavedView, b: SavedView) =>
   a.pan.y === b.pan.y &&
   a.timelineZoom === b.timelineZoom &&
   a.tab === b.tab &&
-  a.layout === b.layout &&
+  sameGroups(a.groups, b.groups) &&
   a.sideSplit === b.sideSplit &&
   a.scriptZoom === b.scriptZoom;
 /** What the record in the browser should hold about the file, with the board as `b`. */
@@ -215,7 +216,7 @@ function applyView(v: SavedView) {
   camera.value = { pan: v.pan, zoom: v.zoom };
   timelineZoom.value = v.timelineZoom;
   tab.value = v.tab;
-  layout.value = v.layout;
+  groups.value = v.groups;
   sideSplit.value = v.sideSplit;
   scriptZoom.value = v.scriptZoom;
 }
@@ -402,7 +403,7 @@ effect(() => {
   void camera.value;
   void timelineZoom.value;
   void tab.value;
-  void layout.value;
+  void groups.value;
   void sideSplit.value;
   void scriptZoom.value;
   void autoSave.value;

@@ -1,7 +1,8 @@
 import { batch, signal } from "@preact/signals";
-import { UNTITLED, type Board, type CardId, type ColorName, type Layout, type Point, type Tab } from "./model";
+import { UNTITLED, type Board, type CardId, type ColorName, type Point, type Tab } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, type Camera } from "./geometry";
 import type { Sel, Script } from "./script";
+import { ONE_GROUP, readGroups, toggleSplit, type Groups } from "./tabs";
 import {
   addDivider,
   addScratchCard,
@@ -33,10 +34,10 @@ export const timelineZoom = signal(1);
 /** The tab being worked in: the one showing, or (side by side) the side the keys go to. */
 export const tab = signal<Tab>("cards");
 
-/** One tab showing, or both side by side. */
-export const layout = signal<Layout>("cards");
+/** How the tabs are arranged: one group, a tab at a time, or two side by side. */
+export const groups = signal<Groups>(ONE_GROUP);
 
-/** Side by side: the cards' share of the width. */
+/** Side by side: the left side's share of the width. */
 export const sideSplit = signal(DEFAULT_SIDE_SPLIT);
 
 /** How big the script's page is drawn: 1 is 100%. */
@@ -45,52 +46,51 @@ export const scriptZoom = signal(1);
 // A new project opens as the last one was left, anywhere in this browser:
 // someone who only writes scripts always lands on the script.
 const TAB_KEY = "scenery.tab";
-const LAYOUT_KEY = "scenery.layout";
+const GROUPS_KEY = "scenery.tabGroups";
 
-/** The tab and layout last used, in any project. */
-export function lastView(): { tab: Tab; layout: Layout } {
+/** The tab and arrangement last used, in any project. */
+export function lastView(): { tab: Tab; groups: Groups } {
   try {
     const t: Tab = localStorage.getItem(TAB_KEY) === "script" ? "script" : "cards";
-    return { tab: t, layout: localStorage.getItem(LAYOUT_KEY) === "both" ? "both" : t };
+    return { tab: t, groups: readGroups(JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "null")) };
   } catch {
-    return { tab: "cards", layout: "cards" }; // no storage here: the default
+    return { tab: "cards", groups: ONE_GROUP }; // no storage here (or nothing readable): the default
   }
 }
 
 function remember() {
   try {
     localStorage.setItem(TAB_KEY, tab.value);
-    localStorage.setItem(LAYOUT_KEY, layout.value === "both" ? "both" : "one");
+    localStorage.setItem(GROUPS_KEY, JSON.stringify(groups.value));
   } catch {
     // Not remembered next time; it still applies now.
   }
 }
 
-/** Work in a tab: show it, or side by side, make it the side the keys go to. Remembered as the last used. */
+/** Work in a tab: show it in its group, and send the keys to it. Remembered as the last used. */
 export function showTab(t: Tab) {
-  batch(() => {
-    if (tab.value !== t) {
+  if (tab.value !== t) {
+    batch(() => {
       stopEditing();
       tab.value = t;
       syncHistory();
-    }
-    if (layout.value !== "both") layout.value = t;
-  });
+    });
+  }
   remember();
 }
 
-/** Show one tab, or both side by side. */
-export function showLayout(l: Layout) {
+/** Arrange the tabs (a tab dragged somewhere, say), working in `t`. */
+export function arrangeTabs(g: Groups, t: Tab = tab.value) {
   batch(() => {
-    layout.value = l;
-    if (l !== "both") showTab(l);
+    groups.value = g;
+    showTab(t);
   });
   remember();
 }
 
-/** Ctrl+\: side by side, or back to the tab being worked in alone. */
+/** Ctrl+\: the tabs side by side, or back in one group, showing the one being worked in. */
 export function toggleSideBySide() {
-  showLayout(layout.value === "both" ? tab.value : "both");
+  arrangeTabs(toggleSplit(groups.value));
 }
 
 /** Selected card and divider ids. */

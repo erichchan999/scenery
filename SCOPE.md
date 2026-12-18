@@ -16,8 +16,8 @@ switch that off).
 | Browser | Every project is kept in the browser's storage on your computer as you go. Chrome (or Edge) also autosaves it straight into its file on disk. Firefox and Safari can't write into files, so there Open project… brings a file in and Ctrl+S downloads a copy |
 | Privacy | Projects never leave your computer; the website only delivers the app |
 | Users | Just you, one Windows PC, mouse and keyboard |
-| Tabs | Cards and Script, in one project and one file: one at a time, or both side by side. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
-| Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints. Side by side: the cards on the left, the script on the right, a draggable divider between |
+| Tabs | Cards and Script, in one project and one file: one at a time over the whole window, or side by side, arranged by dragging the tabs. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
+| Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints. Side by side: each with its own tab bar, a draggable divider between |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
 | Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
 | Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
@@ -36,31 +36,45 @@ switch that off).
 ## How it behaves
 
 ### Tabs
-- A project has two parts, each on its own tab in the top bar, just after
-  the project's title: **Cards** (the timeline and scratch area) and
-  **Script** (the screenplay). They are kept apart on purpose: nothing on
-  one tab reads or changes the other, so either can be used alone, or both.
-- **Both**, between them, shows the two side by side: the cards on the
-  left, the script on the right, each working just as it does alone. So
-  does **Ctrl+\\**, from either; pressed again, it goes back to the side
-  being worked in, alone.
+- A project has two parts, each on its own tab: **Cards** (the timeline and
+  scratch area) and **Script** (the screenplay). They are kept apart on
+  purpose: nothing on one tab reads or changes the other, so either can be
+  used alone, or both.
+- The tabs sit in a tab bar under the top bar, as in a browser. To begin
+  with both are in the one bar, and the one clicked fills the window.
+- **Side by side.** Drag a tab to the left or right of the page below: the
+  half it would take lights up, and letting go there shows the two side by
+  side, each with its own tab bar and working just as it does alone. The
+  button at the right end of the tab bar does the same, and so does
+  **Ctrl+\\**, from either tab.
+- **Back to one at a time.** Drag a tab onto the other side's tab bar (a
+  line shows where it would go), or onto the middle of the other side's
+  page; or press the button at the right of the tab bar, or Ctrl+\\ again.
+  The tab worked in last is the one that shows.
+- Side by side, dragging a tab to the far side of the other's page swaps
+  them round, and dragging a tab along its own bar changes the order the
+  tabs go in (and so which goes on the left when they're split). Esc while
+  dragging leaves the tab where it was; letting go where it already is
+  changes nothing.
 - Side by side, the side last clicked or tabbed into is the one being worked
-  in, marked by a line of the accent colour along its top. The keys go to
-  it, and so do Ctrl+Z, Ctrl+P, the File menu's print and export, and the
-  **?** sheet. Clicking a card takes the keyboard out of the script; clicking
-  the script puts the caret where it's clicked.
+  in, marked by a line of the accent colour along the top of its tab. The
+  keys go to it, and so do Ctrl+Z, Ctrl+P, the File menu's print and
+  export, and the **?** sheet. Clicking a card takes the keyboard out of the
+  script; clicking the script puts the caret where it's clicked.
 - The bar between the sides shares out the width (each keeps at least a
   fifth): drag it, or focus it and press ← →; double-click shares it evenly.
   Dragged right up to an edge, the side there says it will go; letting go
-  there shows the other side alone, and Both brings it back as it was.
+  there puts its tab back in with the other's, which shows, and splitting
+  them again brings it back as it was.
 - Both are in the one project and its one `.scenery` file, and share
   everything about it: the start screen, saving and Auto save, the title,
   the themes.
-- A project opens as it was when last saved: on one tab or both, the width
-  shared out the same. A new project opens as the last one was left in
-  this browser.
-- With a tab focused, ← and → move between them. Switching finishes any
-  edit of a card.
+- A project opens as it was when last saved: the tabs arranged the same,
+  the width shared out the same, the same one worked in. A new project
+  opens as the last one was left in this browser.
+- With a tab focused, ← and → move between the tabs (across both sides).
+  Switching finishes any edit of a card. Only two sides, left and right:
+  not one above the other.
 - Each tab has its own undo (see Undo). Ctrl+P and the File menu's print and
   export act on the tab showing (side by side, the side being worked in),
   and so does the **?** sheet.
@@ -480,7 +494,7 @@ On both tabs:
 | Ctrl+O | Open project |
 | Ctrl+Shift+S | Save As (Chrome and Edge) |
 | Ctrl+P | Print the beat sheet, or the script |
-| Ctrl+\ | The cards and the script side by side, or back to the side being worked in alone |
+| Ctrl+\ | The two tabs side by side, or back to one at a time |
 | ? | Mouse and keyboard help, for the tab showing |
 
 On the Cards tab:
@@ -541,7 +555,7 @@ the Auto save setting and the folder the file dialogs remember.
     { "type": "character", "text": "Maya" },
     { "type": "dialogue", "text": "He's not coming." }
   ],
-  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "layout": "both", "sideSplit": 0.5, "scriptZoom": 1 }
+  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "groups": [["cards"], ["script"]], "sideSplit": 0.5, "scriptZoom": 1 }
 }
 ```
 
@@ -564,9 +578,11 @@ open: they say it was saved by a newer version.
 `view` is where you were looking: `split` is the timeline's share of the
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's
 (a file without it opens at 100%), `tab` the tab showing (side by side,
-the side being worked in), `layout` `"cards"`, `"script"` or `"both"`
-(a file without it shows its `tab` alone), `sideSplit` the cards' share
-of the width side by side, and `scriptZoom` the script page's zoom.
+the side being worked in), `groups` how the tabs are arranged, left to
+right (`[["cards", "script"]]` one at a time, `[["cards"], ["script"]]`
+side by side; a file without it, or with one that leaves a tab out, has
+them one at a time), `sideSplit` the left side's share of the width side
+by side, and `scriptZoom` the script page's zoom.
 
 ## Out of scope
 

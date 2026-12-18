@@ -123,8 +123,8 @@ class FakeFile {
   }
 }
 const file = (name: string, content = "") => new FakeFile(name, content) as FakeFile & FileSystemFileHandle;
-const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", layout: "cards", sideSplit: 0.5, scriptZoom: 1 }));
-const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1, tab: "cards", layout: "cards", sideSplit: 0.5, scriptZoom: 1 });
+const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1 }));
+const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1 });
 
 const write = (text: string) => change((b) => updateCard(b, "c1", { text }));
 const retitle = (title: string) => change((b) => ({ ...b, title }));

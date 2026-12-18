@@ -11,7 +11,7 @@ import {
   editChange,
   editScript,
   editing,
-  layout,
+  groups,
   loadBoard,
   newActBreak,
   newScratchCard,
@@ -21,7 +21,7 @@ import {
   scriptCaretRequest,
   selectOnly,
   selection,
-  showLayout,
+  arrangeTabs,
   showTab,
   startEditing,
   stopEditing,
@@ -270,25 +270,24 @@ describe("each tab's own undo", () => {
 });
 
 describe("side by side", () => {
-  afterEach(() => showLayout("cards"));
+  afterEach(() => arrangeTabs([["cards", "script"]], "cards"));
 
-  it("Both shows the two; working in either keeps both showing; Ctrl+\\ toggles", () => {
-    showLayout("both");
-    expect([layout.value, tab.value]).toEqual(["both", "cards"]);
+  it("Ctrl+\\ splits the tabs side by side, or puts them back in one, keeping the one worked in", () => {
     showTab("script");
-    expect([layout.value, tab.value]).toEqual(["both", "script"]);
     toggleSideBySide();
-    expect([layout.value, tab.value]).toEqual(["script", "script"]);
+    expect(groups.value).toEqual([["cards"], ["script"]]);
+    expect(tab.value).toBe("script");
+    showTab("cards");
     toggleSideBySide();
-    expect([layout.value, tab.value]).toEqual(["both", "script"]);
-    showLayout("cards");
-    expect([layout.value, tab.value]).toEqual(["cards", "cards"]);
-    showTab("script"); // one tab showing: the other takes its place
-    expect([layout.value, tab.value]).toEqual(["script", "script"]);
+    expect(groups.value).toEqual([["cards", "script"]]);
+    expect(tab.value).toBe("cards");
+    arrangeTabs([["script"], ["cards"]], "script");
+    toggleSideBySide();
+    expect(groups.value).toEqual([["script", "cards"]]); // in the order they were
   });
 
   it("a change to the cards goes in the cards' history, whichever side is being worked in", () => {
-    showLayout("both");
+    toggleSideBySide();
     showTab("script");
     selectOnly("a");
     colorSelection("red"); // the selection bar, clicked while writing
@@ -300,7 +299,7 @@ describe("side by side", () => {
   });
 
   it("renaming the project goes in the history of the side being worked in", () => {
-    showLayout("both");
+    toggleSideBySide();
     showTab("script");
     renameBoard("Renamed");
     expect(canUndo.value).toBe(true);

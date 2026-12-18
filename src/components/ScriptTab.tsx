@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, editScript, layout, redo, scriptCaretRequest, scriptSel, scriptZoom, tab, undo } from "../store";
+import { board, editScript, groups, redo, scriptCaretRequest, scriptSel, scriptZoom, tab, undo } from "../store";
 import { ELEMENT, ELEMENTS, caretAt, clampSel, type ElementType, type Script } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { pageAt, paginate, type Page } from "../paginate";
@@ -140,17 +140,19 @@ export function ScriptTab() {
   }, []);
   const marks = useMarks(pages, zoom);
 
-  // Made the side being worked in (Both, Ctrl+\): the keyboard comes here, the caret where it was.
-  // A click in the script puts the caret where it's clicked straight after.
+  // Made the side being worked in, or the tabs moved about while it is (its tab dragged, Ctrl+\):
+  // the keyboard comes here, the caret where it was. A click in the script puts the caret where
+  // it's clicked straight after.
   const active = tab.value === "script";
+  const arrangement = groups.value;
   const mounted = useRef(false);
   useLayoutEffect(() => {
     if (!mounted.current) return void (mounted.current = true);
     if (active && editor && document.activeElement !== editor.root) editor.select(clampSel(editor.lines, scriptSel.peek() ?? caretAt(0, 0)), false);
-  }, [active]);
+  }, [active, arrangement]);
 
   // Side by side, a page wider than its half shrinks to fit it, and follows the divider.
-  const both = layout.value === "both";
+  const both = groups.value.length > 1;
   useLayoutEffect(() => {
     const z = fitZoom();
     if (both && fitUpTo === null && z !== null && z < scriptZoom.peek()) fitUpTo = scriptZoom.peek();

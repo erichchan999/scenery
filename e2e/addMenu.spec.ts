@@ -141,10 +141,11 @@ test("going from button to button with the keyboard, Tab keeps moving the focus 
 
 test("Tab over the open File menu, which hangs over the timeline, doesn't add to the board", async ({ app: page }) => {
   await page.getByRole("button", { name: "File" }).click();
-  const item = page.locator(".file-menu .menu button").first();
-  const b = (await item.boundingBox())!;
+  // An item of it that really is over the timeline.
   const timeline = await box(page, ".pane.timeline");
-  expect(b.y + b.height / 2).toBeGreaterThan(timeline.y); // it really is over the timeline
+  const boxes = await page.locator(".file-menu .menu button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  const b = boxes.find((r) => r.y + r.height / 2 > timeline.y + 10)!;
+  expect(b).toBeTruthy();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.keyboard.press("Tab");
   await expect(menu(page)).toHaveCount(0);

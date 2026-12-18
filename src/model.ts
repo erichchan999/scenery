@@ -66,6 +66,3 @@ export function sceneNumbers(timeline: TimelineItem[]): Map<CardId, number> {
 /** The project's two tabs: its cards, and its script. */
 export type Tab = "cards" | "script";
 export const TABS: readonly Tab[] = ["cards", "script"];
-
-/** What shows: one tab, or both side by side (the cards on the left). */
-export type Layout = Tab | "both";
