@@ -1,9 +1,12 @@
 # Scenery
 
-Lay out a screenplay's scenes on index cards: a freeform **scratch area** for
-loose ideas, and a **timeline** that is the story. It's one page that runs in
-the browser. Every board is kept in the browser's own storage, and in Chrome
-or Edge it can also be saved to a `.scenery` file on your disk.
+Write a screenplay, and lay out its scenes on index cards. A project has two
+tabs: **Script**, a screenplay editor that keeps to the standard format as you
+type (and prints it, or exports it to Final Draft and Fountain), and
+**Cards**, a freeform **scratch area** for loose ideas above a **timeline**
+that is the story. The two are separate; use either or both. It's one page
+that runs in the browser. Every project is kept in the browser's own storage,
+and in Chrome or Edge it can also be saved to a `.scenery` file on your disk.
 
 Live at <https://scenery-42v.pages.dev>. How it behaves, and what it
 deliberately leaves out: [SCOPE.md](SCOPE.md).
@@ -38,28 +41,35 @@ which is how Firefox and Safari look to the app.
 
 | File | What it is |
 |---|---|
-| `src/model.ts` | The board's types and layout sizes |
-| `src/ops.ts` | Pure board edits: add, remove, move, colour, duplicate |
-| `src/store.ts` | The board, selection and editing state; undo and redo |
-| `src/files.ts` | The open board: opening, creating, saving, and what happens when saving can't go ahead |
-| `src/browserBoards.ts`, `src/idb.ts` | Boards kept in the browser (IndexedDB) |
+| `src/model.ts` | The project's types (called a board in the code) and the cards' layout sizes |
+| `src/ops.ts` | Pure edits to the cards: add, remove, move, colour, duplicate |
+| `src/store.ts` | The project, the tab showing, selection and editing state; each tab's undo and redo |
+| `src/files.ts` | The open project: opening, creating, saving, and what happens when saving can't go ahead |
+| `src/browserBoards.ts`, `src/idb.ts` | Projects kept in the browser (IndexedDB) |
 | `src/fileFormat.ts` | The `.scenery` file: writing and (forgivingly) reading it |
-| `src/clip.ts`, `src/clipboard.ts` | Copy, cut and paste |
+| `src/summary.ts` | What a project holds, for the start screen ("17 cards · 34 pages") |
+| `src/clip.ts`, `src/clipboard.ts` | Copy, cut and paste of cards |
 | `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and act breaks, and where a drop lands |
-| `src/print.tsx` | The printed beat sheet |
+| `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
+| `src/scriptEditor.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand |
+| `src/scriptComplete.ts` | The suggestions while typing a scene heading, a name or a transition |
+| `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
+| `src/scriptExport.ts`, `src/exportScript.ts` | The script as Final Draft and Fountain files, and saving them |
+| `src/print.tsx` | What prints: the beat sheet, or the script's pages |
 | `src/theme.ts`, `src/themes/` | The themes: which one is picked, and each one's colours and fonts. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
 | `src/components/` | The UI (Preact) |
 
 Built with Vite, TypeScript and Preact into a single self-contained
 `index.html`. The drag system is hand-written: one system for the scratch
 area, the timeline and drags between them, which drag libraries handle poorly
-together with pan and zoom.
+together with pan and zoom. So is the script editor: a screenplay is a list of
+lines, each one element, which a rich-text editor would fight.
 
 ## The site
 
 Cloudflare Pages builds and publishes it on every push to `main` (build
 command `npm run build`, output `dist/`); other branches get their own preview
-addresses. Nothing runs on a server, and boards are never sent anywhere.
+addresses. Nothing runs on a server, and projects are never sent anywhere.
 
 - `index.html`: the whole app, with a Content Security Policy written in at
   build time that allows only the app's own script and no network access to
@@ -70,4 +80,4 @@ addresses. Nothing runs on a server, and boards are never sent anywhere.
 - `_headers`: extra security headers Cloudflare sends.
 
 The website and the page opened from disk are different addresses to the
-browser, so each has its own list of boards.
+browser, so each has its own list of projects.

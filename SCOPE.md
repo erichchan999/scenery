@@ -1,36 +1,56 @@
 # Scenery — scope
 
-**Scenery** is a local, single-user board for laying out screenplay scenes
-as index cards: a freeform **scratch area** for loose ideas, and an ordered
-**timeline** that is the story. Every change is kept in the browser as you
-go and, in Chrome or Edge, autosaves to a file you choose (unless you switch
-that off).
+**Scenery** is a local, single-user app for a screenplay, with two tabs:
+**Script**, where you write it in standard screenplay format, and **Cards**,
+where you lay out its scenes as index cards: a freeform **scratch area** for
+loose ideas, and an ordered **timeline** that is the story. The two are
+separate, and either can be used alone. Every change is kept in the browser
+as you go and, in Chrome or Edge, autosaves to a file you choose (unless you
+switch that off).
 
 ## Decisions
 
 | Area | Decision |
 |---|---|
 | Form | A website on Cloudflare Pages, installable as an app in Chrome and usable offline. One self-contained page, which also opens straight from disk |
-| Browser | Every board is kept in the browser's storage on your computer as you go. Chrome (or Edge) also autosaves it straight into its file on disk. Firefox and Safari can't write into files, so there Open board… brings a file in and Ctrl+S downloads a copy |
-| Privacy | Boards never leave your computer; the website only delivers the app |
+| Browser | Every project is kept in the browser's storage on your computer as you go. Chrome (or Edge) also autosaves it straight into its file on disk. Firefox and Safari can't write into files, so there Open project… brings a file in and Ctrl+S downloads a copy |
+| Privacy | Projects never leave your computer; the website only delivers the app |
 | Users | Just you, one Windows PC, mouse and keyboard |
-| Layout | Timeline on top, scratch area below, draggable divider between |
+| Tabs | Cards and Script, in one project and one file. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
+| Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
 | Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
 | Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
 | Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
+| Script | Standard screenplay format as you type: scene heading, action, character, parenthetical, dialogue, transition, shot. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
+| Pages | US Letter, Courier 12pt, 54 lines a page, broken where screenwriting programs break them, and shown as you write |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
-| Saving | Always kept in the browser. Chrome: Ctrl+S saves to the board's file (the first time, choose it); Auto save writes it live (a switch turns it off); Save As makes a copy; Revert to saved |
+| Saving | Always kept in the browser. Chrome: Ctrl+S saves to the project's file (the first time, choose it); Auto save writes it live (a switch turns it off); Save As makes a copy; Revert to saved |
 | Versions | Your own Save As copies (draft1, draft2...). No in-app snapshots |
-| Export | None. Print a beat sheet |
-| Import | None; you start fresh |
-| Look | Three themes: Dark (to begin with), Light, and Sketch (hand-drawn sticky notes). A choice for this browser, not saved with the board |
+| Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`) and Fountain (`.fountain`) files |
+| Import | None; you start fresh (plain text pastes into either tab) |
+| Look | Three themes: Dark (to begin with), Light, and Sketch (hand-drawn sticky notes). A choice for this browser, not saved with the project |
 
 ## How it behaves
 
-### Screen
+### Tabs
+- A project has two parts, each on its own tab in the top bar, just after
+  the project's title: **Cards** (the timeline and scratch area) and
+  **Script** (the screenplay). They are kept apart on purpose: nothing on
+  one tab reads or changes the other, so either can be used alone, or both.
+- Both are in the one project and its one `.scenery` file, and share
+  everything about it: the start screen, saving and Auto save, the title,
+  the themes.
+- A project opens on the tab it was on when last saved. A new project opens
+  on the tab last used in this browser.
+- With a tab focused, ← and → move between them. Switching finishes any
+  edit of a card.
+- Each tab has its own undo (see Undo). Ctrl+P and the File menu's print and
+  export act on the tab showing, and so does the **?** sheet.
+
+### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
   Sections (act breaks) sit between cards as a labelled break and start a
   new row. Its header is just the word "Timeline", its zoom buttons and an
@@ -55,7 +75,7 @@ that off).
 - Empty areas say what to do: an empty timeline says to double-click or
   drag cards up; an empty scratch area says to double-click.
 - The **?** button in the top bar (or the ? key) lists every mouse action
-  and shortcut. The browser tab shows the board's name and a card icon.
+  and shortcut. The browser tab shows the project's name and a card icon.
 - If something unexpected goes wrong inside the app, a banner says so
   rather than failing silently; saving carries on.
 - A divider bar between them sets how much room each gets; the split is
@@ -82,7 +102,7 @@ that off).
   or Tab move through it, Enter or a click adds the thing where the pointer
   was: a card exactly as a double-click there would, a section at that
   spot in the timeline with its name ready to type (as Add Section does).
-  Esc, pressing elsewhere or the wheel (the board would move under it)
+  Esc, pressing elsewhere or the wheel (the cards would move under it)
   closes it.
   With the pointer anywhere else (over the File menu, or the timeline's
   header and its buttons, say), while typing,
@@ -106,10 +126,10 @@ that off).
   4. else copies of scratch cards land just beside the originals, anything
      else at the end of the timeline.
   Act breaks only go into the timeline. A paste never lands exactly on top
-  of a card already there. Copies can be pasted into another board (colour
+  of a card already there. Copies can be pasted into another project (colour
   and layout come along), and into other programs as plain text: a
   paragraph per card (its lines, without blank ones), act breaks as
-  `# Act II`. Plain text pasted onto a board becomes cards the same way.
+  `# Act II`. Plain text pasted on the Cards tab becomes cards the same way.
   While typing in a card, these keys work on the text as usual.
 - Colour: pick from 8 swatches; the colour shows wherever the card is.
 - A card lives in exactly one place: the scratch area or the timeline.
@@ -151,72 +171,185 @@ that off).
   the timeline's scrollbar scrolls as usual.
 - Clicking empty space or pressing Esc clears the selection.
 
+### The Script tab
+- The script is written on a page that looks like the printed one: the
+  width of US Letter, in Courier 12pt (Courier Prime, built in), with the
+  usual margins and each element in its place. Dark shows a dark page,
+  Light and Sketch a white one; it prints the same whatever the theme.
+- Above it, a toolbar: the seven elements as buttons, the one the caret is
+  in lit up (a click makes the line, or every line selected, that element);
+  **Page 3 of 34**, the page the caret is on; and the zoom buttons.
+- Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
+  **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
+  100%; **Fit** makes the page as wide as the window. Remembered in the file.
+- A dashed line across the page shows where each new page starts, with its
+  number in the margin (see Pages).
+- The empty line the caret is on says in grey what it is ("Action",
+  "Character"...), so you can see what you're about to type. A new project's
+  script is one empty scene heading.
+
+| Element | Where it sits on the paper | Capitals | Enter goes on to |
+|---|---|---|---|
+| Scene heading | 1.5" from the left edge, 6" wide | Yes | Action |
+| Action | 1.5", 6" wide | No | Action |
+| Character | 3.7" | Yes | Dialogue |
+| Parenthetical | 3.1", 2.5" wide, in brackets | No | Dialogue |
+| Dialogue | 2.5", 3.5" wide | No | Action |
+| Transition | Ending 1" from the right edge | Yes | Scene heading |
+| Shot | 1.5", 6" wide | Yes | Action |
+
+A blank line comes before each element, except between a character's name
+and the parentheticals and dialogue under it.
+
+### Writing a script
+- **Enter** ends the line and starts the next one as what usually comes
+  next (see the table). **Shift+Enter** starts another line of the same
+  element.
+- **Enter on an empty line** opens a list of the elements, each with its
+  letter: **S** scene heading, **A** action, **C** character, **P**
+  parenthetical, **D** dialogue, **T** transition, **H** shot. The letter
+  (or ↑ ↓ and Enter, or a click) makes the line that element; Esc closes the
+  list; any other key closes it and types.
+- **Tab** makes the line the next element in the toolbar's order,
+  **Shift+Tab** the one before; **Alt+1** … **Alt+7** or the toolbar pick
+  one. With several lines selected, they all change.
+- Text is kept as you typed it; scene headings, character names,
+  transitions and shots show and print in capitals.
+- Brackets look after themselves: `(` on an empty line of dialogue starts a
+  parenthetical with the caret inside its brackets; `)` at the closing
+  bracket steps over it; Backspace in empty brackets goes back to
+  dialogue. Making a line a parenthetical puts it in brackets; making it
+  anything else takes them off.
+- Action typed to start with INT. or EXT. (or EST., INT./EXT., I/E) becomes
+  a scene heading.
+- **(CONT'D)** follows a character's name by itself when they were the last
+  to speak in the scene, with no one else speaking in between. It isn't
+  typed or saved: it comes and goes as the script changes, and a name that
+  already says CONT'D doesn't get another.
+- **Suggestions** show under the caret while typing at the end of a line:
+  - in a scene heading, INT. / EXT. / INT./EXT. / EST. to begin with; then
+    the places already used in the script; then, after the dash, times of
+    day (DAY, NIGHT, CONTINUOUS, LATER...) and any others already used;
+  - in a character's name, the names already used, the one who spoke
+    before last first (in a conversation, the one who'd answer), then those
+    who only appear further on; after a bracket, V.O., O.S. and O.C.;
+  - in a transition, the usual ones (CUT TO:, DISSOLVE TO:, FADE OUT....)
+    and any others already used.
+
+  ↑ ↓ choose; Enter or a click takes one and, where that finishes the line,
+  goes on to the next; Tab takes one and carries on typing. Esc hides them
+  until the line changes.
+- Copy, cut and paste: lines copied in the script keep their elements when
+  pasted into a script, this project's or another's. Other programs get
+  plain text, set out as it reads on the page. Plain text from elsewhere:
+  one line goes in as it is; several become lines of the element the caret
+  is in (blank lines dropped).
+- A whole line, selected with a triple-click or Shift+↓ from its start,
+  goes with its line break: Ctrl+X then Ctrl+V at the start of another line
+  moves it above that line, and Delete takes it out altogether. Typing over
+  it replaces its text, and the line after stays as it was.
+- Ctrl+A selects the whole script. Dragging text around isn't part of it,
+  nor are bold, italics or underlining.
+- The browser's spell check underlines words in action, dialogue and
+  parentheticals; not in headings, names, transitions or shots.
+
+### Pages
+- The script is laid out on pages as it prints: US Letter (8.5" × 11"),
+  Courier 12pt at 6 lines an inch, 54 lines of text a page between 1"
+  margins, each element wrapped to its own width. The page number is at the
+  top right from page 2 ("2.").
+- Pages break the way screenwriting programs break them:
+  - a scene heading or shot never ends a page: it goes over with what
+    follows;
+  - action that doesn't fit breaks at the end of a sentence, leaving at
+    least two lines on each page, or else goes over whole;
+  - a character's name always has at least the start of what's said under
+    it;
+  - a speech that doesn't fit breaks at the end of a sentence, with
+    **(MORE)** under the part on the page and the name again, with
+    **(CONT'D)**, over the rest. These print; on screen, the page's dashed
+    line shows where the break falls.
+- Empty lines don't take up room on the page.
+- The page count is the printed one: the editor and the printout use the
+  same layout.
+
 ### Undo
-- Every change (create, edit, move, colour, delete) can be undone and redone
-  with Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the whole session, up to 500
-  steps. Undo history is not saved in the file.
+- Every change (on the Cards tab: create, edit, move, colour, delete; on
+  the Script tab, any change to the script) can be undone and redone with
+  Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for the whole session, up to 500 steps
+  on each tab. Undo history is not saved in the file.
+- Each tab has its own history: Ctrl+Z on the Cards tab never takes back
+  something done on the Script tab, and the reverse. Renaming the project
+  goes in the history of the tab it was renamed on.
 - Everything typed in one go into a card or act break is one undo step.
   While typing, Ctrl+Z undoes letters inside the text box instead; with
-  nothing typed into it yet, it's the board's Ctrl+Z (it ends the edit).
+  nothing typed into it yet, it's the Cards tab's Ctrl+Z (it ends the edit).
+- In the script, typing in one line is one undo step until you pause
+  (1.5 s) or go to another line; Enter, a change of element, a paste or a
+  cut are steps of their own. Undo puts the caret back where it was before
+  the change, redo where it was after.
 
 ### Files
-- Every board is kept in the browser's own storage on your computer
+- Every project is kept in the browser's own storage on your computer
   (IndexedDB), a moment (0.8 s) after each change, in every browser, along
   with where you'd scrolled and zoomed. Closing the tab doesn't lose work,
   so it doesn't ask (unless the last change was under a second ago, or the
   browser couldn't keep it; see below).
-- On start: **New board**, **Open board…**, and below them **Your boards**:
-  every board kept in this browser in one list, each shown by its title
-  with its file's name underneath (**No file yet** if it has none; **In this
-  browser** where the browser can't write files), and when it was last
-  changed. Only the file's name: a web page isn't told which folder a file
-  is in, so a full path can't be shown here or in the top bar. The last
+- On start: **New project**, **Open project…**, and below them **Your
+  projects**: every project kept in this browser in one list, each shown by
+  its title with what it holds and its file's name underneath (**17 cards ·
+  34 pages · Heist.scenery**: only the parts with something in them, or
+  **Empty**; **No file yet** if it has no file; **In this browser** where
+  the browser can't write files), and when it was last changed. Only the
+  file's name: a web page isn't told which folder a file is in, so a full
+  path can't be shown here or in the top bar. The last
   one opened is at the top, picked out and labelled **Last opened**; the
-  rest follow, most recently changed first. (If that board has since been
+  rest follow, most recently changed first. (If that project has since been
   removed, none is picked out.) Click one to open it. An **×** takes a
-  board off the list. That asks first: a board with a file only leaves the
+  project off the list. That asks first: a project with a file only leaves the
   list (the file stays where it is); one without is gone for good.
 - The website and the page opened from disk are different addresses to the
-  browser, so each has its own list of boards.
-- **New board** starts "Untitled" (or "Untitled 2"...) straight away, with
+  browser, so each has its own list of projects.
+- **New project** starts "Untitled" (or "Untitled 2"...) straight away, with
   its title ready to retype; no dialog. It has no file until you first save
   it.
-- The top bar shows the board's file name (**No file yet** before it has
+- The top bar shows the project's file name (**No file yet** before it has
   one) and an **Auto save** switch. A dot after the name means there are
   changes the file doesn't have that won't get there by themselves (no file
   yet, or Auto save off); scrolling and zooming alone don't count. There's
   no "Saving…" / "Saved" text: nothing in the top bar moves as it saves. If
   saving has stopped (see below), the dot shows in red.
 - **Save** (Ctrl+S): the first time, Chrome's Save dialog names the file
-  (it suggests the board's title), which becomes the board's file; after
+  (it suggests the project's title), which becomes the project's file; after
   that, it writes to that file at once.
 - **Auto save** on (to begin with): every change is written to the file
   0.8 s after you stop. Off: changes wait for Ctrl+S, with the dot; they're
-  still kept in the browser, so leaving doesn't ask, and opening the board
+  still kept in the browser, so leaving doesn't ask, and opening the project
   again brings them back. Turning it back on saves them. Greyed out until
-  the board has a file. Remembered in this browser.
+  the project has a file. Remembered in this browser.
 - **Save As…** (Ctrl+Shift+S) writes a copy to a new file and carries on in
-  it, like Word. The old file stays as it was. Saving over another board's
-  file takes that file from it: that board is then only kept in the browser.
+  it, like Word. The old file stays as it was. Saving over another project's
+  file takes that file from it: that project is then only kept in the browser.
 - **Revert to saved** goes back to what's in the file, dropping changes
   that are only in the browser (Ctrl+Z gets them back). Greyed out when
   there's nothing to revert.
-- **Open board…** (Ctrl+O): the chosen file becomes the board's file.
-  Opening a file that's already in the list opens that board.
-- The **File** menu: New board, Open board…, Save, Save As…, Revert to
-  saved, Export… (Ctrl+P), and the themes (see Themes).
-- Clicking the app's name, **Scenery**, at the top left closes the board
+- **Open project…** (Ctrl+O): the chosen file becomes the project's file.
+  Opening a file that's already in the list opens that project.
+- The **File** menu: New project, Open project…, Save, Save As…, Revert to
+  saved, then what the tab showing prints and exports (see Print and
+  export), and the themes (see Themes).
+- Clicking the app's name, **Scenery**, at the top left closes the project
   and goes straight back to the start screen; what's waiting is saved
   behind it, without holding the click up. With a banner showing (saving
-  has stopped), it stays on the board until it's saved what it can, since
+  has stopped), it stays on the project until it's saved what it can, since
   leaving may first ask about changes that would be lost.
-- The board's title stands out in the top bar: bigger and bolder than the
+- The project's title stands out in the top bar: bigger and bolder than the
   buttons beside it, in the cards' lettering, set apart from them by a
-  thin rule. Click it to rename the board (undoable).
-- Opening a board from the list opens the copy kept in the browser. For a
-  board with a file, Chrome asks once for permission to edit the file (Auto
-  save can't ask by itself); clicking the board in the list is what asks,
-  so it costs no extra click. If permission is refused, the board opens
+  thin rule. Click it to rename the project (undoable).
+- Opening a project from the list opens the copy kept in the browser. For a
+  project with a file, Chrome asks once for permission to edit the file (Auto
+  save can't ask by itself); clicking the project in the list is what asks,
+  so it costs no extra click. If permission is refused, the project opens
   anyway, with a banner and **Allow saving** (Ctrl+S asks again too).
 - If the file changed on disk since the app last saved it (another program,
   or an edit while the page was closed):
@@ -227,44 +360,44 @@ that off).
     banner asks: **Load the file's version** (Ctrl+Z gets yours back) or
     **Keep mine, overwrite the file**. The browser keeps your changes
     meanwhile.
-- The same board open in two tabs: a change in one is picked up on coming
+- The same project open in two tabs: a change in one is picked up on coming
   back to the other. With changes in both, the second to save gets a
   banner, **Load the other tab's version** (Ctrl+Z gets yours back) or
-  **Keep mine**, and keeps nothing more until you choose. A board removed
+  **Keep mine**, and keeps nothing more until you choose. A project removed
   from the list in another tab: **Keep it in this browser** puts it back.
 - If saving to the file fails, saving to it stops (the browser keeps
   everything) and a banner says why, with a way out: **Allow saving** if
   Chrome withdrew permission, **Try again** for other errors, **Save As…**
   if the file was moved or deleted.
-- If the browser can't keep the board (its storage is full, say), a banner
-  says so, with **Try again**; then leaving the board or closing the tab
+- If the browser can't keep the project (its storage is full, say), a banner
+  says so, with **Try again**; then leaving the project or closing the tab
   asks first, since changes would be lost.
-- Opening a file that isn't a board says so and changes nothing. An empty
-  file opens as an empty board; small inconsistencies in a file are
-  repaired on opening without losing any card.
-- The first New or Open asks the browser to keep the boards even if the
+- Opening a file that isn't a project says so and changes nothing. An empty
+  file opens as an empty project; small inconsistencies in a file are
+  repaired on opening without losing any card or line of the script.
+- The first New or Open asks the browser to keep the projects even if the
   disk runs low (Firefox asks you once; others decide by themselves).
 
 ### In browsers that can't save into files
 
 Firefox and Safari (and Brave, which turns it off) can't write into a file
-on disk. Boards are kept in the browser all the same and everything above
+on disk. Projects are kept in the browser all the same and everything above
 works, except what needs a file:
 
 - The start screen says so in one line under the buttons.
 - The top bar shows **In this browser** where the file name would be.
   **Auto save** is shown off and greyed out; its tooltip says the browser
-  can't write into files, so the board is kept in the browser.
-- **Ctrl+S** (File → **Download a copy**) saves the board as it is now as
+  can't write into files, so the project is kept in the browser.
+- **Ctrl+S** (File → **Download a copy**) saves the project as it is now as
   `Title.scenery`, the browser's usual way: into Downloads, a new file
   each time ("(1)" is added if the name is taken). It clears the dot. The
-  board carries on in the browser. That's the way to back up, version, or
-  move a board to Chrome.
+  project carries on in the browser. That's the way to back up, version, or
+  move a project to Chrome.
 - No Save As or Revert to saved.
-- **Open board…** shows the browser's Open dialog and keeps a *copy* of the
+- **Open project…** shows the browser's Open dialog and keeps a *copy* of the
   file in the browser; the file itself isn't changed afterwards. Opening
   the same file again unchanged opens the copy already kept.
-- When a board can't be kept (removed in another tab, storage full), the
+- When a project can't be kept (removed in another tab, storage full), the
   banner offers **Download a copy** too.
 
 ### Themes
@@ -278,9 +411,14 @@ works, except what needs a file:
   under the start screen's buttons. Remembered in this browser; other open
   tabs switch too. Only colours and lettering change: cards keep their size
   and place in every theme.
-- The beat sheet prints the same whatever the theme.
+- The beat sheet and the script print the same whatever the theme.
 
-### Export (print)
+### Print and export
+Ctrl+P, and printing from the browser's own menu, print what the tab
+showing prints. The browser's own headers and footers (date, file path) are
+left off: the page sets its own margins.
+
+On the **Cards** tab:
 - **Export** (Ctrl+P, or File → Export…) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
   **beat sheet**: the title, date and scene count, then each section with
@@ -288,11 +426,40 @@ works, except what needs a file:
   the timeline prints, not the scratch area. 12 scenes fit easily on one
   page; a long story runs on, with margins on every page.
 - With no scenes in the timeline it says there's nothing to print.
-  Printing from the browser's own menu prints the beat sheet too.
-- The browser's own headers and footers (date, file path) are left off:
-  the page sets its own margins.
+
+On the **Script** tab, the File menu has:
+- **Print or save as PDF…** (Ctrl+P): the browser's print dialog, showing
+  the script's pages as laid out above, on US Letter; choose "Save as PDF"
+  there for a PDF.
+- **Export to Final Draft (.fdx)…**: Final Draft's own file format, which
+  most screenwriting programs open too. Each line goes in as a paragraph of
+  its element; Final Draft lays out its own pages, (MORE) and (CONT'D).
+- **Export to Fountain (.fountain)…**: the plain-text screenplay format
+  that many screenwriting programs open. Lines Fountain would take for
+  something else are marked as what they are (`.` before a heading that
+  doesn't start INT. or EXT., `!` before action that looks like a heading,
+  `@` before a name it wouldn't know as one, `>` before a transition that
+  doesn't end in TO:), and the automatic (CONT'D)s are written in, since
+  Fountain doesn't add them.
+- Chrome shows its Save dialog, suggesting the project's title
+  (`Heist.fdx`); the project carries on in its own file. Firefox and Safari
+  download the file.
+- With nothing in the script, each says there's nothing to print or export.
+- No title page, scene numbers or revision marks (see Out of scope).
 
 ### Keyboard
+On both tabs:
+
+| Keys | Action |
+|---|---|
+| Ctrl+S | Save to the project's file (the first time, choose the file). In Firefox and Safari: download a copy |
+| Ctrl+O | Open project |
+| Ctrl+Shift+S | Save As (Chrome and Edge) |
+| Ctrl+P | Print the beat sheet, or the script |
+| ? | Mouse and keyboard help, for the tab showing |
+
+On the Cards tab:
+
 | Keys | Action |
 |---|---|
 | Ctrl+Z / Ctrl+Y | Undo / redo |
@@ -303,25 +470,36 @@ works, except what needs a file:
 | Tab | Add a card or section where the pointer is (over the timeline or scratch area): type to search, Enter to add |
 | Enter | Edit the selected card or act break |
 | Esc | Stop editing / clear selection / cancel a drag |
-| Ctrl+S | Save to the board's file (the first time, choose the file). In Firefox and Safari: download a copy |
-| Ctrl+O | Open board |
-| Ctrl+Shift+S | Save As (Chrome and Edge) |
-| Ctrl+P | Print the beat sheet |
 | Ctrl+0 | Fit the area under the pointer to view (timeline or scratch; elsewhere, the scratch area) |
-| ? | Mouse and keyboard help |
+
+On the Script tab:
+
+| Keys | Action |
+|---|---|
+| Enter | A new line, of what usually comes next |
+| Enter on an empty line | Choose what it is: S, A, C, P, D, T, H |
+| Shift+Enter | A new line of the same element |
+| Tab / Shift+Tab | Make the line the next / the previous element |
+| Alt+1 … Alt+7 | Scene heading, action, character, parenthetical, dialogue, transition, shot |
+| ( on an empty line of dialogue | Start a parenthetical |
+| ↑ ↓, Enter, Tab, Esc | With suggestions showing: choose, take and go on, take and keep typing, hide them |
+| Ctrl+Z / Ctrl+Y | Undo / redo the script's changes |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste lines, keeping their elements |
+| Ctrl+A | Select the whole script |
+| Ctrl+wheel / Ctrl+0 | Zoom the page / back to 100% |
 
 ## File format
 
-A board file is `Title.scenery`: readable JSON, marked
+A project file is `Title.scenery`: readable JSON, marked
 `"format": "scenery"`. The file dialogs show only `.scenery` files. The app
 was first called "Scene Cards", and what the browser stores keeps that name
-on purpose: its database (renaming it would lose every board kept there),
+on purpose: its database (renaming it would lose every project kept there),
 the Auto save setting and the folder the file dialogs remember.
 
 ```json
 {
   "format": "scenery",
-  "version": 2,
+  "version": 3,
   "title": "Heist",
   "cards": {
     "c1": { "text": "INT. DINER - NIGHT\nMaya meets the fixer.", "color": "yellow" },
@@ -332,26 +510,53 @@ the Auto save setting and the folder the file dialogs remember.
     { "type": "card", "id": "c1" }
   ],
   "scratch": { "c2": { "x": 140, "y": 320 } },
-  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1 }
+  "script": [
+    { "type": "scene", "text": "INT. DINER - NIGHT" },
+    { "type": "action", "text": "Rain on the windows." },
+    { "type": "character", "text": "Maya" },
+    { "type": "dialogue", "text": "He's not coming." }
+  ],
+  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "scriptZoom": 1 }
 }
 ```
 
+(The app writes `view` over several lines.)
+
 A card is its `text` and `color`. Version 1 files gave a card a
 `heading` and a `summary` instead; they open with the heading as the
-text's first line and the summary after it, and are saved as version 2
-(which the app before this change can't open).
+text's first line and the summary after it.
+
+`script` is the screenplay, a line of the file for each of its lines: the
+element (`scene`, `action`, `character`, `parenthetical`, `dialogue`,
+`transition` or `shot`) and the text as typed. Capitals, a
+parenthetical's brackets and the automatic (CONT'D)s are added when it's
+shown, so they're only in the text if you typed them. A line of an element
+the app doesn't know opens as action; a file without `script` (version 2
+and before) opens with an empty one, on the Cards tab. Every file is saved
+as version 3, which versions of the app from before the Script tab can't
+open: they say it was saved by a newer version.
 
 `view` is where you were looking: `split` is the timeline's share of the
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's
-(a file without it opens at 100%).
+(a file without it opens at 100%), `tab` the tab showing, `scriptZoom` the
+script page's zoom.
 
 ## Out of scope
 
 Collaboration or sync; phone, tablet or touch; notes, characters or
 other metadata on cards; regions, stacks or arrows in scratch; named colour
 legend; parallel storyline lanes; in-app snapshots; a deleted-cards bin;
-importing script files (pasting plain text does make cards, a paragraph
-each); exporting to Fountain, Markdown or images; printing index cards.
+exporting cards to Markdown or images; printing index cards.
+
+For the script: importing script files (Final Draft, Fountain, PDF;
+pasting plain text does work, a line each); a title page; scene numbers;
+revisions (coloured pages, locked page numbers, marks in the margin); dual
+dialogue; act breaks or sections in the script; notes or comments; an
+outline or mind map; statistics and reports; A4 paper; bold, italics and
+underlining; a spell check of its own (the browser's does the job).
+
+Between the tabs: anything at all. The cards don't make or follow scenes in
+the script, and the script doesn't make or follow cards.
 
 ## Still to check by hand
 
@@ -359,12 +564,19 @@ The automated tests can't reach these, because they belong to the browser
 itself rather than the page:
 
 - Chrome lets the app have these shortcuts instead of doing its own thing:
-  Ctrl+S (not "Save page"), Ctrl+O (not "Open file"), Ctrl+P (the beat sheet,
-  not the screen as it looks), Ctrl+0 (not "reset page zoom"), Ctrl+D (not
-  "bookmark").
-- Real file dialogs: New board, Ctrl+S to name its file, then close the
+  Ctrl+S (not "Save page"), Ctrl+O (not "Open file"), Ctrl+P (the beat sheet
+  or the script, not the screen as it looks), Ctrl+0 (not "reset page
+  zoom"), Ctrl+D (not "bookmark"), Alt+1 … Alt+7 in the script.
+- Typing in the script with an input method that composes characters
+  (Japanese, Chinese, Korean), and with dead keys (é, ñ).
+- The script printed on your own printer, on Letter paper; and saved as a
+  PDF from Chrome's print dialog, which should pick Letter by itself.
+- The exported `.fdx` opened in Final Draft (or another program that opens
+  it), and the `.fountain` in a Fountain app: the elements come through as
+  they were.
+- Real file dialogs: New project, Ctrl+S to name its file, then close the
   tab, open the page again and open it from the top of the list (expect one
-  permission click). After Open board…, does the first edit ask for
+  permission click). After Open project…, does the first edit ask for
   permission again? (Works either way.) On the website, Chrome may offer
   **Allow on every visit**, which saves that click from then on.
 - The beat sheet on your own printer and paper.
@@ -373,12 +585,13 @@ itself rather than the page:
 - Middle-drag with your mouse moves the scratch area, without Windows'
   middle-click scrolling taking over.
 - In Firefox (the tests run in Chrome with its file access taken away, not
-  in Firefox itself): New board, Open board…, Ctrl+S downloading a copy,
+  in Firefox itself): New project, Open project…, Ctrl+S downloading a copy,
   opening it from the list after closing Firefox; the shortcuts above, and
   Ctrl+Shift+S (Firefox's own screenshot key; it downloads a copy too);
-  Ctrl+wheel zooms the scratch area, not the page; the beat sheet without
-  Firefox's own headers and footers; one prompt about keeping data, on the
-  first New board.
+  Ctrl+wheel zooms the scratch area, not the page; the beat sheet and the
+  script without Firefox's own headers and footers; writing in the script
+  (Firefox edits text a little differently); exports downloading; one
+  prompt about keeping data, on the first New project.
 - In Safari, the same. Safari clears a website's stored data after seven
   days of using Safari without visiting it; adding Scenery to the Dock (File →
   Add to Dock) exempts it.
