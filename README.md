@@ -2,7 +2,8 @@
 
 Write a screenplay, and lay out its scenes on index cards. A project has two
 tabs: **Script**, a screenplay editor that keeps to the standard format as you
-type (and prints it, or exports it to Final Draft and Fountain), and
+type (prints it, title page and all, exports it to Final Draft and
+Fountain, and imports scripts from them or from text), and
 **Cards**, a freeform **scratch area** for loose ideas above a **timeline**
 that is the story. The two are separate; use either or both. It's one page
 that runs in the browser. Every project is kept in the browser's own storage,
@@ -21,8 +22,7 @@ deliberately leaves out: [SCOPE.md](SCOPE.md).
 | `npm test` | Unit tests (`src/**/*.test.ts`) |
 | `npm run e2e` | Builds, then drives the built page in your installed Chrome (`e2e/`) |
 
-Redraw the icons in `public/` with `node scripts/make-icons.mjs`, and the
-Sketch theme's hand-drawn shapes with `node scripts/make-sketch.mjs`.
+Redraw the icons in `public/` with `node scripts/make-icons.mjs`.
 
 ### Tests
 
@@ -56,8 +56,10 @@ which is how Firefox and Safari look to the app.
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
 | `src/scriptExport.ts`, `src/exportScript.ts` | The script as Final Draft and Fountain files, and saving them |
-| `src/print.tsx` | What prints: the beat sheet, or the script's pages |
-| `src/theme.ts`, `src/themes/` | The themes: which one is picked, and each one's colours and fonts. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
+| `src/scriptImport.ts`, `src/importScript.ts` | Final Draft, Fountain and laid-out text read into the script, and picking or dropping the file |
+| `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |
+| `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
+| `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
 | `src/components/` | The UI (Preact) |
 
 Built with Vite, TypeScript and Preact into a single self-contained

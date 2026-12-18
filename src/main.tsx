@@ -9,7 +9,6 @@ import { applyTheme } from "./theme";
 import "./styles.css";
 import "./themes/dark.css";
 import "./themes/light.css";
-import "./themes/sketch.css";
 
 // The layout code's sizes, for the stylesheet.
 const rootStyle = document.documentElement.style;
@@ -23,6 +22,14 @@ const elements = document.createElement("style");
 elements.textContent = `${elementStyles(".script-text")}\n${elementStyles(".script-page", true)}`;
 document.head.append(elements);
 applyTheme();
+
+// A file dropped anywhere but the script's page (which imports it) does
+// nothing, rather than the browser opening it in place of the app.
+for (const type of ["dragover", "drop"] as const) {
+  window.addEventListener(type, (e) => {
+    if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+  });
+}
 
 // A bug shouldn't fail silently: say so, in the banner under the top bar.
 function reportError(reason: unknown) {

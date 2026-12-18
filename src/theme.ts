@@ -1,26 +1,26 @@
-// Which theme the app is drawn in: a choice for this browser, not part of the
-// board, so a board looks the same whoever opens it. Each theme is a block of
-// CSS variables in src/themes/, picked by <html data-theme="…">.
+// Night or day: the app drawn dark or light. A choice for this browser, not
+// part of the project, so a project looks the same whoever opens it. Each
+// theme is a block of CSS variables in src/themes/, picked by
+// <html data-theme="…">.
 
 import { effect, signal } from "@preact/signals";
 
-/** The themes, in the order the pickers list them. The first is the default. */
-export const THEMES = [
-  { id: "dark", name: "Dark" },
-  { id: "light", name: "Light" },
-  { id: "sketch", name: "Sketch" },
-] as const;
+export type ThemeId = "dark" | "light";
 
-export type ThemeId = (typeof THEMES)[number]["id"];
+/** Dark to begin with. */
+const DEFAULT: ThemeId = "dark";
 
 const THEME_KEY = "scenery.theme";
 
 function readTheme(): ThemeId {
   try {
     const saved = localStorage.getItem(THEME_KEY);
-    return THEMES.find((t) => t.id === saved)?.id ?? THEMES[0].id;
+    if (saved === "dark" || saved === "light") return saved;
+    // Sketch, a theme there used to be, was drawn on white.
+    if (saved === "sketch") return "light";
+    return DEFAULT;
   } catch {
-    return THEMES[0].id; // no storage here: the default
+    return DEFAULT; // no storage here: the default
   }
 }
 
@@ -35,6 +35,9 @@ export function setTheme(id: ThemeId) {
     // Not remembered next time; it still applies now.
   }
 }
+
+/** Night to day, or day to night. */
+export const toggleTheme = () => setTheme(theme.value === "dark" ? "light" : "dark");
 
 /** Draw the page in the chosen theme, now and whenever it changes, here or in another tab. */
 export function applyTheme() {

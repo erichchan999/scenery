@@ -1,4 +1,4 @@
-import type { Board, Card, TimelineItem } from "./model";
+import { emptyTitlePage, type Board, type Card, type TimelineItem } from "./model";
 import type { ElementType, ScriptLine } from "./script";
 
 // A made-up board for the tests. Not part of the app: nothing the app ships imports it.
@@ -42,7 +42,7 @@ export function sampleBoard(): Board {
     cards[`s${i + 1}`] = { text: `${first}\n${rest}`, color };
     scratch[`s${i + 1}`] = { x, y };
   });
-  return { title: "The Last Fare", cards, timeline, scratch, script: sampleScript() };
+  return { title: "The Last Fare", cards, timeline, scratch, script: sampleScript(), titlePage: emptyTitlePage() };
 }
 
 /** The script's opening: a little over two pages. */

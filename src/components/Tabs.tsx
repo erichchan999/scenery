@@ -146,11 +146,7 @@ export function TabBar({ index }: { index: number }) {
             data-active={String(tab.value === t)}
             data-dragging={String(tabDrag.value?.tab === t)}
             tabIndex={shown === t ? 0 : -1}
-            title={
-              split
-                ? `${NAMES[t]}. Drag it onto the other side's tabs to go back to one at a time`
-                : `${NAMES[t]}. Drag it to the left or right of the page to see both side by side`
-            }
+            title={split ? "Drag onto the other tabs to rejoin" : "Drag to a side to see both"}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -198,7 +194,7 @@ export function TabBar({ index }: { index: number }) {
           type="button"
           class="tabbar-split"
           aria-label={split ? "One at a time" : "Side by side"}
-          title={split ? "Back to one tab at a time (Ctrl+\\)" : "The cards and the script side by side (Ctrl+\\)"}
+          title={split ? "One at a time (Ctrl+\\)" : "Side by side (Ctrl+\\)"}
           onClick={toggleSideBySide}
         >
           <SplitIcon split={split} />

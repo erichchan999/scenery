@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Board } from "./model";
+import { emptyTitlePage, type Board } from "./model";
 import { CASCADE_STEP, moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
 import { timelineInsertion, type FlowItem } from "./dropTarget";
 
@@ -16,6 +16,7 @@ const board = (): Board => ({
   ],
   scratch: { s: { x: 100, y: 50 }, t: { x: 10, y: 300 } },
   script: [{ type: "scene", text: "" }],
+  titlePage: emptyTitlePage(),
 });
 const order = (b: Board) => b.timeline.map((i) => i.id);
 

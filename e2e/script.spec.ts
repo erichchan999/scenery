@@ -444,12 +444,12 @@ test.describe("export", () => {
   test("to Final Draft and to Fountain, from the Script tab's File menu, named after the project", async ({ app: page }) => {
     await openScript(page);
     await fileMenu(page).click();
-    await page.getByRole("menuitem", { name: "Export to Final Draft (.fdx)…" }).click();
+    await page.getByRole("menuitem", { name: "Export as Final Draft…" }).click();
     await expect.poll(() => readFile(page, "The Last Fare.fdx").catch(() => "")).toBe(toFdx(sampleScript()));
     expect((await getControls(page)).suggested).toBe("The Last Fare.fdx");
 
     await fileMenu(page).click();
-    await page.getByRole("menuitem", { name: "Export to Fountain (.fountain)…" }).click();
+    await page.getByRole("menuitem", { name: "Export as Fountain…" }).click();
     await expect.poll(() => readFile(page, "The Last Fare.fountain").catch(() => "")).toBe(toFountain(sampleScript()));
     // Exporting doesn't change which file the project is saved to.
     await expect(page.locator(".file-status")).toHaveText(SAMPLE_FILE);
@@ -459,7 +459,7 @@ test.describe("export", () => {
     await openScript(page);
     await controls(page, { cancel: true });
     await fileMenu(page).click();
-    await page.getByRole("menuitem", { name: "Export to Final Draft (.fdx)…" }).click();
+    await page.getByRole("menuitem", { name: "Export as Final Draft…" }).click();
     await expect.poll(async () => (await getControls(page)).cancel).toBe(false);
     await expect(page.locator(".banner")).toHaveCount(0);
 
@@ -467,14 +467,24 @@ test.describe("export", () => {
     await page.keyboard.press("Control+a");
     await page.keyboard.press("Backspace");
     await fileMenu(page).click();
-    await page.getByRole("menuitem", { name: "Export to Fountain (.fountain)…" }).click();
+    await page.getByRole("menuitem", { name: "Export as Fountain…" }).click();
     await expect(page.locator(".banner")).toContainText("There's nothing to export yet: the script is empty.");
   });
 
-  test("the Cards tab's File menu exports the beat sheet, as before", async ({ app: page }) => {
+  test("the File menu has the script's and the cards' own, whichever tab is showing; Ctrl+P beside the one it prints", async ({ app: page }) => {
+    const items = (group: string) => page.getByRole("group", { name: group }).getByRole("menuitem");
+    const script = [/^Import…$/, /^Title page…$/, /^Print…/, /^Export as Final Draft…$/, /^Export as Fountain…$/];
     await fileMenu(page).click();
-    await expect(page.getByRole("menuitem", { name: /^Export…/ })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: /Final Draft|Fountain/ })).toHaveCount(0);
+    await expect(page.getByRole("menuitem")).toHaveText([/^New project$/, /^Open project…Ctrl\+O$/, /^SaveCtrl\+S$/, /^Save As…/, /^Revert to saved$/, ...script, /^Print beat sheet/]);
+    await expect(items("Script").nth(2)).toHaveText("Print…");
+    await expect(items("Cards")).toHaveText(["Print beat sheet…Ctrl+P"]);
+    await page.keyboard.press("Escape");
+
+    await openScript(page);
+    await fileMenu(page).click();
+    await expect(items("Script")).toHaveText(script);
+    await expect(items("Script").nth(2)).toHaveText("Print…Ctrl+P");
+    await expect(items("Cards")).toHaveText(["Print beat sheet…"]);
   });
 });
 
@@ -482,4 +492,157 @@ test("the help sheet on the Script tab lists the script's keys", async ({ app: p
   await openScript(page);
   await page.getByRole("button", { name: "Mouse and keyboard help" }).click();
   await expect(page.getByRole("dialog", { name: "Writing the script" })).toContainText("Enter on an empty line");
+});
+
+test.describe("import", () => {
+  const fileMenu = (page: Page) => page.getByRole("button", { name: "File" });
+  const BRICK = "Title: Brick & Steel\nAuthor: Stu Maschwitz\n\nEXT. BRICK'S PATIO - DAY\n\nA gorgeous day.\n\nSTEEL\n(raising a beer)\nBeer's ready!\n\nCUT TO:\n";
+  const BRICK_LINES = [
+    ["scene", "EXT. BRICK'S PATIO - DAY"],
+    ["action", "A gorgeous day."],
+    ["character", "STEEL"],
+    ["parenthetical", "(raising a beer)"],
+    ["dialogue", "Beer's ready!"],
+    ["transition", "CUT TO:"],
+  ];
+
+  test("File → Script → Import a script: in place of the script, once you say so, and Ctrl+Z puts it back", async ({ app: page }) => {
+    await writeFile(page, "Brick.fountain", BRICK);
+    await controls(page, { open: "Brick.fountain" });
+    const asked: string[] = [];
+    page.once("dialog", (d) => {
+      asked.push(d.message());
+      void d.accept();
+    });
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Import…" }).click();
+    // From the Cards tab, it goes over to the script.
+    await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => lines(page)).toEqual(BRICK_LINES);
+    expect(asked[0]).toContain("Replace the script with “Brick.fountain”?");
+    // Its title page came with it; the project already had a name, so it keeps it.
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).titlePage.authors).toBe("Stu Maschwitz");
+    await expect(page.locator(".board-title")).toHaveText("The Last Fare");
+
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => lines(page)).toEqual(sampleScript().map((l) => [l.type, l.text]));
+  });
+
+  test("said no to, it leaves the script as it was", async ({ app: page }) => {
+    await writeFile(page, "Brick.fountain", BRICK);
+    await controls(page, { open: "Brick.fountain" });
+    page.once("dialog", (d) => void d.dismiss());
+    await openScript(page);
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Import…" }).click();
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll(".script-text .ln").length)).toBe(sampleScript().length);
+    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
+  });
+
+  test("a Final Draft file dropped on the page; into an empty script, nothing to ask", async ({ app: page }) => {
+    await blankScript(page);
+    const fdx = toFdx([L("scene", "int. diner - night"), L("action", "Rain."), L("shot", "close on the cup")]);
+    await page.evaluate((text) => {
+      const data = new DataTransfer();
+      data.items.add(new File([text], "Diner.fdx", { type: "application/xml" }));
+      const at = document.querySelector(".script-scroll")!;
+      at.dispatchEvent(new DragEvent("dragover", { dataTransfer: data, bubbles: true, cancelable: true }));
+      at.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, fdx);
+    await expect.poll(() => lines(page)).toEqual([
+      ["scene", "INT. DINER - NIGHT"],
+      ["action", "Rain."],
+      ["shot", "CLOSE ON THE CUP"],
+    ]);
+  });
+
+  test("a file it can't read says why", async ({ app: page }) => {
+    await writeFile(page, "Script.pdf", "%PDF-1.7");
+    await controls(page, { open: "Script.pdf" });
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Import…" }).click();
+    await expect(page.locator(".banner")).toContainText("Couldn't import Script.pdf. PDFs can't be imported.");
+  });
+});
+
+test.describe("title page", () => {
+  const fileMenu = (page: Page) => page.getByRole("button", { name: "File" });
+
+  test("filled in, it's saved with the project, prints before the script, and Ctrl+Z on the Script tab takes it back", async ({ app: page }) => {
+    await openScript(page);
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Title page…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Title page" });
+    await expect(dialog.getByLabel("Title")).toBeFocused();
+    await expect(dialog.getByLabel("Title")).toHaveValue("The Last Fare");
+    await dialog.getByLabel("Author").fill("Ruth Okafor");
+    await dialog.getByLabel("Contact").fill("ruth@example.com\n555 0100");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).titlePage).toEqual({
+      credit: "",
+      authors: "Ruth Okafor",
+      source: "",
+      draft: "",
+      contact: "ruth@example.com\n555 0100",
+    });
+
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    const title = page.locator("#print-root .title-page");
+    await expect(title).toHaveCount(1);
+    const rows = title.locator(".title-middle > div");
+    await expect(rows).toHaveText(["THE LAST FARE", "", "Written by", "", "Ruth Okafor"]);
+    // Blank rows keep their line, as printed: every row the same height.
+    await page.emulateMedia({ media: "print" });
+    const heights = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    await page.emulateMedia({ media: "screen" });
+    expect(new Set(heights).size).toBe(1);
+    expect(heights[0]).toBeGreaterThan(0);
+    await expect(title.locator(".title-contact")).toHaveText("ruth@example.com555 0100");
+    // The script's first page follows, unnumbered; its second is page 2.
+    await expect(page.locator("#print-root .script-page").nth(1).locator(".page-number")).toHaveCount(0);
+    await expect(page.locator("#print-root .script-page").nth(2).locator(".page-number")).toHaveText("2.");
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+
+    await page.keyboard.press("Control+z");
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).titlePage.authors).toBe("");
+  });
+
+  test("Esc or Cancel leaves it as it was", async ({ app: page }) => {
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Title page…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Title page" });
+    await dialog.getByLabel("Author").fill("Nobody");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    await expect(page.locator("#print-root .title-page")).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  });
+});
+
+test.describe("the page, as Final Draft lays it out", () => {
+  test("two blank lines before a scene heading or a shot; one after it, and between the rest", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("int. diner - night");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Rain.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+1");
+    await page.keyboard.type("ext. road - night");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Wind.");
+    const gaps = await page.locator(".script-text .ln").evaluateAll((els) => {
+      const row = parseFloat(getComputedStyle(els[0]).lineHeight);
+      return els.slice(1).map((e, i) => Math.round((e.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom) / row));
+    });
+    expect(gaps).toEqual([1, 2, 1]);
+  });
+
+  test("each element has an icon, in the toolbar and in the picker", async ({ app: page }) => {
+    await blankScript(page);
+    await expect(page.locator(".script-toolbar .elements button svg.el-icon")).toHaveCount(7);
+    await page.keyboard.press("Enter"); // on an empty line: the picker
+    await expect(page.locator(".element-picker li svg.el-icon")).toHaveCount(7);
+  });
 });

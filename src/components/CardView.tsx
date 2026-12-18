@@ -27,18 +27,6 @@ interface Props {
 export const colorStyle = (color: ColorName | null) => (color ? { "--c": `var(--${color})` } : undefined);
 
 /**
- * Which of the hand-drawn shapes the Sketch theme gives a card (its
- * `data-look`): fixed by the card's id, so a card keeps its shape as it moves.
- * scripts/make-sketch.mjs draws this many.
- */
-export const LOOKS = 6;
-export function lookOf(id: CardId) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return Math.abs(h) % LOOKS;
-}
-
-/**
  * Pressing and clicking a card or act break. A press selects it (Shift:
  * adds or removes it) and can start a drag. Clicking the only selected
  * item edits it; clicking one of several selected narrows the selection to it.
@@ -77,7 +65,7 @@ export function CardView({ id, card, variant, number }: Props) {
   const dragged = draggingIds.value.has(id);
   const cls = ["card", variant, selected && "selected", target && "editing", dragged && "dragged"].filter(Boolean).join(" ");
   return (
-    <article class={cls} data-card-id={id} data-look={lookOf(id)} style={colorStyle(card.color)} {...press} onDblClick={onDblClick}>
+    <article class={cls} data-card-id={id} style={colorStyle(card.color)} {...press} onDblClick={onDblClick}>
       {target ? <CardEditor id={id} card={card} target={target} number={number} /> : <CardFace card={card} number={number} />}
     </article>
   );

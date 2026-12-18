@@ -1,11 +1,12 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 
 let nextId = 0;
 
 /** A dialog over the board. Esc or clicking outside closes it. */
 export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ComponentChildren }) {
-  useEffect(() => {
+  // Listening from the moment it's drawn (a plain effect waits for the next frame, and Esc can come first).
+  useLayoutEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation(); // don't also clear the selection

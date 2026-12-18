@@ -15,7 +15,7 @@ describe("serialize / parseBoardFile", () => {
 
   it("writes readable JSON with the format marker first", () => {
     const text = serialize(emptyBoard("Heist"), DEFAULT_VIEW);
-    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 3,\n  "title": "Heist"')).toBe(true);
+    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 4,\n  "title": "Heist"')).toBe(true);
   });
 });
 
@@ -177,5 +177,21 @@ describe("the script in the file (version 3)", () => {
       { type: "action", text: "La." },
     ]);
     expect(parseBoardFile(file({ script: "not a list" })).board.script).toEqual([{ type: "scene", text: "" }]);
+  });
+});
+
+describe("the title page in the file (version 4)", () => {
+  it("writes it after the script, and reads it back", () => {
+    const titlePage = { credit: "", authors: "Ruth Okafor\nLen Hale", source: "", draft: "First draft", contact: "ruth@example.com" };
+    const text = serialize({ ...emptyBoard("Heist"), titlePage }, DEFAULT_VIEW);
+    expect(text).toContain('  ],\n  "titlePage": {\n    "credit": "",\n    "authors": "Ruth Okafor\\nLen Hale",');
+    expect(parseBoardFile(text).board.titlePage).toEqual(titlePage);
+  });
+
+  it("opens a file from before the title page with an empty one, and repairs one it can't read", () => {
+    const empty = { credit: "", authors: "", source: "", draft: "", contact: "" };
+    expect(parseBoardFile(file({ version: 3 })).board.titlePage).toEqual(empty);
+    expect(parseBoardFile(file({ version: 4, titlePage: "Me" })).board.titlePage).toEqual(empty);
+    expect(parseBoardFile(file({ version: 4, titlePage: { authors: 7, contact: "a\r\nb" } })).board.titlePage).toEqual({ ...empty, contact: "a\nb" });
   });
 });

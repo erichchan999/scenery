@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { board, camera, change, timelineZoom, undo } from "./store";
+import { emptyTitlePage } from "./model";
 import {
   SAVE_DELAY,
   allowSaving,
@@ -171,7 +172,7 @@ describe("new board", () => {
   it("starts Untitled, kept in the browser, with its title ready to retype and no file yet", async () => {
     await newBoard();
     expect(screen.value).toBe("board");
-    expect(board.value).toEqual({ title: "Untitled", cards: {}, timeline: [], scratch: {}, script: [{ type: "scene", text: "" }] });
+    expect(board.value).toEqual({ title: "Untitled", cards: {}, timeline: [], scratch: {}, script: [{ type: "scene", text: "" }], titlePage: emptyTitlePage() });
     expect(titleEditing.value).toBe(true);
     expect(fileName.value).toBeNull();
     expect(saveState.value).toBe("saved"); // nothing in it to save yet

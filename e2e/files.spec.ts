@@ -155,7 +155,7 @@ test.describe("Auto save", () => {
   test("is greyed out until the board has a file, and clicking it changes nothing", async ({ served: page }) => {
     await untitledBoard(page, "Heist");
     await expect(autoSave(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(autoSave(page)).toHaveAttribute("title", /Save the project to a file first/);
+    await expect(autoSave(page)).toHaveAttribute("title", /Save to a file first/);
     await autoSave(page).click({ force: true });
     await expect(autoSave(page)).toHaveAttribute("aria-checked", "true");
   });

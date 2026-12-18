@@ -138,6 +138,14 @@ describe("paginate", () => {
     expect(pageAt(pages, 59)).toBe(2);
   });
 
+  it("leaves two blank lines before a scene heading, one after it, and none at the top of a page", () => {
+    const pages = paginate([L("scene", "INT. A - DAY"), L("action", "Rain."), L("scene", "EXT. B - NIGHT"), L("action", "Wind.")]);
+    expect(kinds(pages[0])).toEqual(["scene", "blank", "action", "blank", "blank", "scene", "blank", "action"]);
+    // A heading that starts a page has nothing above it.
+    const full = paginate([...actions(26), L("action", "One more."), L("scene", "INT. C - DAY"), L("action", "Quiet.")]);
+    expect(texts(full[1])[0]).toBe("INT. C - DAY");
+  });
+
   it("lays out the sample script on a few pages, none over full", () => {
     const pages = paginate(sampleScript());
     expect(pages.length).toBeGreaterThanOrEqual(2);

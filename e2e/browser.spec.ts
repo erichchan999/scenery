@@ -129,7 +129,7 @@ const otherTab = (page: Page, change: { title: string } | "remove") =>
 
 test("the start screen says boards are kept in the browser, with New project and Open project…", async ({ kept: page }) => {
   await expect(page.getByRole("button")).toHaveText(["New project", "Open project…"]);
-  await expect(page.locator(".start")).toContainText("This browser can't save into files on your disk, so Scenery keeps your projects in it.");
+  await expect(page.locator(".start")).toContainText("Projects are kept in this browser. Ctrl+S downloads a copy.");
   await expect(page.getByText(/needs Chrome/)).toHaveCount(0);
 });
 
@@ -229,7 +229,17 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
   await expect(unsavedDot(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "File" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/^New project$/, /^Open project…Ctrl\+O$/, /^Download a copyCtrl\+S$/, /^Export…/]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    /^New project$/,
+    /^Open project…Ctrl\+O$/,
+    /^Download a copyCtrl\+S$/,
+    /^Import…$/,
+    /^Title page…$/,
+    /^Print…$/,
+    /^Export as Final Draft…$/,
+    /^Export as Fountain…$/,
+    /^Print beat sheet…Ctrl\+P$/,
+  ]);
   const viaMenu = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /Download a copy/ }).click();
   expect((await viaMenu).suggestedFilename()).toBe("The Last Fare.scenery");
@@ -249,7 +259,7 @@ test("Auto save is shown off and greyed out, saying why", async ({ kept: page })
   await newBoard(page, "Heist");
   await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
   await expect(autoSave(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(autoSave(page)).toHaveAttribute("title", /can't write into files on your disk, so the project is kept in the browser/);
+  await expect(autoSave(page)).toHaveAttribute("title", "Not available in this browser");
   await autoSave(page).click({ force: true });
   await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
   await expect(status(page).locator(".file-name")).toHaveAttribute("title", /Ctrl\+S downloads a copy/);

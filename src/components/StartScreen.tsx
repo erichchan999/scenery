@@ -1,6 +1,6 @@
 import { downloadsOnly, keptBoards, lastOpened, newBoard, notice, openBoard, openFromList, removeFromList } from "../files";
 import { APP_NAME } from "../appName";
-import { ThemePicker } from "./ThemePicker";
+import { ThemeToggle } from "./ThemeToggle";
 
 /** "14:05" today, "12 Dec" this year, else "12 Dec 2025". */
 function when(ms: number) {
@@ -20,9 +20,12 @@ export function StartScreen() {
   const lastId = lastOpened.value;
   return (
     <div class="start">
+      <div class="start-corner">
+        <ThemeToggle />
+      </div>
       <div class="start-panel">
         <h1>{APP_NAME}</h1>
-        <p class="start-lede">Write your screenplay, and lay out its scenes on cards.</p>
+        <p class="start-lede">Write the script. Plan the scenes on cards.</p>
 
         {notice.value && (
           <p class="start-notice" role="alert">
@@ -74,11 +77,10 @@ export function StartScreen() {
 
         {downloadsOnly && (
           <p class="start-where">
-            This browser can't save into files on your disk, so {APP_NAME} keeps your projects in it. Ctrl+S downloads a copy as a file.
+            Projects are kept in this browser. Ctrl+S downloads a copy.
           </p>
         )}
 
-        <ThemePicker />
       </div>
     </div>
   );

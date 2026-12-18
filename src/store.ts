@@ -144,7 +144,7 @@ function record(step: Step, where: Tab = tab.value) {
   typing = null;
 }
 
-const PARTS = ["title", "cards", "timeline", "scratch", "script"] as const;
+const PARTS = ["title", "cards", "timeline", "scratch", "script", "titlePage"] as const;
 
 /** `current` with whatever changed from `from` to `to` set as in `to`. */
 function apply(current: Board, from: Board, to: Board): Board {

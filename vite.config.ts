@@ -12,7 +12,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
  * that script (by its hash) and no other: nothing injected into the page can
  * run, and the page can't send anything anywhere. Styles may be inline (the
  * app sets them as it draws); images only from the site itself or data: URIs;
- * fonts only from data: URIs (the Sketch theme's font is built into the page).
+ * fonts only from data: URIs (the script's Courier Prime is built into the page).
  */
 export function securityPolicy(html: string) {
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.trim());

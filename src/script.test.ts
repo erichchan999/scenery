@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  spaceBefore,
   continuedLines,
   cycleElement,
   elementStyles,
@@ -268,6 +269,18 @@ describe("reading and writing", () => {
   it("lines become text as they'd read: capitals, brackets, blank lines between elements but not inside a speech", () => {
     const text = linesToText([L("scene", "int. a"), L("action", "Hi."), L("character", "maya"), L("parenthetical", "beat"), L("dialogue", "Yes.")]);
     expect(text).toBe("INT. A\n\nHi.\n\nMAYA\n(beat)\nYes.");
+  });
+
+  it("puts two blank lines before a scene heading or a shot, as Final Draft's standard template does; one before anything else", () => {
+    expect(spaceBefore("scene", "action")).toBe(2);
+    expect(spaceBefore("scene", "transition")).toBe(2);
+    expect(spaceBefore("shot", "dialogue")).toBe(2);
+    expect(spaceBefore("action", "scene")).toBe(1);
+    expect(spaceBefore("character", "action")).toBe(1);
+    expect(spaceBefore("transition", "dialogue")).toBe(1);
+    expect(spaceBefore("dialogue", "character")).toBe(0);
+    expect(spaceBefore("scene", null)).toBe(0);
+    expect(linesToText([L("scene", "int. a"), L("action", "Hi."), L("scene", "ext. b")])).toBe("INT. A\n\nHi.\n\n\nEXT. B");
   });
 
   it("knows a scene heading when it sees one", () => {

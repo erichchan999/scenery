@@ -23,15 +23,15 @@ switch that off).
 | Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
 | Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
-| Script | Standard screenplay format as you type: scene, action, character, parenthetical, dialogue, transition, shot. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
-| Pages | US Letter, Courier 12pt, 54 lines a page, broken where screenwriting programs break them, and shown as you write |
+| Script | Standard screenplay format as you type: scene, action, character, parenthetical, dialogue, transition, shot, each with its icon. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
+| Pages | US Letter, Courier 12pt, 54 lines a page, spaced and broken as Final Draft's standard template does it, and shown as you write. An optional title page |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
 | Saving | Always kept in the browser. Chrome: Ctrl+S saves to the project's file (the first time, choose it); Auto save writes it live (a switch turns it off); Save As makes a copy; Revert to saved |
 | Versions | Your own Save As copies (draft1, draft2...). No in-app snapshots |
-| Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`) and Fountain (`.fountain`) files |
-| Import | None; you start fresh (plain text pastes into either tab) |
-| Look | Three themes: Dark (to begin with), Light, and Sketch (hand-drawn sticky notes). A choice for this browser, not saved with the project |
+| Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`) and Fountain (`.fountain`) files, title page and all |
+| Import | Script: Final Draft (`.fdx`), Fountain, or text laid out as a screenplay, in place of the script (plain text also pastes into either tab) |
+| Look | Dark (to begin with) or Light, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
 
 ## How it behaves
 
@@ -58,8 +58,7 @@ switch that off).
   changes nothing.
 - Side by side, the side last clicked or tabbed into is the one being worked
   in, marked by a line of the accent colour along the top of its tab. The
-  keys go to it, and so do Ctrl+Z, Ctrl+P, the File menu's print and
-  export, and the **?** sheet. Clicking a card takes the keyboard out of the
+  keys go to it, and so do Ctrl+Z, Ctrl+P and the **?** sheet. Clicking a card takes the keyboard out of the
   script; clicking the script puts the caret where it's clicked.
 - The bar between the sides shares out the width (each keeps at least a
   fifth): drag it, or focus it and press ← →; double-click shares it evenly.
@@ -68,7 +67,7 @@ switch that off).
   them again brings it back as it was.
 - Both are in the one project and its one `.scenery` file, and share
   everything about it: the start screen, saving and Auto save, the title,
-  the themes.
+  the theme.
 - A project opens as it was when last saved: the tabs arranged the same,
   the width shared out the same, the same one worked in. A new project
   opens as the last one was left in this browser.
@@ -76,9 +75,10 @@ switch that off).
   the keyboard staying on them.
   Switching finishes any edit of a card. Only two sides, left and right:
   not one above the other.
-- Each tab has its own undo (see Undo). Ctrl+P and the File menu's print and
-  export act on the tab showing (side by side, the side being worked in),
-  and so does the **?** sheet.
+- Each tab has its own undo (see Undo). Ctrl+P prints the tab showing
+  (side by side, the side being worked in), and the **?** sheet is that
+  tab's. The File menu has both tabs' own printing and exports whichever is
+  showing.
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
@@ -205,12 +205,16 @@ switch that off).
 - The script is written on a page that looks like the printed one: the
   width of US Letter, in Courier 12pt (Courier Prime, built in), with the
   usual margins and each element in its place. Dark shows a dark page,
-  Light and Sketch a white one; it prints the same whatever the theme.
-- Above it, a toolbar: the seven elements as buttons, the one the caret is
-  in lit up (a click makes the line, or every line selected, that element);
-  **Page 3 of 34**, the page the caret is on; and the zoom buttons. Where
-  it's narrow (side by side), the elements are shortened (Char., Paren.,
-  Dial., Trans.) and the page count is **3 of 34**.
+  Light a white one; it prints the same whatever the theme.
+- Above it, a toolbar: the seven elements as buttons, each with its icon
+  (a clapperboard for a scene, lines of text for action, a person for a
+  character, brackets for a parenthetical, a speech bubble for dialogue, an
+  arrow to a line for a transition, a camera for a shot), the one the caret
+  is in lit up (a click makes the line, or every line selected, that
+  element); **Page 3 of 34**, the page the caret is on; and the zoom
+  buttons. Where it's narrow (side by side), the elements are shortened
+  (Char., Paren., Dial., Trans.) and the page count is **3 of 34**; narrower
+  still, the icons alone, each naming itself when pointed at.
 - Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
   **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
   100%; **Fit** makes the page as wide as the room it has, and keeps it so
@@ -235,15 +239,18 @@ switch that off).
 | Transition | Ending 1" from the right edge | Yes | Scene |
 | Shot | 1.5", 6" wide | Yes | Action |
 
-A blank line comes before each element, except between a character's name
-and the parentheticals and dialogue under it.
+The space between them is Final Draft's standard template's: **two** blank
+lines before a scene or a shot, so each new scene stands apart; one blank
+line before anything else (so one between a scene heading and the action
+under it); none between a character's name and the parentheticals and
+dialogue under it. Nothing above whatever starts a page.
 
 ### Writing a script
 - **Enter** ends the line and starts the next one as what usually comes
   next (see the table). **Shift+Enter** starts another line of the same
   element.
 - **Enter on an empty line** opens a list of the elements, each with its
-  letter: **S** scene, **A** action, **C** character, **P**
+  icon and letter: **S** scene, **A** action, **C** character, **P**
   parenthetical, **D** dialogue, **T** transition, **H** shot. The letter
   (or ↑ ↓ and Enter, or a click) makes the line that element; Esc closes the
   list; any other key closes it and types.
@@ -297,7 +304,8 @@ and the parentheticals and dialogue under it.
 - The script is laid out on pages as it prints: US Letter (8.5" × 11"),
   Courier 12pt at 6 lines an inch, 54 lines of text a page between 1"
   margins, each element wrapped to its own width. The page number is at the
-  top right from page 2 ("2.").
+  top right, half an inch from the top, from page 2 ("2."); the first page
+  has none, nor does the title page.
 - Pages break the way screenwriting programs break them:
   - a scene or shot never ends a page: it goes over with what
     follows;
@@ -312,6 +320,58 @@ and the parentheticals and dialogue under it.
 - Empty lines don't take up room on the page.
 - The page count is the printed one: the editor and the printout use the
   same layout.
+
+### Where the format comes from
+There's no single official standard. Final Draft's defaults are the
+nearest thing, and the rest comes from the guides below. "None found"
+marks the app's own choice.
+
+| Rule | Source |
+|---|---|
+| US Letter, 8.5" × 11" | [FD margins] |
+| Courier 12pt | [FD format] |
+| Margins: 1.5" left, 1" top, right and bottom | [FD margins] |
+| 54 lines a page | None found: 9" between the margins at 6 lines an inch ([StudioBinder] says about 55) |
+| Scene heading at 1.5", in capitals | [FD margins]; [Wikibooks] for capitals |
+| Action from 1.5" to 1" from the right edge | [FD margins] |
+| Character at 3.7", in capitals | [FD margins]; [StudioBinder] for capitals |
+| Parenthetical at 3.1", 2.5" wide, in parentheses, under the name | [FD margins]; [Wikibooks] |
+| Dialogue at 2.5", 3.5" wide | [FD margins] |
+| Transition ending at the 1" right margin | [FD margins]. Capitals: in every source's examples, none states it |
+| Shot at 1.5", in capitals | None found: placed like a scene heading |
+| Two blank lines before a scene heading or shot | [FD two lines], [FD transitions]. [Wikibooks] gives one, the older convention |
+| One blank line before action or a character | [Wikibooks] |
+| One blank line before a transition | None found |
+| No blank lines inside a speech | [Wikibooks]; [FD margins] ("directly beneath the character name") |
+| Page number top right, 0.5" down, ending at the right margin, with a period | [FD margins]; [FD format] for the period |
+| No number on the title page or page 1 | [FD margins] |
+| A scene heading, character name or parenthetical never ends a page | [Talentville]; [Scriptopus]. Shot: none found, treated as a heading |
+| Action and dialogue break at the end of a sentence | [FD breaks]; [Talentville]; [Scriptopus] |
+| At least two lines of dialogue on each side of a break | [Scriptopus]. For action too: none found |
+| (MORE) under the dialogue, at the character's indent; the name with (CONT'D) on the next page | [FD mores]; [Talentville] for the indent |
+| (CONT'D) when the same character speaks again after action, within a scene only | [FD mores] |
+| Title page: title centred a third of the way down | [WriterDuet]. In capitals: none found ([Script Reader Pro] says case doesn't matter) |
+| "Written by" under the title, the names under it, four lines below the title | [Quote Unquote]; [Script Reader Pro] |
+| "Based on" four lines below the names | [Script Reader Pro] |
+| Contact bottom left, draft bottom right | [FD title page], [WriterDuet], [Quote Unquote]; [Quote Unquote] for the draft |
+| Fountain import and export | [Fountain] |
+| Final Draft export | None found: no published spec; Final Draft lays it out |
+
+[FD margins]: https://www.finaldraft.com/blog/what-are-the-margins-for-a-screenplay
+[FD format]: https://www.finaldraft.com/learn/how-to-format-a-screenplay
+[FD two lines]: https://kb.finaldraft.com/hc/en-us/articles/15575271650452-Why-are-there-two-blank-lines-above-a-Scene-Heading-and-a-Shot
+[FD transitions]: https://kb.finaldraft.com/hc/en-us/articles/15575250899732-Should-there-be-two-blank-lines-between-transitions-and-scenes
+[FD breaks]: https://kb.finaldraft.com/hc/en-us/articles/15575343691284-I-don-t-want-dialogue-and-action-to-break-at-the-end-of-a-sentence-at-the-bottom-of-the-page
+[FD mores]: https://kb.finaldraft.com/hc/en-us/articles/44647566253588-Mores-and-Continueds-settings-in-Final-Draft-Writer
+[FD title page]: https://www.finaldraft.com/blog/tech-tips-title-page
+[StudioBinder]: https://www.studiobinder.com/blog/screenplay-margins/
+[Wikibooks]: https://en.wikibooks.org/wiki/Movie_Making_Manual/Writing/Screenplay_Format
+[Talentville]: https://www.talentville.com/snippet/screenplay-page-break-rules
+[Scriptopus]: https://scriptopus.com/how-to-format-a-screenplay
+[WriterDuet]: https://writerduet.com/blog/how-to-make-a-screenplay-title-page
+[Script Reader Pro]: https://www.scriptreaderpro.com/screenplay-title-page/
+[Quote Unquote]: https://blog.quoteunquoteapps.com/title-page-essentials-make-your-script-look-professional/
+[Fountain]: https://fountain.io/syntax
 
 ### Undo
 - Every change (on the Cards tab: create, edit, move, colour, delete; on
@@ -375,9 +435,11 @@ and the parentheticals and dialogue under it.
   there's nothing to revert.
 - **Open project…** (Ctrl+O): the chosen file becomes the project's file.
   Opening a file that's already in the list opens that project.
-- The **File** menu: New project, Open project…, Save, Save As…, Revert to
-  saved, then what the tab showing prints and exports (see Print and
-  export), and the themes (see Themes).
+- The **File** menu, in three parts, all of them there whichever tab is
+  showing: **Project** (New project, Open project…, Save, Save As…, Revert
+  to saved); **Script** (Import…, Title page…, Print…, Export as Final
+  Draft…, Export as Fountain…); **Cards** (Print beat sheet…). Ctrl+P is
+  shown beside the one the tab being worked in prints.
 - Clicking the app's name, **Scenery**, at the top left closes the project
   and goes straight back to the start screen; what's waiting is saved
   behind it, without holding the click up. With a banner showing (saving
@@ -426,8 +488,8 @@ works, except what needs a file:
 
 - The start screen says so in one line under the buttons.
 - The top bar shows **In this browser** where the file name would be.
-  **Auto save** is shown off and greyed out; its tooltip says the browser
-  can't write into files, so the project is kept in the browser.
+  **Auto save** is shown off and greyed out ("Not available in this
+  browser").
 - **Ctrl+S** (File → **Download a copy**) saves the project as it is now as
   `Title.scenery`, the browser's usual way: into Downloads, a new file
   each time ("(1)" is added if the name is taken). It clears the dot. The
@@ -440,26 +502,24 @@ works, except what needs a file:
 - When a project can't be kept (removed in another tab, storage full), the
   banner offers **Download a copy** too.
 
-### Themes
-- **Dark** (to begin with), **Light**, and **Sketch**: a whiteboard in the
-  manner of Excalidraw. Sketch's cards are pastel sticky notes, square to
-  the page, each with its own hand-drawn outline (one wobbly line, rounded
-  corners), and what's written on them, section names and pane names are in
-  a handwriting font (Virgil). Menus, buttons and dialogs keep the plain
-  font.
-- Picked from the File menu (it stays open, to try each in turn) or the row
-  under the start screen's buttons. Remembered in this browser; other open
-  tabs switch too. Only colours and lettering change: cards keep their size
-  and place in every theme.
-- The beat sheet and the script print the same whatever the theme.
+### Night and day
+- **Dark** (to begin with) or **Light**, switched by the sun-and-moon switch
+  at the right of the top bar, beside **?**, and in the start screen's top
+  right corner: a knob over the sun for day, over the moon for night.
+  Remembered in this browser; other open tabs switch too. Only colours
+  change: cards keep their size and place in both.
+- Someone who had the old Sketch theme (since taken out) gets Light, which
+  is white like it was.
+- The beat sheet and the script print the same either way.
 
 ### Print and export
 Ctrl+P, and printing from the browser's own menu, print what the tab
 showing prints. The browser's own headers and footers (date, file path) are
 left off: the page sets its own margins.
 
-On the **Cards** tab:
-- **Export** (Ctrl+P, or File → Export…) goes straight to the browser's
+For the **cards**:
+- **Print beat sheet…** (File → Cards, or Ctrl+P on the
+  Cards tab) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
   **beat sheet**: the title, date and scene count, then each section with
   its numbered scenes: colour dot, then the card's text, line by line. Only
@@ -467,25 +527,68 @@ On the **Cards** tab:
   page; a long story runs on, with margins on every page.
 - With no scenes in the timeline it says there's nothing to print.
 
-On the **Script** tab, the File menu has:
-- **Print or save as PDF…** (Ctrl+P): the browser's print dialog, showing
-  the script's pages as laid out above, on US Letter; choose "Save as PDF"
-  there for a PDF.
-- **Export to Final Draft (.fdx)…**: Final Draft's own file format, which
+For the **script**, File → Script has:
+- **Print…** (Ctrl+P on the Script tab): the browser's print
+  dialog, showing the title page (if it has one) and the script's pages as
+  laid out above, on US Letter; choose "Save as PDF" there for a PDF.
+- **Export as Final Draft…** (`.fdx`): Final Draft's own file format, which
   most screenwriting programs open too. Each line goes in as a paragraph of
-  its element; Final Draft lays out its own pages, (MORE) and (CONT'D).
-- **Export to Fountain (.fountain)…**: the plain-text screenplay format
+  its element, and the title page as Final Draft keeps one; Final Draft
+  lays out its own pages, spacing, (MORE) and (CONT'D).
+- **Export as Fountain…** (`.fountain`): the plain-text screenplay format
   that many screenwriting programs open. Lines Fountain would take for
   something else are marked as what they are (`.` before a heading that
   doesn't start INT. or EXT., `!` before action that looks like a heading,
   `@` before a name it wouldn't know as one, `>` before a transition that
   doesn't end in TO:), and the automatic (CONT'D)s are written in, since
-  Fountain doesn't add them.
+  Fountain doesn't add them. The title page goes at the top as Fountain's
+  keys (Title, Credit, Author, Source, Draft date, Contact).
 - Chrome shows its Save dialog, suggesting the project's title
   (`Heist.fdx`); the project carries on in its own file. Firefox and Safari
   download the file.
 - With nothing in the script, each says there's nothing to print or export.
-- No title page, scene numbers or revision marks (see Out of scope).
+- No scene numbers or revision marks (see Out of scope).
+
+### Title page
+- File → Script → **Title page…**: the title (the project's own, so
+  changing it here renames the project), the credit (**Written by** unless
+  you put another, such as Screenplay by), who wrote it (a name to a
+  line), what it's based on, the draft, and contact details. Save (or
+  Ctrl+Enter) keeps it as one change to the script, which Ctrl+Z on the
+  Script tab takes back; Cancel or Esc leaves it as it was.
+- With any of who wrote it, what it's based on, the draft or the contact
+  details filled in, the script prints and exports with a title page in
+  front of it; left empty, it has none. It's laid out as a screenplay's is:
+  the title in capitals a third of the way down, centred, with the credit
+  and the names under it and the source four lines under them; contact details at the
+  bottom left and the draft at the bottom right, both ending 1" from the
+  bottom. No page number, and the script's pages count from 1 after it.
+
+### Importing a script
+- File → Script → **Import…**, or a file dropped onto the
+  script's page, reads a screenplay written in another program into the
+  Script tab, in place of what's there. If the script has anything in it,
+  it asks first; Ctrl+Z on the Script tab puts the old one back.
+- **Final Draft** (`.fdx`): each paragraph comes in as a line of its
+  element (General, act breaks and others as action; both speeches of dual
+  dialogue, one after the other), and its title page.
+- **Fountain** (`.fountain`, `.spmd`): the title page's keys, then each
+  element as Fountain knows it, by its place and capitals or by its mark.
+  Notes, the boneyard, sections and synopses are left out; bold, italics and
+  underlining come in as plain text.
+- **Text** (`.txt`): laid out as a screenplay (copied out of a PDF, or
+  saved as text by another program), each element is known by how far in
+  it starts; page numbers, (MORE), CONTINUED and the scene numbers of a
+  shooting script are left out, a speech broken over a page is joined back
+  up, and a title page at the top is read too. Text that isn't laid out is
+  read as Fountain, which plain screenplay text usually is.
+- Lines a paragraph was wrapped onto join back into one line, as the
+  Script tab wraps it itself.
+- The title page comes in with it, if the file has one; so does its title,
+  if the project still has the name a new one gets ("Untitled").
+- A PDF, a Word file or anything else it can't read says so, and what to
+  do instead (save it from its program as Final Draft or Fountain), and
+  changes nothing.
 
 ### Keyboard
 On both tabs:
@@ -495,7 +598,7 @@ On both tabs:
 | Ctrl+S | Save to the project's file (the first time, choose the file). In Firefox and Safari: download a copy |
 | Ctrl+O | Open project |
 | Ctrl+Shift+S | Save As (Chrome and Edge) |
-| Ctrl+P | Print the beat sheet, or the script |
+| Ctrl+P | Print the beat sheet, or the script (with its title page) |
 | Ctrl+\ | The two tabs side by side, or back to one at a time |
 | ? | Mouse and keyboard help, for the tab showing |
 
@@ -540,7 +643,7 @@ the Auto save setting and the folder the file dialogs remember.
 ```json
 {
   "format": "scenery",
-  "version": 3,
+  "version": 4,
   "title": "Heist",
   "cards": {
     "c1": { "text": "INT. DINER - NIGHT\nMaya meets the fixer.", "color": "yellow" },
@@ -557,11 +660,12 @@ the Auto save setting and the folder the file dialogs remember.
     { "type": "character", "text": "Maya" },
     { "type": "dialogue", "text": "He's not coming." }
   ],
+  "titlePage": { "credit": "", "authors": "Maya Reyes", "source": "", "draft": "First draft", "contact": "maya@example.com" },
   "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "groups": [["cards"], ["script"]], "sideSplit": 0.5, "scriptZoom": 1 }
 }
 ```
 
-(The app writes `view` over several lines.)
+(The app writes `titlePage` and `view` over several lines.)
 
 A card is its `text` and `color`. Version 1 files gave a card a
 `heading` and a `summary` instead; they open with the heading as the
@@ -573,9 +677,14 @@ element (`scene`, `action`, `character`, `parenthetical`, `dialogue`,
 parenthetical's brackets and the automatic (CONT'D)s are added when it's
 shown, so they're only in the text if you typed them. A line of an element
 the app doesn't know opens as action; a file without `script` (version 2
-and before) opens with an empty one, on the Cards tab. Every file is saved
-as version 3, which versions of the app from before the Script tab can't
-open: they say it was saved by a newer version.
+and before) opens with an empty one, on the Cards tab.
+
+`titlePage` is the script's title page, each part as typed (several lines
+where it has several): `credit` (empty for Written by), `authors`,
+`source`, `draft` and `contact`. Its title is the project's `title`. A
+file without it (version 3 and before) opens with an empty one. Every file
+is saved as version 4, which versions of the app from before the title page
+can't open: they say it was saved by a newer version.
 
 `view` is where you were looking: `split` is the timeline's share of the
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's
@@ -593,8 +702,8 @@ other metadata on cards; regions, stacks or arrows in scratch; named colour
 legend; parallel storyline lanes; in-app snapshots; a deleted-cards bin;
 exporting cards to Markdown or images; printing index cards.
 
-For the script: importing script files (Final Draft, Fountain, PDF;
-pasting plain text does work, a line each); a title page; scene numbers;
+For the script: importing PDFs (copy their text into a `.txt` file
+instead), Word files or other programs' own formats; scene numbers;
 revisions (coloured pages, locked page numbers, marks in the margin); dual
 dialogue; act breaks or sections in the script; notes or comments; an
 outline or mind map; statistics and reports; A4 paper; bold, italics and
@@ -618,15 +727,18 @@ itself rather than the page:
 - The script printed on your own printer, on Letter paper; and saved as a
   PDF from Chrome's print dialog, which should pick Letter by itself.
 - The exported `.fdx` opened in Final Draft (or another program that opens
-  it), and the `.fountain` in a Fountain app: the elements come through as
-  they were.
+  it), and the `.fountain` in a Fountain app: the elements and the title
+  page come through as they were.
+- Scripts written in Final Draft, Highland, WriterDuet and others imported
+  from their `.fdx` and `.fountain` files, and from text copied out of
+  their PDFs.
 - Real file dialogs: New project, Ctrl+S to name its file, then close the
   tab, open the page again and open it from the top of the list (expect one
   permission click). After Open project…, does the first edit ask for
   permission again? (Works either way.) On the website, Chrome may offer
   **Allow on every visit**, which saves that click from then on.
 - The beat sheet on your own printer and paper.
-- An installed app's title bar takes the theme's colour when you switch.
+- An installed app's title bar takes the theme's colour when you switch between night and day.
 - On the real website: Install works and the app opens offline.
 - Middle-drag with your mouse moves the scratch area, without Windows'
   middle-click scrolling taking over.

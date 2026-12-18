@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { toFdx, toFountain } from "./scriptExport";
 import type { ElementType, ScriptLine } from "./script";
+import { emptyTitlePage } from "./model";
+
+const front = { title: "The Last Fare", page: { ...emptyTitlePage(), authors: "Ruth Okafor\nLen Hale", source: "Based on a true story", draft: "First draft", contact: "ruth@example.com\n555 0100" } };
 
 const L = (type: ElementType, text: string): ScriptLine => ({ type, text });
 
@@ -97,5 +100,45 @@ describe("Fountain (.fountain)", () => {
 
   it("an empty script is an empty file", () => {
     expect(toFountain([L("scene", "")])).toBe("\n");
+  });
+});
+
+describe("the title page", () => {
+  it("goes into a Final Draft file after the script, placed as it prints", () => {
+    const fdx = toFdx([L("scene", "int. a")], front);
+    const page = fdx.slice(fdx.indexOf("<TitlePage>"), fdx.indexOf("</TitlePage>"));
+    expect(fdx.indexOf("</Content>\n  <TitlePage>")).toBeGreaterThan(0);
+    const texts = [...page.matchAll(/<Paragraph Alignment="(\w+)"[^>]*>\s*<Text>(.*?)<\/Text>/g)].map((m) => [m[1], m[2]]);
+    // 54 lines, the title on the 17th (a third of the way down the page, under its 1in margin).
+    expect(texts).toHaveLength(54);
+    expect(texts[16]).toEqual(["Center", "THE LAST FARE"]);
+    expect(texts.slice(17, 26)).toEqual([["Center", ""], ["Center", "Written by"], ["Center", ""], ["Center", "Ruth Okafor"], ["Center", "Len Hale"], ["Center", ""], ["Center", ""], ["Center", ""], ["Center", "Based on a true story"]]);
+    expect(texts.slice(-4)).toEqual([["Right", "First draft"], ["Left", ""], ["Left", "ruth@example.com"], ["Left", "555 0100"]]);
+  });
+
+  it("starts a Fountain file as its title page keys", () => {
+    expect(toFountain([L("action", "Title: not a key here")], front)).toBe(
+      [
+        "Title: The Last Fare",
+        "Credit: Written by",
+        "Authors:",
+        "    Ruth Okafor",
+        "    Len Hale",
+        "Source: Based on a true story",
+        "Draft date: First draft",
+        "Contact:",
+        "    ruth@example.com",
+        "    555 0100",
+        "",
+        "Title: not a key here",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("is left out where there's nothing on it", () => {
+    const none = { title: "The Last Fare", page: emptyTitlePage() };
+    expect(toFdx([L("action", "Hi.")], none)).not.toContain("TitlePage");
+    expect(toFountain([L("action", "Hi.")], none)).toBe("Hi.\n");
   });
 });

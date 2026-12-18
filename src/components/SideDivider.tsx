@@ -52,7 +52,7 @@ export function SideDivider({ container }: { container: RefObject<HTMLElement | 
       aria-valuemax={MAX_SIDE_SPLIT * 100}
       aria-valuenow={Math.round(sideSplit.value * 100)}
       tabIndex={0}
-      title="Drag to resize, or to an edge to hide that side. Double-click to share it evenly."
+      title="Drag to resize · double-click to even out"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();

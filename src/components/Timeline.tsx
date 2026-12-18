@@ -311,7 +311,7 @@ export function Timeline() {
           fitTitle="Fit every scene in view (Ctrl+0)"
         />
         <div class="pane-actions">
-          <button type="button" title="New section before the selected scene, or at the end" onClick={() => newActBreak()}>
+          <button type="button" onClick={() => newActBreak()}>
             Add Section
           </button>
         </div>
@@ -327,7 +327,7 @@ export function Timeline() {
           ),
         )}
       </div>
-      {timeline.length === 0 && <p class="flow-empty">Double-click here to add a scene, or drag cards up from the scratch area.</p>}
+      {timeline.length === 0 && <p class="flow-empty">Double-click to add a scene, or drag cards up from Scratch.</p>}
       <Marquee box={box} />
     </section>
   );

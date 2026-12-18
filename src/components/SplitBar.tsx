@@ -22,7 +22,7 @@ export function SplitBar({ container }: { container: RefObject<HTMLElement | nul
       aria-valuemax={MAX_SPLIT * 100}
       aria-valuenow={Math.round(split.value * 100)}
       tabIndex={0}
-      title="Drag to resize. Double-click to reset."
+      title="Drag to resize · double-click to reset"
       onPointerDown={(e) => {
         e.preventDefault();
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);

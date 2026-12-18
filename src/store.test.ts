@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Board } from "./model";
+import { emptyTitlePage, type Board } from "./model";
 import { updateCard } from "./ops";
 import {
   board,
@@ -43,6 +43,7 @@ const fresh = (): Board => ({
   ],
   scratch: {},
   script: [{ type: "scene", text: "" }],
+  titlePage: emptyTitlePage(),
 });
 const order = () => board.value.timeline.map((i) => i.id);
 

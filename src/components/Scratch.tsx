@@ -148,7 +148,7 @@ export function Scratch() {
             </div>
           ))}
         </div>
-        {Object.keys(scratch).length === 0 && <p class="scratch-empty">Double-click anywhere here to jot down an idea.</p>}
+        {Object.keys(scratch).length === 0 && <p class="scratch-empty">Double-click to add an idea.</p>}
         <Marquee box={marquee} />
       </div>
       <ZoomControls

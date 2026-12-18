@@ -1,7 +1,7 @@
 import { sectionName } from "../model";
 import { board } from "../store";
 import { dragView } from "../drag";
-import { CardFace, colorStyle, lookOf } from "./CardView";
+import { CardFace, colorStyle } from "./CardView";
 
 /** The drag preview and the timeline insertion marker, above everything. */
 export function DragLayer() {
@@ -26,7 +26,7 @@ export function DragLayer() {
         if (!card) return null;
         return (
           <div class="ghost" key={g.id} style={style}>
-            <article class={`card ${g.variant}`} data-look={lookOf(g.id)} style={colorStyle(card.color)}>
+            <article class={`card ${g.variant}`} style={colorStyle(card.color)}>
               <CardFace card={card} />
             </article>
           </div>

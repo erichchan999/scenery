@@ -1,30 +1,32 @@
-// File → Export on the Script tab: the script as a Final Draft or Fountain
-// file, saved where you choose (Chrome, Edge) or downloaded (elsewhere).
+// File → Script → Export: the script (and its title page) as a Final Draft
+// or Fountain file, saved where you choose (Chrome, Edge) or downloaded
+// (elsewhere).
 
 import { board } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";
 import { download } from "./browserBoards";
 import { fileNameFromTitle } from "./fileFormat";
 import { isEmptyScript, type Script } from "./script";
-import { toFdx, toFountain } from "./scriptExport";
+import { toFdx, toFountain, type Front } from "./scriptExport";
 
 export type ExportFormat = "fdx" | "fountain";
 
-const FORMATS: Record<ExportFormat, { extension: string; description: string; type: string; make: (lines: Script) => string }> = {
+const FORMATS: Record<ExportFormat, { extension: string; description: string; type: string; make: (lines: Script, front: Front) => string }> = {
   fdx: { extension: ".fdx", description: "Final Draft script", type: "application/xml", make: toFdx },
   fountain: { extension: ".fountain", description: "Fountain script", type: "text/plain", make: toFountain },
 };
 
 /** Export the script, asking where to (or downloading it); or say why there's nothing to export. */
 export async function exportScript(format: ExportFormat) {
-  const lines = board.value.script;
+  const b = board.value;
+  const lines = b.script;
   if (isEmptyScript(lines)) {
     notice.value = "There's nothing to export yet: the script is empty.";
     return;
   }
   const f = FORMATS[format];
-  const text = f.make(lines);
-  const name = fileNameFromTitle(board.value.title, f.extension);
+  const text = f.make(lines, { title: b.title, page: b.titlePage });
+  const name = fileNameFromTitle(b.title, f.extension);
   if (!savesToDisk) return download(name, text);
 
   let h: FileSystemFileHandle;

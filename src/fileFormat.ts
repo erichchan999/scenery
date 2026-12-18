@@ -4,7 +4,19 @@
 // card or line of the script is ever dropped) but refuses anything that
 // isn't one of our projects.
 
-import { COLORS, UNTITLED, type Board, type Card, type ColorName, type Point, type Tab, type TimelineItem } from "./model";
+import {
+  COLORS,
+  TITLE_PAGE_FIELDS,
+  UNTITLED,
+  emptyTitlePage,
+  type Board,
+  type Card,
+  type ColorName,
+  type Point,
+  type Tab,
+  type TimelineItem,
+  type TitlePage,
+} from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, clampScriptZoom, clampSideSplit, clampSplit, clampZoom } from "./geometry";
 import { emptyScript, readScript } from "./script";
 import { APP_NAME } from "./appName";
@@ -12,11 +24,12 @@ import { ONE_GROUP, readGroups, type Groups } from "./tabs";
 
 const FORMAT = "scenery";
 /**
+ * 4: the script has a title page (the app before that would drop it).
  * 3: a project has a script too (the app before that would drop it).
  * 2: a card is one `text` (it was a `heading` and a `summary`).
  * The app before each change can't open files from after it.
  */
-const VERSION = 3;
+const VERSION = 4;
 export const FILE_EXTENSION = ".scenery";
 
 /** View state saved alongside the project. */
@@ -43,7 +56,7 @@ export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 
 export class BoardFileError extends Error {}
 
 export function emptyBoard(title: string): Board {
-  return { title, cards: {}, timeline: [], scratch: {}, script: emptyScript() };
+  return { title, cards: {}, timeline: [], scratch: {}, script: emptyScript(), titlePage: emptyTitlePage() };
 }
 
 /** "Heist.scenery" → "Heist". */
@@ -91,11 +104,12 @@ export function serialize(board: Board, view: SavedView): string {
   };
   // The script one line of it per line of the file, so it reads (and compares) like a script.
   const script = board.script.map((l) => `    { "type": ${JSON.stringify(l.type)}, "text": ${JSON.stringify(l.text)} }`).join(",\n");
+  const titlePage = JSON.stringify(board.titlePage, null, 2).replace(/\n/g, "\n  ");
   const head = JSON.stringify(file, null, 2).slice(0, -2); // without its closing "\n}"
   const viewText = JSON.stringify(savedView, null, 2)
     .replace(/\n/g, "\n  ")
     .replace(JSON.stringify(GROUPS), () => JSON.stringify(view.groups).replace(/,/g, ", "));
-  return `${head},\n  "script": [\n${script}\n  ],\n  "view": ${viewText}\n}\n`;
+  return `${head},\n  "script": [\n${script}\n  ],\n  "titlePage": ${titlePage},\n  "view": ${viewText}\n}\n`;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -118,6 +132,13 @@ export function readCard(c: Record<string, unknown>): Card {
  * get a "~" added, the same way everywhere, so references still match.
  */
 const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`) : id);
+
+/** A title page as saved, forgivingly: whatever isn't text is left empty. */
+export function readTitlePage(data: unknown): TitlePage {
+  const t = emptyTitlePage();
+  if (isObject(data)) for (const k of TITLE_PAGE_FIELDS) t[k] = str(data[k]).replace(/\r\n?/g, "\n");
+  return t;
+}
 
 /** A board file's contents, read. */
 export interface BoardFile {
@@ -192,6 +213,13 @@ export function parseBoardFile(text: string): BoardFile {
     scriptZoom: clampScriptZoom(num(v.scriptZoom, DEFAULT_VIEW.scriptZoom)),
   };
 
-  const board = { title: str(data.title).trim() || UNTITLED, cards, timeline, scratch, script: readScript(data.script) };
+  const board = {
+    title: str(data.title).trim() || UNTITLED,
+    cards,
+    timeline,
+    scratch,
+    script: readScript(data.script),
+    titlePage: readTitlePage(data.titlePage),
+  };
   return { board, view };
 }

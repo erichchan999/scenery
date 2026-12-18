@@ -37,8 +37,10 @@ import { ELEMENTS } from "../script";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
-import { dialogOpen, helpOpen } from "../dialogs";
+import { dialogOpen, helpOpen, titlePageOpen } from "../dialogs";
 import { HelpButton, HelpDialog } from "./HelpDialog";
+import { ThemeToggle } from "./ThemeToggle";
+import { TitlePageDialog } from "./TitlePageDialog";
 import { elementKey, isTextField, shortcutKey } from "../dom";
 
 /** Rename the board to what's typed in its title field, if that's open. */
@@ -201,7 +203,7 @@ export function App() {
   return (
     <div class="app" data-can-undo={String(canUndo.value)} data-can-redo={String(canRedo.value)}>
       <header class="topbar">
-        <button type="button" class="app-name" title="Close this project and go back to the start screen" onClick={() => void closeBoard()}>
+        <button type="button" class="app-name" title="Close project" onClick={() => void closeBoard()}>
           {APP_NAME}
         </button>
         <FileMenu />
@@ -210,6 +212,7 @@ export function App() {
         <div class="topbar-middle">{showing("cards") && <SelectionBar />}</div>
         <SaveStatus />
         <AutoSaveToggle />
+        <ThemeToggle />
         <HelpButton />
       </header>
       <FileBanner />
@@ -244,6 +247,7 @@ export function App() {
         </>
       )}
       {helpOpen.value && <HelpDialog />}
+      {titlePageOpen.value && <TitlePageDialog />}
     </div>
   );
 }

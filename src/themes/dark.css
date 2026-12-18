@@ -62,7 +62,6 @@
   --page-shadow: 0 0 0 1px #2a2f37, 0 2px 8px rgb(0 0 0 / 0.35);
 
   --font-ui: system-ui, "Segoe UI", sans-serif;
-  --font-hand: var(--font-ui); /* what's written on cards, section names, pane names */
   --font-script: "Courier Prime", "Courier New", Courier, monospace;
 
   /* Card colours, muted for a dark board. */

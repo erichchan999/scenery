@@ -24,6 +24,33 @@ export interface Point {
   y: number;
 }
 
+/**
+ * The script's title page. Its title is the project's own; the rest goes
+ * round it as on any screenplay's: the credit and who wrote it under the
+ * title, the draft at the bottom right, contact details at the bottom left.
+ */
+export interface TitlePage {
+  /** "Written by" when empty; or "Screenplay by", "Story by"... */
+  credit: string;
+  /** Who wrote it, a name to a line. */
+  authors: string;
+  /** "Based on the novel by...". */
+  source: string;
+  /** "Second draft", a date. */
+  draft: string;
+  /** Name, address, phone, email, agent: a line each. */
+  contact: string;
+}
+
+export const TITLE_PAGE_FIELDS = ["credit", "authors", "source", "draft", "contact"] as const;
+
+export const DEFAULT_CREDIT = "Written by";
+
+export const emptyTitlePage = (): TitlePage => ({ credit: "", authors: "", source: "", draft: "", contact: "" });
+
+/** Something's written on it (more than a credit): the script prints and exports with a title page. */
+export const hasTitlePage = (t: TitlePage) => [t.authors, t.source, t.draft, t.contact].some((s) => s.trim() !== "");
+
 /** A project. The code calls it a board, from when there were only cards. */
 export interface Board {
   title: string;
@@ -34,6 +61,7 @@ export interface Board {
   scratch: Record<CardId, Point>;
   /** The screenplay, line by line: always at least one line. */
   script: readonly ScriptLine[];
+  titlePage: TitlePage;
 }
 
 // The layout sizes below reach styles.css as CSS variables (see main.tsx).

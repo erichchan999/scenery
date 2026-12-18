@@ -359,8 +359,8 @@ test("Fit doesn't count a card grown while it's edited, and leaves a timeline wi
 servedTest("a new, empty board says how to begin", async ({ served: page }) => {
   await expect(page).toHaveTitle("Scenery");
   await page.getByRole("button", { name: "New project" }).click();
-  await expect(page.locator(".flow-empty")).toContainText("Double-click here to add a scene");
-  await expect(page.locator(".scratch-empty")).toContainText("Double-click anywhere here");
+  await expect(page.locator(".flow-empty")).toContainText("Double-click to add a scene");
+  await expect(page.locator(".scratch-empty")).toContainText("Double-click to add an idea");
 
   const vp = await box(page, ".viewport");
   await page.mouse.dblclick(vp.x + 300, vp.y + 200);

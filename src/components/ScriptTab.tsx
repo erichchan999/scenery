@@ -5,6 +5,8 @@ import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor"
 import { pageAt, paginate, type Page } from "../paginate";
 import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
+import { ElementIcon } from "./ElementIcon";
+import { importScriptFile } from "../importScript";
 
 /** The editor on the Script tab, while it's showing. */
 let editor: ScriptEditor | null = null;
@@ -207,8 +209,22 @@ export function ScriptTab() {
     zoomScriptTo(scriptZoom.value * Math.exp(-wheelPixels(e, scroller.current?.clientHeight ?? 800).y * 0.002), { x: e.clientX, y: e.clientY });
   };
 
+  // A screenplay file dropped on the page: imported, in place of the script.
+  const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+  const onDragOver = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = "copy";
+  };
+  const onDrop = (e: DragEvent) => {
+    const file = e.dataTransfer?.files[0];
+    if (!hasFiles(e) || !file) return;
+    e.preventDefault();
+    void importScriptFile(file);
+  };
+
   return (
-    <div class="script-pane">
+    <div class="script-pane" onDragOver={onDragOver} onDrop={onDrop}>
       <ScriptToolbar pages={pages} />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => editor?.reposition()}>
         <div class="script-sheet" style={{ "--script-zoom": String(zoom) }}>
@@ -248,6 +264,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setElementAtCaret(t)}
           >
+            <ElementIcon type={t} />
             <span class="long">{ELEMENT[t].name}</span>
             <span class="short">{ELEMENT[t].short}</span>
           </button>
@@ -255,7 +272,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
       </div>
       {/* Where it's narrow, these go under the elements together. */}
       <div class="script-view">
-        <span class="script-pages" title="Pages as printed: US Letter, Courier 12pt">
+        <span class="script-pages" title="US Letter, Courier 12pt">
           {pages.length === 0 ? (
             "No pages yet"
           ) : (
@@ -272,7 +289,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
           fit={fitScript}
           outLabel="Zoom out"
           inLabel="Zoom in"
-          fitTitle="Fit the page to the width it has, and keep it so"
+          fitTitle="Fit to width"
         />
       </div>
     </div>
@@ -303,6 +320,7 @@ function ElementPicker() {
           }}
         >
           <kbd>{ELEMENT[t].key}</kbd>
+          <ElementIcon type={t} />
           {ELEMENT[t].name}
         </li>
       ))}

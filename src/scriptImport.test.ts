@@ -1,0 +1,306 @@
+import { describe, expect, it } from "vitest";
+import { ImportError, decodeText, looksLaidOut, parseFdx, parseFountain, parseLaidOut, parseScriptFile } from "./scriptImport";
+import { toFdx, toFountain } from "./scriptExport";
+import { ELEMENT, PAGE, inParens, shown, type ElementType, type ScriptLine } from "./script";
+import { paginate } from "./paginate";
+import { sampleScript } from "./sample";
+import { emptyTitlePage } from "./model";
+
+const L = (type: ElementType, text: string): ScriptLine => ({ type, text });
+
+/** Lines as they print: capitals, brackets, and no (CONT'D) (the script adds its own). */
+const printed = (lines: ScriptLine[]) =>
+  lines
+    .filter((l) => l.text.trim())
+    .map((l) => [l.type, (l.type === "parenthetical" ? inParens(l.text) : shown(l)).replace(/ \(CONT'D\)$/, "")]);
+
+describe("Fountain", () => {
+  const fountain = [
+    "Title: _**BRICK & STEEL**_",
+    "Credit: Written by",
+    "Author: Stu Maschwitz",
+    "Source: Story by KTM",
+    "Draft date: 1/20/2012",
+    "Contact:",
+    "    Next Level Productions",
+    "    1588 Mission Dr.",
+    "",
+    "EXT. BRICK'S PATIO - DAY #1#",
+    "",
+    "A gorgeous day.  The sun is *shining*.",
+    "",
+    "STEEL",
+    "Beer's ready!",
+    "",
+    "BRICK",
+    "(skeptical)",
+    "Are they",
+    "cold?",
+    "  ",
+    "And another thing.",
+    "",
+    "Steel sits.",
+    "They laugh. [[a note]]",
+    "",
+    "CUT TO:",
+    "",
+    ".SNIPER SCOPE POV",
+    "",
+    "> FADE OUT.",
+    "",
+    "@McCLANE",
+    "Yippee ki-yay.",
+    "",
+    "!SCREAMING",
+    "",
+    "/* boneyard",
+    "INT. GONE - DAY",
+    "*/",
+    "# Act One",
+    "= A synopsis",
+    "===",
+    ">THE END<",
+    "",
+  ].join("\n");
+
+  it("reads its elements: by their place and capitals, or marked", () => {
+    expect(parseFountain(fountain).lines).toEqual([
+      L("scene", "EXT. BRICK'S PATIO - DAY"),
+      L("action", "A gorgeous day. The sun is shining."),
+      L("character", "STEEL"),
+      L("dialogue", "Beer's ready!"),
+      L("character", "BRICK"),
+      L("parenthetical", "(skeptical)"),
+      L("dialogue", "Are they cold?"),
+      L("dialogue", "And another thing."),
+      L("action", "Steel sits. They laugh."),
+      L("transition", "CUT TO:"),
+      L("scene", "SNIPER SCOPE POV"),
+      L("transition", "FADE OUT."),
+      L("character", "McCLANE"),
+      L("dialogue", "Yippee ki-yay."),
+      L("action", "SCREAMING"),
+      L("action", "THE END"),
+    ]);
+  });
+
+  it("reads its title page", () => {
+    const { title, titlePage } = parseFountain(fountain);
+    expect(title).toBe("BRICK & STEEL");
+    expect(titlePage).toEqual({ credit: "", authors: "Stu Maschwitz", source: "Story by KTM", draft: "1/20/2012", contact: "Next Level Productions\n1588 Mission Dr." });
+  });
+
+  it("keeps numbers that are part of a heading, taking off only a #scene number#", () => {
+    const r = parseFountain("EXT. HIGHWAY 101 - NIGHT\n\nINT. APARTMENT 4B - DAY #12#\n\n.2 WEEKS LATER");
+    expect(r.lines).toEqual([L("scene", "EXT. HIGHWAY 101 - NIGHT"), L("scene", "INT. APARTMENT 4B - DAY"), L("scene", "2 WEEKS LATER")]);
+  });
+
+  it("doesn't take FADE IN: at the top for a title page", () => {
+    const r = parseFountain("FADE IN:\n\nINT. A - DAY\n\nHi.");
+    expect(r.title).toBe("");
+    expect(r.lines).toEqual([L("action", "FADE IN:"), L("scene", "INT. A - DAY"), L("action", "Hi.")]);
+  });
+
+  it("gets back the script it exports, title page and all", () => {
+    const front = { title: "The Last Fare", page: { ...emptyTitlePage(), authors: "Ruth Okafor", contact: "ruth@example.com" } };
+    const r = parseFountain(toFountain(sampleScript(), front));
+    expect(printed(r.lines)).toEqual(printed(sampleScript()));
+    expect(r.title).toBe("The Last Fare");
+    expect(r.titlePage).toEqual(front.page);
+  });
+});
+
+describe("Final Draft", () => {
+  const fdx = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Number="12" Type="Scene Heading">
+      <SceneProperties Length="1" Page="1" Title=""/>
+      <Text>INT. DINER - NIGHT</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text Style="Bold">Tom &amp; &quot;Jerry&quot; </Text><Text>sit&#160;down.</Text>
+    </Paragraph>
+    <Paragraph Type="Action"><Text/></Paragraph>
+    <Paragraph>
+      <DualDialogue>
+        <Paragraph Type="Character"><Text>TOM</Text></Paragraph>
+        <Paragraph Type="Dialogue"><Text>Coffee.</Text></Paragraph>
+        <Paragraph Type="Character"><Text>JERRY</Text></Paragraph>
+        <Paragraph Type="Parenthetical"><Text>(at once)</Text></Paragraph>
+        <Paragraph Type="Dialogue"><Text>Tea.</Text></Paragraph>
+      </DualDialogue>
+    </Paragraph>
+    <Paragraph Type="New Act"><Text>ACT TWO</Text></Paragraph>
+    <Paragraph Type="Shot"><Text>Close on the cups</Text></Paragraph>
+    <Paragraph Type="Transition"><Text>CUT TO:</Text></Paragraph>
+  </Content>
+  <TitlePage>
+    <Content>
+      <Paragraph Alignment="Center"><Text>Tom and Jerry</Text></Paragraph>
+      <Paragraph Alignment="Center"><Text></Text></Paragraph>
+      <Paragraph Alignment="Center"><Text>Screenplay by</Text></Paragraph>
+      <Paragraph Alignment="Center"><Text/></Paragraph>
+      <Paragraph Alignment="Center"><Text>Hanna Barbera</Text></Paragraph>
+      <Paragraph Alignment="Center"><Text/></Paragraph>
+      <Paragraph Alignment="Center"><Text>Based on the cartoons</Text></Paragraph>
+      <Paragraph Alignment="Center"><Text/></Paragraph>
+      <Paragraph Alignment="Right"><Text>Draft 2</Text></Paragraph>
+      <Paragraph Alignment="Left"><Text/></Paragraph>
+      <Paragraph Alignment="Left"><Text>MGM</Text></Paragraph>
+      <Paragraph Alignment="Left"><Text>Culver City</Text></Paragraph>
+    </Content>
+  </TitlePage>
+  <ElementSettings Type="Action"><FontSpec Font="Courier Final Draft"/></ElementSettings>
+</FinalDraft>`;
+
+  it("reads each paragraph as a line of its element, dual dialogue one speech after the other", () => {
+    expect(parseFdx(fdx).lines).toEqual([
+      L("scene", "INT. DINER - NIGHT"),
+      L("action", 'Tom & "Jerry" sit down.'),
+      L("character", "TOM"),
+      L("dialogue", "Coffee."),
+      L("character", "JERRY"),
+      L("parenthetical", "(at once)"),
+      L("dialogue", "Tea."),
+      L("action", "ACT TWO"),
+      L("shot", "Close on the cups"),
+      L("transition", "CUT TO:"),
+    ]);
+  });
+
+  it("reads its title page by where each line is", () => {
+    const r = parseFdx(fdx);
+    expect(r.title).toBe("Tom and Jerry");
+    expect(r.titlePage).toEqual({ credit: "Screenplay by", authors: "Hanna Barbera", source: "Based on the cartoons", draft: "Draft 2", contact: "MGM\nCulver City" });
+  });
+
+  it("gets back the script it exports, title page and all", () => {
+    const page = { ...emptyTitlePage(), authors: "Ruth Okafor\nLen Hale", source: "Based on a true story", draft: "First draft", contact: "ruth@example.com\n555 0100" };
+    const r = parseFdx(toFdx(sampleScript(), { title: "The Last Fare", page }));
+    expect(r.lines.map((l) => [l.type, l.text])).toEqual(printed(sampleScript()));
+    expect(r.title).toBe("THE LAST FARE");
+    expect(r.titlePage).toEqual(page);
+  });
+
+  it("keeps a heading's own numbers (its scene number is kept apart)", () => {
+    const r = parseFdx(toFdx([L("scene", "INT. APARTMENT 4B - DAY"), L("scene", "EXT. HIGHWAY 101")]));
+    expect(r.lines).toEqual([L("scene", "INT. APARTMENT 4B - DAY"), L("scene", "EXT. HIGHWAY 101")]);
+  });
+
+  it("says so when it isn't one", () => {
+    expect(() => parseFdx("<html><body>Hi</body></html>")).toThrow(ImportError);
+    expect(() => parseFdx("<FinalDraft><Content></Content></FinalDraft>")).toThrow("There's no script in it");
+  });
+});
+
+describe("text laid out as a screenplay", () => {
+  const pad = (n: number, t: string) => " ".repeat(n) + t;
+  const text = [
+    pad(30, "THE LAST FARE"),
+    "",
+    pad(31, "Written by"),
+    "",
+    pad(31, "Ruth Okafor"),
+    "",
+    "",
+    "Ruth Okafor",
+    "ruth@example.com",
+    "",
+    "",
+    "FADE IN:",
+    "",
+    "INT. TAXI - NIGHT",
+    "",
+    "Ruth drives the empty city, listening to voice notes on the",
+    "car's speaker.",
+    "",
+    pad(22, "RUTH"),
+    pad(16, "(to herself)"),
+    pad(10, "One more fare, then home."),
+    "",
+    pad(22, "AMA (O.S.)"),
+    pad(10, "Wait! Please wait. I need to get"),
+    pad(10, "to the coast tonight."),
+    pad(22, "(MORE)"),
+    "",
+    pad(59, "2."),
+    "",
+    pad(22, "AMA (CONT'D)"),
+    pad(10, "I can pay."),
+    "",
+    pad(53, "CUT TO:"),
+    "",
+    "12   EXT. MOTORWAY SERVICES - NIGHT   12",
+    "",
+    "CLOSE ON THE PUMP",
+    "",
+    "Petrol runs.",
+  ].join("\n");
+
+  it("is told from Fountain by its indents", () => {
+    expect(looksLaidOut(text)).toBe(true);
+    expect(looksLaidOut("INT. A - DAY\n\nHi.\n\nMAYA\nHello.")).toBe(false);
+  });
+
+  it("reads each element by how far in it starts, joining the lines it was wrapped onto, over page breaks too", () => {
+    expect(parseLaidOut(text).lines).toEqual([
+      L("action", "FADE IN:"),
+      L("scene", "INT. TAXI - NIGHT"),
+      L("action", "Ruth drives the empty city, listening to voice notes on the car's speaker."),
+      L("character", "RUTH"),
+      L("parenthetical", "(to herself)"),
+      L("dialogue", "One more fare, then home."),
+      L("character", "AMA (O.S.)"),
+      L("dialogue", "Wait! Please wait. I need to get to the coast tonight. I can pay."),
+      L("transition", "CUT TO:"),
+      L("scene", "EXT. MOTORWAY SERVICES - NIGHT"),
+      L("shot", "CLOSE ON THE PUMP"),
+      L("action", "Petrol runs."),
+    ]);
+  });
+
+  it("reads a title page at the top", () => {
+    const r = parseLaidOut(text);
+    expect(r.title).toBe("THE LAST FARE");
+    expect(r.titlePage).toEqual({ ...emptyTitlePage(), authors: "Ruth Okafor", contact: "Ruth Okafor\nruth@example.com" });
+  });
+
+  it("gets back the script from its printed pages, as copied out of a PDF", () => {
+    // Each printed row where it is on the page, page numbers and all.
+    const pages = paginate(sampleScript());
+    const rows = pages.flatMap((p, i) => [
+      ...(i > 0 ? [pad(PAGE.right - PAGE.left - `${i + 1}.`.length, `${i + 1}.`), ""] : []),
+      ...p.rows.map((r) => {
+        if (r.kind === "blank") return "";
+        const left = r.kind === "more" ? ELEMENT.character.left : ELEMENT[r.kind].left;
+        return r.kind === "transition" ? pad(PAGE.right - PAGE.left - r.text.length, r.text) : pad(left - PAGE.left, r.text);
+      }),
+      "",
+    ]);
+    const r = parseScriptFile("The Last Fare.txt", rows.join("\n"));
+    expect(printed(r.lines)).toEqual(printed(sampleScript()));
+  });
+});
+
+describe("any file", () => {
+  it("is read by its name, or what's in it", () => {
+    expect(parseScriptFile("a.fountain", "INT. A - DAY").lines).toEqual([L("scene", "INT. A - DAY")]);
+    expect(parseScriptFile("a.txt", '<?xml version="1.0"?>\n<FinalDraft><Content><Paragraph Type="Action"><Text>Hi.</Text></Paragraph></Content></FinalDraft>').lines).toEqual([
+      L("action", "Hi."),
+    ]);
+    expect(parseScriptFile("notes.txt", "INT. A - DAY\n\nMAYA\nHello.").lines).toEqual([L("scene", "INT. A - DAY"), L("character", "MAYA"), L("dialogue", "Hello.")]);
+  });
+
+  it("says what to do with files it can't read", () => {
+    expect(() => parseScriptFile("script.pdf", "%PDF-1.7")).toThrow(/PDFs can't be imported/);
+    expect(() => parseScriptFile("a.txt", "a\u0000b")).toThrow(ImportError);
+    expect(() => parseScriptFile("a.txt", "  \n\n")).toThrow("There's no script in it");
+  });
+
+  it("decodes UTF-8, UTF-16 and Windows text", () => {
+    expect(decodeText(new TextEncoder().encode("Café"))).toBe("Café");
+    expect(decodeText(new Uint8Array([0xff, 0xfe, 0x48, 0x00, 0x69, 0x00]))).toBe("Hi");
+    expect(decodeText(new Uint8Array([0x43, 0x61, 0x66, 0xe9]))).toBe("Café");
+  });
+});

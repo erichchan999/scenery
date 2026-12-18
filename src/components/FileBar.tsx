@@ -26,9 +26,9 @@ import {
 } from "../files";
 import { printBeatSheet, printScript } from "../print";
 import { exportScript } from "../exportScript";
-import { titleEditing } from "../dialogs";
+import { importScript } from "../importScript";
+import { titleEditing, titlePageOpen } from "../dialogs";
 import { composing } from "../dom";
-import { ThemeMenuItems } from "./ThemePicker";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
 const SAVE_AS_LABEL = downloadsOnly ? "Download a copy" : "Save As…";
@@ -37,7 +37,9 @@ export function FileMenu() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Set up and taken down as the menu opens and closes, not a frame later: a dialog opened
+  // from it would otherwise lose its first Esc to this one.
+  useLayoutEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
@@ -77,6 +79,9 @@ export function FileMenu() {
       </button>
       {open && (
         <div class="menu" role="menu">
+          <div class="menu-heading" aria-hidden="true">
+            Project
+          </div>
           {item("New project", "", newBoard)}
           {item("Open project…", "Ctrl+O", openBoard)}
           {downloadsOnly ? (
@@ -89,17 +94,24 @@ export function FileMenu() {
             </>
           )}
           <hr />
-          {tab.value === "script" ? (
-            <>
-              {item("Print or save as PDF…", "Ctrl+P", printScript)}
-              {item("Export to Final Draft (.fdx)…", "", () => exportScript("fdx"))}
-              {item("Export to Fountain (.fountain)…", "", () => exportScript("fountain"))}
-            </>
-          ) : (
-            item("Export…", "Ctrl+P", printBeatSheet)
-          )}
+          {/* The script's and the cards' own, both always there: Ctrl+P prints whichever tab is being worked in. */}
+          <div role="group" aria-labelledby="file-menu-script">
+            <div id="file-menu-script" class="menu-heading">
+              Script
+            </div>
+            {item("Import…", "", importScript)}
+            {item("Title page…", "", () => (titlePageOpen.value = true))}
+            {item("Print…", tab.value === "script" ? "Ctrl+P" : "", printScript)}
+            {item("Export as Final Draft…", "", () => exportScript("fdx"))}
+            {item("Export as Fountain…", "", () => exportScript("fountain"))}
+          </div>
           <hr />
-          <ThemeMenuItems />
+          <div role="group" aria-labelledby="file-menu-cards">
+            <div id="file-menu-cards" class="menu-heading">
+              Cards
+            </div>
+            {item("Print beat sheet…", tab.value === "cards" ? "Ctrl+P" : "", printBeatSheet)}
+          </div>
         </div>
       )}
     </div>
@@ -130,7 +142,7 @@ export function BoardTitle() {
   const title = board.value.title;
   if (!editing) {
     return (
-      <button type="button" class="board-title" title="Rename this project" onClick={() => setEditing(true)}>
+      <button type="button" class="board-title" title="Rename" onClick={() => setEditing(true)}>
         {title}
       </button>
     );
@@ -170,19 +182,8 @@ export function SaveStatus() {
   const state = saveState.value;
   const unsaved = state === "stopped" || (!(autoSave.value && name) && state !== "saved");
   const shown = name ?? (downloadsOnly ? "In this browser" : "No file yet");
-  const tip = name
-    ? `${name}. The project is also kept in this browser.`
-    : downloadsOnly
-      ? "Kept in this browser, which can't save into files on your disk. Ctrl+S downloads a copy as a file."
-      : "Kept in this browser. Ctrl+S saves it to a file.";
-  const dotTip =
-    state === "stopped"
-      ? "Not saved"
-      : name
-        ? "Not saved to the file yet (Ctrl+S to save)"
-        : downloadsOnly
-          ? "Changes not in a file yet (Ctrl+S downloads a copy)"
-          : "Not saved to a file yet (Ctrl+S to save)";
+  const tip = name ?? (downloadsOnly ? "Kept in this browser. Ctrl+S downloads a copy." : "Kept in this browser. Ctrl+S saves a file.");
+  const dotTip = state === "stopped" ? "Not saved" : name ? "Unsaved changes (Ctrl+S)" : "Not in a file yet (Ctrl+S)";
   return (
     <span class="file-status" data-state={state} data-kept={keepState.value}>
       <span class="file-name" title={tip}>
@@ -208,12 +209,12 @@ export function AutoSaveToggle() {
   const available = !downloadsOnly && fileName.value !== null;
   const on = !downloadsOnly && autoSave.value;
   const tip = downloadsOnly
-    ? "This browser can't write into files on your disk, so the project is kept in the browser. Ctrl+S downloads a copy."
+    ? "Not available in this browser"
     : !fileName.value
-      ? "Save the project to a file first (Ctrl+S); then Auto save keeps that file up to date."
+      ? "Save to a file first (Ctrl+S)"
       : on
-        ? "Changes save to the file by themselves"
-        : "Changes wait for Ctrl+S (the browser keeps them meanwhile)";
+        ? "Every change saves to the file"
+        : "Changes wait for Ctrl+S";
   return (
     <button
       type="button"

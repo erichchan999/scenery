@@ -35,12 +35,14 @@ test("Ctrl+P goes straight to Chrome's print preview with the beat sheet", async
   await expect(page.locator(".card.selected")).toHaveCount(1);
 });
 
-test("File → Export prints the beat sheet", async ({ app: page }) => {
+test("File → Cards → Print beat sheet prints it", async ({ app: page }) => {
   await stubPrint(page);
   await page.getByRole("button", { name: "File" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/New project/, /Open project/, /^SaveCtrl\+S$/, /Save As/, /Revert to saved/, /^Export…/]);
-  await page.getByRole("menuitem", { name: /Export/ }).click();
+  const item = page.getByRole("group", { name: "Cards" }).getByRole("menuitem", { name: /^Print beat sheet/ });
+  await expect(item).toHaveText("Print beat sheet…Ctrl+P");
+  await item.click();
   expect(await prints(page)).toBe(1);
+  await expect(page.locator("#print-root .print-beats")).toHaveCount(1);
 });
 
 test("with no scenes in the timeline, it says so instead of printing", async ({ app: page }) => {

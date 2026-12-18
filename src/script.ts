@@ -70,12 +70,16 @@ export const ELEMENT: Record<ElementType, ElementInfo> = {
 const SPEECH = new Set<ElementType>(["character", "parenthetical", "dialogue"]);
 
 /**
- * Blank lines before a line, given the line before it: none inside a speech
- * (a parenthetical or dialogue straight after its character, parenthetical or
- * dialogue), otherwise one; none at the very start.
+ * Blank lines before a line, given the line before it, as Final Draft's
+ * standard screenplay template has them: two before a scene heading or a
+ * shot, so each new scene stands apart; none inside a speech (a parenthetical
+ * or dialogue straight after its character, parenthetical or dialogue); one
+ * before anything else. None at the very start (nor, paginate.ts sees to it,
+ * at the top of a page).
  */
 export function spaceBefore(type: ElementType, previous: ElementType | null): number {
   if (previous === null) return 0;
+  if (type === "scene" || type === "shot") return 2;
   if ((type === "parenthetical" || type === "dialogue") && SPEECH.has(previous)) return 0;
   return 1;
 }
