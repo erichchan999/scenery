@@ -12,6 +12,7 @@ import { signal } from "@preact/signals";
 import {
   ELEMENT,
   ELEMENTS,
+  atLeft,
   caretAt,
   clampSel,
   comparePos,
@@ -52,6 +53,13 @@ export interface EditorOwner {
   selected(sel: Sel): void;
 }
 
+/** Where the text goes over to a new page: a line, a character of it (0 for its start), and how far down that page's text starts, in lines (em) from the top of the pages. */
+export interface PageBreak {
+  line: number;
+  at: number;
+  top: number;
+}
+
 /** Where a popup goes: just below a spot in the text, in window coordinates. */
 export interface PopupAt {
   x: number;
@@ -76,6 +84,20 @@ export const completion = signal<CompletionState | null>(null);
 /** A line's text as the page has it. */
 const textOf = (el: HTMLElement) => (el.textContent ?? "").replace(/ /g, " ");
 
+/** Where the character before or after `at` starts (a surrogate pair is one character). */
+function step(text: string, at: number, back: boolean): number {
+  const pair = (i: number) => /[\ud800-\udbff]/.test(text[i] ?? "") && /[\udc00-\udfff]/.test(text[i + 1] ?? "");
+  return back ? at - (at >= 2 && pair(at - 2) ? 2 : 1) : at + (pair(at) ? 2 : 1);
+}
+
+/** How much of a line's text comes before a node in it. */
+function textBefore(el: HTMLElement, node: Node): number {
+  const r = document.createRange();
+  r.setStart(el, 0);
+  r.setEndBefore(node);
+  return r.toString().length;
+}
+
 export class ScriptEditor {
   /** The lines as drawn. Between typing and the input event that follows it, the page is ahead of these. */
   lines: Script = [];
@@ -89,6 +111,10 @@ export class ScriptEditor {
   private readonly owner: EditorOwner;
   /** The selection last seen in the script, for when the keyboard is elsewhere. */
   private lastSel: Sel | null = null;
+  /** An input method is composing text: the page mustn't change under it. */
+  private composing = false;
+  /** The lines whose margins push them over to a new page. */
+  private pushed = new Set<HTMLElement>();
 
   constructor(holder: HTMLElement, owner: EditorOwner) {
     this.owner = owner;
@@ -103,6 +129,8 @@ export class ScriptEditor {
     holder.append(root);
     this.root = root;
 
+    root.addEventListener("compositionstart", () => (this.composing = true));
+    root.addEventListener("compositionend", () => (this.composing = false));
     root.addEventListener("keydown", this.onKeyDown);
     root.addEventListener("beforeinput", this.onBeforeInput);
     root.addEventListener("input", this.onInput);
@@ -192,17 +220,125 @@ export class ScriptEditor {
     return el;
   }
 
-  /** The automatic (CONT'D)s, drawn after the character's name. */
+  /** What the lines around a line decide: an automatic (CONT'D) after a character's name, a transition at the left margin. */
   private decorate() {
     const continued = continuedLines(this.lines);
+    const left = atLeft(this.lines);
     this.els.forEach((el, i) => {
       if (el.hasAttribute("data-contd") !== continued.has(i)) el.toggleAttribute("data-contd", continued.has(i));
+      if (el.hasAttribute("data-at-left") !== left.has(i)) el.toggleAttribute("data-at-left", left.has(i));
     });
   }
 
-  /** The line element of each line, for drawing the page breaks beside them. */
-  lineElement(i: number): HTMLElement | undefined {
-    return this.els[i];
+  // ---------- Pages ----------
+
+  /**
+   * Push the text down onto the pages, each break to its `top` (never up).
+   * At a line's start, the line's margin does it; inside a line, an empty
+   * block put in its text (which nothing reads: the line's text is the same).
+   * Returns where the text above each break ends, in lines (em) from the top
+   * of `origin`; null while an input method is composing.
+   */
+  layOutPages(breaks: readonly PageBreak[], origin: HTMLElement): number[] | null {
+    if (this.composing) return null;
+    // First, laid out as if there were no pages: the margins the stylesheet gives, the blocks empty.
+    for (const el of this.pushed) el.style.marginTop = "";
+    this.pushed.clear();
+    const inside = new Map<HTMLElement, number[]>();
+    for (const b of breaks) {
+      const el = this.els[b.line];
+      if (el && b.at > 0 && b.at < this.lines[b.line].text.length) inside.set(el, [...(inside.get(el) ?? []), b.at]);
+    }
+    const had = new Set(Array.from(this.root.querySelectorAll(".page-turn"), (t) => t.closest<HTMLElement>(".ln")));
+    const turns = new Map<string, HTMLElement>();
+    for (const el of new Set([...had, ...inside.keys()])) {
+      if (!el) continue;
+      const want = inside.get(el) ?? [];
+      let now = Array.from(el.querySelectorAll<HTMLElement>(".page-turn"));
+      if (now.length !== want.length || now.some((t, i) => textBefore(el, t) !== want[i])) {
+        now.forEach((t) => t.remove());
+        el.normalize();
+        now = want.map((at) => this.turnAt(el, at));
+      }
+      now.forEach((t, i) => {
+        t.style.height = "";
+        turns.set(`${this.els.indexOf(el)}:${want[i]}`, t);
+      });
+    }
+
+    const em = parseFloat(getComputedStyle(this.root).fontSize) || 16;
+    const top = origin.getBoundingClientRect().top;
+    const found = breaks.map((b) => {
+      const turn = turns.get(`${b.line}:${b.at}`);
+      if (turn) return { turn, end: (turn.getBoundingClientRect().top - top) / em, margin: 0 };
+      const el = this.els[b.line];
+      if (!el) return null;
+      const margin = (parseFloat(getComputedStyle(el).marginTop) || 0) / em;
+      return { el, end: (el.getBoundingClientRect().top - top) / em - margin, margin };
+    });
+
+    // A caret where a line now goes over to the next page is on that page: after the break.
+    const s = window.getSelection();
+    const at = s?.focusNode;
+    if (s?.isCollapsed && at instanceof Text && s.focusOffset === at.data.length && at.nextSibling instanceof HTMLElement && at.nextSibling.classList.contains("page-turn")) {
+      const next = at.nextSibling.nextSibling;
+      if (next instanceof Text) s.collapse(next, 0);
+    }
+
+    // Then each break pushed down to its page, everything after it going down with it.
+    let shift = 0;
+    return found.map((f, i) => {
+      if (!f) return NaN;
+      const end = f.end + shift;
+      const space = Math.max(0, breaks[i].top - end);
+      if (f.turn) f.turn.style.height = `${space}em`;
+      else {
+        f.el.style.marginTop = `${space}em`;
+        this.pushed.add(f.el);
+      }
+      shift += space - f.margin;
+      return end;
+    });
+  }
+
+  /** Put an empty block in a line's text, before its `at`th character. */
+  private turnAt(el: HTMLElement, at: number): HTMLElement {
+    const turn = document.createElement("span");
+    turn.className = "page-turn";
+    turn.contentEditable = "false";
+    let left = at;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+      if (left < t.data.length) {
+        const after = left > 0 ? t.splitText(left) : t;
+        after.before(turn);
+        return turn;
+      }
+      left -= t.data.length;
+    }
+    el.append(turn);
+    return turn;
+  }
+
+  /** Put the caret in the text nearest a point on the screen: a click on the page beside the text, or below it. */
+  selectNear(x: number, y: number) {
+    if (this.lines.length === 0) return;
+    const box = this.root.getBoundingClientRect();
+    const last = this.lines.length - 1;
+    let pos: Pos | null = y > box.bottom ? { line: last, offset: this.lines[last].text.length } : null;
+    if (!pos) {
+      const cx = Math.min(Math.max(x, box.left + 1), box.right - 1);
+      const cy = Math.min(Math.max(y, box.top + 1), box.bottom - 1);
+      const doc = document as Document & { caretRangeFromPoint?(x: number, y: number): Range | null };
+      if (typeof doc.caretPositionFromPoint === "function") {
+        const c = doc.caretPositionFromPoint(cx, cy);
+        pos = c && this.posOf(c.offsetNode, c.offset);
+      } else {
+        const r = doc.caretRangeFromPoint?.(cx, cy);
+        pos = r ? this.posOf(r.startContainer, r.startOffset) : null;
+      }
+    }
+    this.select(caretAt(pos?.line ?? last, pos?.offset ?? 0), false);
   }
 
   // ---------- Positions ----------
@@ -232,7 +368,9 @@ export class ScriptEditor {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let last: Text | null = null;
     for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
-      if (left <= t.data.length) return [t, left];
+      // Where the line goes over to the next page, the place is on that page: after the break.
+      const turns = left === t.data.length && t.nextSibling instanceof HTMLElement && t.nextSibling.classList.contains("page-turn");
+      if (left <= t.data.length && !turns) return [t, left];
       left -= t.data.length;
       last = t;
     }
@@ -476,6 +614,13 @@ export class ScriptEditor {
       const range = e.getTargetRanges()[0];
       const a = range && this.posOf(range.startContainer, range.startOffset);
       const b = range && this.posOf(range.endContainer, range.endOffset);
+      // Nothing of the text in the way, only where it goes over to a new page: the character past that goes.
+      if (a && b && comparePos(a, b) === 0) {
+        e.preventDefault();
+        const other = { line: start.line, offset: step(line.text, start.offset, backward) };
+        const r = backward ? replace(this.lines, other, start, "") : replace(this.lines, start, other, "");
+        return this.apply(r.lines, r.caret, `del:${start.line}`);
+      }
       if (!a || !b || (a.line === start.line && b.line === start.line && this.selectionInLines())) return; // the browser's own
       e.preventDefault();
       const [from, to] = comparePos(a, b) <= 0 ? [a, b] : [b, a];

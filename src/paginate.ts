@@ -10,13 +10,13 @@
 //   name again, with (CONT'D), over the rest; never straight after the name
 //   or a parenthetical. If it can't, it goes over whole.
 //
-// The editor shows where each page starts from the same layout, so its page
-// count is the printed one.
+// The editor lays its pages out from the same layout, so they're the printed ones.
 
 import {
   CONTINUED,
   ELEMENT,
   PAGE,
+  atLeft,
   continuedLines,
   inParens,
   isBlank,
@@ -75,13 +75,17 @@ export interface PrintRow {
 
 export interface Page {
   rows: PrintRow[];
-  /** Where in the script the page starts: a line, and a wrapped row of it. */
-  start: { line: number; row: number };
+  /** Where in the script the page starts: a line, and a character of its text (as typed). */
+  start: { line: number; at: number };
 }
 
 interface Block {
   line: number;
+  /** The line's text as typed. */
+  source: string;
   type: ElementType;
+  /** Where it's laid out: as its type, but a transition at the left margin as action. */
+  place: ElementType;
   /** As printed. */
   text: string;
   rows: WrappedRow[];
@@ -98,15 +102,13 @@ interface Part {
 const whole = (block: Block): Part => ({ block, offset: 0, rows: block.rows });
 
 /** The block's rows as printed lines. */
-const asPrinted = (b: Block, rows: WrappedRow[], kind: RowKind = b.type): PrintRow[] => rows.map((r) => ({ kind, text: r.text, line: b.line }));
+const asPrinted = (b: Block, rows: WrappedRow[], kind: RowKind = b.place): PrintRow[] => rows.map((r) => ({ kind, text: r.text, line: b.line }));
 
-/** Which of the block's own rows a character of its text is on. */
-function rowAt(b: Block, offset: number): number {
-  let row = 0;
-  b.rows.forEach((r, i) => {
-    if (r.at <= offset) row = i;
-  });
-  return row;
+/** Where in the line as typed a character of the block's text is (a parenthetical gains its bracket, and loses spaces before it). */
+function typedAt(b: Block, offset: number): number {
+  if (offset === 0) return 0;
+  const shift = b.type === "parenthetical" ? b.source.length - b.source.trimStart().length - (b.source.trim().startsWith("(") ? 0 : 1) : 0;
+  return Math.max(0, Math.min(b.source.length, offset + shift));
 }
 
 /**
@@ -116,7 +118,7 @@ function rowAt(b: Block, offset: number): number {
  */
 function sentenceBreaks(part: Part): { here: WrappedRow[]; next: number }[] {
   const text = part.block.text.slice(part.offset);
-  const width = ELEMENT[part.block.type].width;
+  const width = ELEMENT[part.block.place].width;
   const out: { here: WrappedRow[]; next: number }[] = [];
   for (const m of text.matchAll(/[.?!…]+["'”’)\]]*( +)(?=\S)/g)) {
     const end = m.index + m[0].length - m[1].length;
@@ -126,26 +128,28 @@ function sentenceBreaks(part: Part): { here: WrappedRow[]; next: number }[] {
 }
 
 function restOf(part: Part, next: number): Part {
-  return { block: part.block, offset: next, rows: wrap(part.block.text.slice(next), ELEMENT[part.block.type].width) };
+  return { block: part.block, offset: next, rows: wrap(part.block.text.slice(next), ELEMENT[part.block.place].width) };
 }
 
 /** Lay the script out on pages. An empty script has none. */
 export function paginate(lines: Script): Page[] {
   const continued = continuedLines(lines);
+  const left = atLeft(lines);
   const blocks: Block[] = [];
   let previous: ElementType | null = null;
   lines.forEach((line, i) => {
     if (isBlank(line)) return;
     let text = line.type === "parenthetical" ? inParens(line.text) : shown(line).trimEnd();
     if (line.type === "character" && continued.has(i)) text += ` ${CONTINUED}`;
-    blocks.push({ line: i, type: line.type, text, rows: wrap(text, ELEMENT[line.type].width), before: spaceBefore(line.type, previous) });
+    const place = left.has(i) ? "action" : line.type;
+    blocks.push({ line: i, source: line.text, type: line.type, place, text, rows: wrap(text, ELEMENT[place].width), before: spaceBefore(line.type, previous) });
     previous = line.type;
   });
 
   const pages: Page[] = [];
-  let page: Page = { rows: [], start: { line: 0, row: 0 } };
+  let page: Page = { rows: [], start: { line: 0, at: 0 } };
   const newPage = () => {
-    page = { rows: [], start: { line: 0, row: 0 } };
+    page = { rows: [], start: { line: 0, at: 0 } };
     pages.push(page);
   };
   newPage();
@@ -154,13 +158,13 @@ export function paginate(lines: Script): Page[] {
   /** Space taken by the blank lines before a block, here: none at the top of a page. */
   const gap = (b: Block, before = b.before) => (fresh() ? 0 : before);
 
-  function put(b: Block, rows: PrintRow[], from: { line: number; row: number }, before = b.before) {
+  function put(b: Block, rows: PrintRow[], from: Page["start"], before = b.before) {
     if (fresh()) page.start = from;
     else for (let n = 0; n < before; n++) page.rows.push({ kind: "blank", text: "", line: b.line });
     page.rows.push(...rows);
   }
   const putPart = (p: Part, before = p.block.before, rows = p.rows) =>
-    put(p.block, asPrinted(p.block, rows), { line: p.block.line, row: rowAt(p.block, p.offset) }, before);
+    put(p.block, asPrinted(p.block, rows), { line: p.block.line, at: typedAt(p.block, p.offset) }, before);
 
   /** Rows the next thing needs on this page to start here. */
   function startOf(index: number): number {
@@ -213,7 +217,7 @@ export function paginate(lines: Script): Page[] {
     for (;;) {
       const taken = gap(cue, before) + name.length;
       if (taken + rowsOf(parts) <= room()) {
-        if (first) put(cue, name, { line: cue.line, row: 0 }, before);
+        if (first) put(cue, name, { line: cue.line, at: 0 }, before);
         else page.rows.push(...name);
         parts.forEach((p) => putPart(p, 0));
         return;
@@ -245,13 +249,13 @@ export function paginate(lines: Script): Page[] {
       }
       if (!best && space <= 0) {
         // A name so long it fills the page by itself: no (MORE), just go on.
-        if (first) put(cue, name, { line: cue.line, row: 0 }, before);
+        if (first) put(cue, name, { line: cue.line, at: 0 }, before);
         else page.rows.push(...name);
         for (const p of parts) {
           p.rows.forEach((r, n) => {
             if (room() <= 0) {
               newPage();
-              page.start = { line: p.block.line, row: rowAt(p.block, p.offset + r.at) };
+              page.start = { line: p.block.line, at: typedAt(p.block, p.offset + r.at) };
             }
             page.rows.push(...asPrinted(p.block, p.rows.slice(n, n + 1)));
           });
@@ -269,14 +273,14 @@ export function paginate(lines: Script): Page[] {
             ? { index: k, here: [], next: parts.slice(k) }
             : { index: k, here: p.rows.slice(0, left), next: [restOf(p, p.offset + p.rows[left].at), ...parts.slice(k + 1)] };
       }
-      if (first) put(cue, name, { line: cue.line, row: 0 }, before);
+      if (first) put(cue, name, { line: cue.line, at: 0 }, before);
       else page.rows.push(...name);
       parts.slice(0, best.index).forEach((p) => putPart(p, 0));
       const split = parts[best.index];
       page.rows.push(...asPrinted(split.block, best.here), { kind: "more", text: "(MORE)", line: split.block.line });
       newPage();
       const resume = best.next[0];
-      page.start = { line: resume.block.line, row: rowAt(resume.block, resume.offset) };
+      page.start = { line: resume.block.line, at: typedAt(resume.block, resume.offset) };
       const again = /\(\s*CONT(?:'|’|\.|INU)/i.test(cue.text) ? cue.text : `${cue.text} ${CONTINUED}`;
       name = asPrinted(cue, wrap(again, ELEMENT.character.width));
       parts = best.next;
@@ -305,11 +309,11 @@ export function paginate(lines: Script): Page[] {
   return pages[0].rows.length ? pages : [];
 }
 
-/** The page (0-based) a place in the script is on. */
-export function pageAt(pages: readonly Page[], line: number, row = 0): number {
+/** The page (0-based) a place in the script (a line, and a character of it) is on. */
+export function pageAt(pages: readonly Page[], line: number, at = 0): number {
   let found = 0;
   pages.forEach((p, i) => {
-    if (p.start.line < line || (p.start.line === line && p.start.row <= row)) found = i;
+    if (p.start.line < line || (p.start.line === line && p.start.at <= at)) found = i;
   });
   return found;
 }

@@ -223,8 +223,10 @@ switch that off).
 - Side by side, a page too wide for its half is made just narrow enough,
   and follows the divider; given more room, it grows back, never past the
   zoom it had.
-- A dashed line across the page shows where each new page starts, with its
-  number in the margin (see Pages).
+- Every page shows whole, its full 11" down, a little apart from the next,
+  and the text goes over to the next page where the printout does (see
+  Pages). A click on the page beside the text, or below it, puts the caret
+  in the nearest place in the text.
 - The empty line the caret is on says in grey what it is ("Action",
   "Character"...), so you can see what you're about to type. A new project's
   script is one empty scene.
@@ -236,7 +238,7 @@ switch that off).
 | Character | 3.7" | Yes | Dialogue |
 | Parenthetical | 3.1", 2.5" wide, in brackets | No | Dialogue |
 | Dialogue | 2.5", 3.5" wide | No | Action |
-| Transition | Ending 1" from the right edge | Yes | Scene |
+| Transition | Ending 1" from the right edge; the one that opens the script, and FADE IN: (FADE UP:, OPEN ON:, OPEN IN:) anywhere, at 1.5" like action | Yes | Scene |
 | Shot | 1.5", 6" wide | Yes | Action |
 
 The space between them is Final Draft's standard template's: **two** blank
@@ -315,8 +317,7 @@ dialogue under it. Nothing above whatever starts a page.
     it;
   - a speech that doesn't fit breaks at the end of a sentence, with
     **(MORE)** under the part on the page and the name again, with
-    **(CONT'D)**, over the rest. These print; on screen, the page's dashed
-    line shows where the break falls.
+    **(CONT'D)**, over the rest. These show on the page, as they print.
 - Empty lines don't take up room on the page.
 - The page count is the printed one: the editor and the printout use the
   same layout.
@@ -338,6 +339,7 @@ marks the app's own choice.
 | Parenthetical at 3.1", 2.5" wide, in parentheses, under the name | [FD margins]; [Wikibooks] |
 | Dialogue at 2.5", 3.5" wide | [FD margins] |
 | Transition ending at the 1" right margin | [FD margins]. Capitals: in every source's examples, none states it |
+| The opening transition (FADE IN:) at the left margin | [Wikibooks] ("in the upper left hand corner of the first page"); [FD fade in] shows how. Other wordings that open a script (FADE UP:, OPEN ON:, OPEN IN:), and FADE IN: later on: none found, treated alike |
 | Shot at 1.5", in capitals | None found: placed like a scene heading |
 | Two blank lines before a scene heading or shot | [FD two lines], [FD transitions]. [Wikibooks] gives one, the older convention |
 | One blank line before action or a character | [Wikibooks] |
@@ -363,6 +365,7 @@ marks the app's own choice.
 [FD transitions]: https://kb.finaldraft.com/hc/en-us/articles/15575250899732-Should-there-be-two-blank-lines-between-transitions-and-scenes
 [FD breaks]: https://kb.finaldraft.com/hc/en-us/articles/15575343691284-I-don-t-want-dialogue-and-action-to-break-at-the-end-of-a-sentence-at-the-bottom-of-the-page
 [FD mores]: https://kb.finaldraft.com/hc/en-us/articles/44647566253588-Mores-and-Continueds-settings-in-Final-Draft-Writer
+[FD fade in]: https://kb.finaldraft.com/hc/en-us/articles/15575062973076-If-I-use-a-Transition-element-for-FADE-IN-how-can-I-set-it-to-be-on-the-left-hand-side
 [FD title page]: https://www.finaldraft.com/blog/tech-tips-title-page
 [StudioBinder]: https://www.studiobinder.com/blog/screenplay-margins/
 [Wikibooks]: https://en.wikibooks.org/wiki/Movie_Making_Manual/Writing/Screenplay_Format
@@ -533,14 +536,16 @@ For the **script**, File → Script has:
   laid out above, on US Letter; choose "Save as PDF" there for a PDF.
 - **Export as Final Draft…** (`.fdx`): Final Draft's own file format, which
   most screenwriting programs open too. Each line goes in as a paragraph of
-  its element, and the title page as Final Draft keeps one; Final Draft
-  lays out its own pages, spacing, (MORE) and (CONT'D).
+  its element (the opening transition as General, which Final Draft puts at
+  the left), and the title page as Final Draft keeps one; Final Draft lays
+  out its own pages, spacing, (MORE) and (CONT'D).
 - **Export as Fountain…** (`.fountain`): the plain-text screenplay format
   that many screenwriting programs open. Lines Fountain would take for
   something else are marked as what they are (`.` before a heading that
   doesn't start INT. or EXT., `!` before action that looks like a heading,
   `@` before a name it wouldn't know as one, `>` before a transition that
-  doesn't end in TO:), and the automatic (CONT'D)s are written in, since
+  doesn't end in TO:; the opening transition goes as action, at the left),
+  and the automatic (CONT'D)s are written in, since
   Fountain doesn't add them. The title page goes at the top as Fountain's
   keys (Title, Credit, Author, Source, Draft date, Contact).
 - Chrome shows its Save dialog, suggesting the project's title

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  atLeft,
   spaceBefore,
   continuedLines,
   cycleElement,
@@ -301,5 +302,19 @@ describe("reading and writing", () => {
     expect(css).toContain('.s [data-type="dialogue"] { margin-left: 10ch; width: 35ch; }');
     expect(css).toContain('.s [data-type="transition"] { margin-left: 30ch; width: 30ch; text-align: right; text-transform: uppercase; }');
     expect(elementStyles(".p", true)).toContain('.p [data-type="more"] { margin-left: 37ch; }');
+  });
+});
+
+describe("atLeft", () => {
+  const T = (text: string) => ({ type: "transition" as const, text });
+  const A = (text: string) => ({ type: "action" as const, text });
+  it("puts the transition that opens the script at the left margin, whatever it says", () => {
+    expect([...atLeft([T("OPEN IN:"), A("Dark."), T("CUT TO:")])]).toEqual([0]);
+    expect([...atLeft([A(""), T("Fade up:"), A("Dark.")])]).toEqual([1]);
+    expect([...atLeft([T(""), A("Dark.")])]).toEqual([0]);
+  });
+  it("and FADE IN:, OPEN ON: and the like wherever they are; other transitions stay at the right", () => {
+    expect([...atLeft([A("Dark."), T("FADE OUT."), T("FADE IN:"), T("open on:"), T("CUT TO:"), T("FADE TO BLACK.")])]).toEqual([2, 3]);
+    expect([...atLeft([A("Dark."), T("CUT TO:")])]).toEqual([]);
   });
 });

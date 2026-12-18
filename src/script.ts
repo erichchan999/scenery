@@ -84,6 +84,26 @@ export function spaceBefore(type: ElementType, previous: ElementType | null): nu
   return 1;
 }
 
+/** What opens a script, or a sequence after a FADE OUT. */
+const OPENING = /^\s*(fade (in|up)|open(ing)? (in|on))\b/i;
+
+/**
+ * The transitions that sit at the left margin, where action goes: the one
+ * that opens the script, whatever it says, and FADE IN: (or FADE UP:, OPEN
+ * ON:, OPEN IN:) wherever it is. "Screenplays traditionally start with FADE
+ * IN in the upper left hand corner of the first page" (Wikibooks, Screenplay
+ * Format); Final Draft's help shows how to put it there.
+ */
+export function atLeft(lines: Script): Set<number> {
+  const out = new Set<number>();
+  // The first line with anything in it, or a transition before that still being typed.
+  const first = lines.findIndex((l) => !isBlank(l) || l.type === "transition");
+  lines.forEach((l, i) => {
+    if (l.type === "transition" && (i === first || OPENING.test(l.text))) out.add(i);
+  });
+  return out;
+}
+
 /** A line's text as it's shown and printed (capitals where the element calls for them). */
 export const shown = (line: ScriptLine) => (ELEMENT[line.type].caps ? line.text.toUpperCase() : line.text);
 
@@ -400,5 +420,7 @@ export function elementStyles(scope: string, print = false): string {
     return `${scope} [data-type="${type}"] { ${r.join("; ")}; }`;
   });
   if (print) rules.push(`${scope} [data-type="more"] { margin-left: ${ELEMENT.character.left}ch; }`);
+  // A transition at the left margin where action goes (printed, its rows are laid out as action's already).
+  else rules.push(`${scope} [data-type="transition"][data-at-left] { margin-left: ${ELEMENT.action.left - offset}ch; width: ${ELEMENT.action.width}ch; text-align: left; }`);
   return rules.join("\n");
 }

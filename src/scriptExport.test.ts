@@ -43,6 +43,12 @@ describe("Final Draft (.fdx)", () => {
     expect(fdx.match(/<Paragraph/g)).toHaveLength(1);
   });
 
+  it("writes the opening transition as General, which Final Draft puts at the left margin", () => {
+    const fdx = toFdx([L("transition", "open in:"), L("scene", "INT. DINER - DAY"), L("transition", "cut to:")]);
+    expect(fdx).toContain('<Paragraph Type="General">\n      <Text>OPEN IN:</Text>');
+    expect(fdx).toContain('<Paragraph Type="Transition">\n      <Text>CUT TO:</Text>');
+  });
+
   it("leaves the automatic (CONT'D) to Final Draft", () => {
     expect(toFdx([L("character", "MAYA"), L("dialogue", "A."), L("character", "MAYA"), L("dialogue", "B.")])).not.toContain("CONT");
   });
@@ -70,6 +76,10 @@ describe("Fountain (.fountain)", () => {
   it("marks action that Fountain would read as something else", () => {
     const text = toFountain([L("action", "Title: not a title page"), L("action", "INT. looks like a heading"), L("action", "WE HEAR IT. CUT TO:"), L("action", "> not a transition"), L("action", "Fine as it is.")]);
     expect(text).toBe("!Title: not a title page\n\n!INT. looks like a heading\n\n!WE HEAR IT. CUT TO:\n\n!> not a transition\n\nFine as it is.\n");
+  });
+
+  it("writes the opening transition as action, at the left margin", () => {
+    expect(toFountain([L("transition", "fade in:"), L("scene", "INT. DINER - DAY"), L("transition", "cut to:")])).toBe("FADE IN:\n\nINT. DINER - DAY\n\nCUT TO:\n");
   });
 
   it("writes markup characters as themselves", () => {

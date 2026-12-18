@@ -149,6 +149,25 @@ test.describe("writing", () => {
     await expect(line(page, 6)).toHaveCSS("text-align", "right");
   });
 
+  test("the transition that opens the script sits at the left margin, whatever it says; the others at the right", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+6");
+    await page.keyboard.type("open in:");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("INT. DINER - NIGHT");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Rain.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Alt+6");
+    await page.keyboard.type("cut to:");
+    await page.keyboard.press("Escape");
+    expect((await lines(page)).map(([type]) => type)).toEqual(["transition", "scene", "action", "transition"]);
+    await expect(line(page, 0)).toHaveCSS("text-align", "left");
+    expect((await line(page, 0).boundingBox())!.x).toBe((await line(page, 2).boundingBox())!.x);
+    await expect(line(page, 3)).toHaveCSS("text-align", "right");
+  });
+
   test("the element picker: a letter chooses; Esc closes it; any other key closes it and types", async ({ app: page }) => {
     await blankScript(page);
     await page.keyboard.type("INT. A");
@@ -372,19 +391,104 @@ test.describe("pages", () => {
     await expect(page.locator(".file-status")).toHaveText("Long.scenery");
   }
 
-  test("shows where each page starts, and the page the caret's on", async ({ app: page }) => {
+  /** Every line of text on the screen: its page, and its row on that page (as a number of lines from the page's top). */
+  const rowsOnPages = (page: Page) =>
+    page.locator(".script-sheet").evaluate((sheet) => {
+      const em = parseFloat(getComputedStyle(sheet).fontSize);
+      const tops = Array.from(sheet.querySelectorAll(".screen-page"), (p) => p.getBoundingClientRect().top);
+      const out: { page: number; row: number; text: string }[] = [];
+      const walker = document.createTreeWalker(sheet.querySelector(".script-text")!, NodeFilter.SHOW_TEXT);
+      for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+        const r = document.createRange();
+        r.selectNodeContents(t);
+        // A row's glyphs stand a little taller than its line: their middle is the line's.
+        for (const b of r.getClientRects()) {
+          const mid = (b.top + b.bottom) / 2;
+          const page = tops.filter((top) => top <= mid).length - 1;
+          out.push({ page, row: (mid - tops[page]) / em - 0.5, text: t.data });
+        }
+      }
+      return out;
+    });
+
+  test("shows each page whole, a little apart, and the page the caret's on", async ({ app: page }) => {
     await openLong(page);
     await expect(page.locator(".script-pages")).toHaveText(/^Page 1 of (\d+)$/);
     const count = Number((await page.locator(".script-pages").textContent())!.match(/of (\d+)/)![1]);
     expect(count).toBeGreaterThan(3);
-    await expect(page.locator(".page-mark")).toHaveCount(count - 1);
-    await expect(page.locator(".page-mark").first()).toHaveText("2.");
+    const sheets = page.locator(".screen-page");
+    await expect(sheets).toHaveCount(count);
+    // Letter size, numbered from the second page on, with a small gap between.
+    const [first, second] = [(await sheets.nth(0).boundingBox())!, (await sheets.nth(1).boundingBox())!];
+    expect(first.height / first.width).toBeCloseTo(11 / 8.5, 2);
+    expect(second.y - (first.y + first.height)).toBeGreaterThan(4);
+    expect(second.y - (first.y + first.height)).toBeLessThan(20);
+    await expect(sheets.nth(0).locator(".page-number")).toHaveCount(0);
+    await expect(sheets.nth(1).locator(".page-number")).toHaveText("2.");
+    // The last page as tall as the others, however little is on it.
+    const last = (await sheets.nth(count - 1).boundingBox())!;
+    expect(last.height).toBeCloseTo(first.height, 0);
+    // Every line of text inside its page's margins (54 lines, from the seventh), and on its grid.
+    for (const r of await rowsOnPages(page)) {
+      expect(r.row).toBeGreaterThan(6 - 0.05);
+      expect(r.row).toBeLessThan(59 + 0.05);
+      expect(Math.abs(r.row - Math.round(r.row))).toBeLessThan(0.05);
+    }
     await page.keyboard.press("Control+End");
     await expect(page.locator(".script-pages")).toHaveText(`Page ${count} of ${count}`);
-    // A page mark sits between lines, never across one.
-    const marks = await page.locator(".page-mark").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-    const rows = await page.locator(".script-text .ln").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
-    for (const y of marks) expect(rows.some((r) => y > r.top + 1 && y < r.bottom - 1 && r.height < 20)).toBe(false);
+  });
+
+  test("goes over to the next page where the printed page does: inside a speech, with (MORE) and (CONT'D)", async ({ app: page }) => {
+    const sentences = Array.from({ length: 10 }, (_, i) => `Line ${i + 1} of what she says.`).join(" ");
+    const script = [...Array.from({ length: 25 }, (_, i) => L("action", `Line ${i + 1}.`)), L("character", "maya"), L("dialogue", sentences)];
+    await writeFile(page, "Speech.scenery", serialize({ ...sampleBoard(), script }, { ...DEFAULT_VIEW, tab: "script" }));
+    await controls(page, { open: "Speech.scenery" });
+    await page.keyboard.press("Control+o");
+    await expect(page.locator(".file-status")).toHaveText("Speech.scenery");
+
+    await expect(page.locator(".page-aside")).toHaveText(["(MORE)", "MAYA (CONT'D)"]);
+    const rows = await rowsOnPages(page);
+    // Page one ends with the speech's first lines, and (MORE) under them; page two goes on after the name.
+    const at = (start: string) =>
+      [...new Set(rows.filter((r) => r.text.startsWith(start)).map((r) => `${r.page},${Math.round(r.row)}`))].map((s) => s.split(",").map(Number));
+    expect(at("Line 1 of")).toEqual([
+      [0, 57],
+      [0, 58],
+    ]);
+    const rest = at("Line 3 of");
+    expect(rest.length).toBeGreaterThan(3);
+    expect(rest).toEqual(rest.map((_, i) => [1, 7 + i]));
+    const asides = await page.locator(".page-aside").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    const tops = await page.locator(".screen-page").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    const em = await page.locator(".script-sheet").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect((asides[0] - tops[0]) / em).toBeCloseTo(59, 1);
+    expect((asides[1] - tops[1]) / em).toBeCloseTo(6, 1);
+
+    // Backspace where the speech goes over takes the space before it, as anywhere else.
+    await page.locator(".page-turn").evaluate((turn) => getSelection()!.collapse(turn.nextSibling!, 0));
+    await page.keyboard.press("Backspace");
+    expect((await lines(page))[26][1]).toContain("says.Line 3 of");
+    await page.keyboard.press("Control+z");
+    expect((await lines(page))[26][1]).toBe(sentences);
+    // The caret goes back to where it was: at the top of page two, not the end of page one.
+    expect(await page.evaluate(() => getSelection()!.focusNode!.previousSibling?.nodeName)).toBe("SPAN");
+    await expect(page.locator(".script-toolbar .script-pages")).toHaveText(/^Page 2 of/);
+  });
+
+  test("a click on the page beside the text or below it puts the caret in the text", async ({ app: page }) => {
+    await openScript(page);
+    await page.locator(".script-scroll").evaluate((s) => (s.scrollTop = s.scrollHeight));
+    const view = (await page.locator(".script-scroll").boundingBox())!;
+    const sheet = (await page.locator(".screen-page").last().boundingBox())!;
+    await page.mouse.click(sheet.x + sheet.width / 2, Math.min(sheet.y + sheet.height, view.y + view.height) - 40);
+    await expect(editor(page)).toBeFocused();
+    const n = sampleScript().length;
+    expect(await page.evaluate(() => getSelection()!.focusNode!.parentElement!.closest(".ln")!.textContent)).toBe(sampleScript()[n - 1].text.toUpperCase());
+    // Beside a line, in the margin: that line.
+    await line(page, 1).scrollIntoViewIfNeeded();
+    const heading = (await line(page, 1).boundingBox())!;
+    await page.mouse.click(heading.x - 40, heading.y + heading.height / 2);
+    expect(await page.evaluate(() => getSelection()!.focusNode!.parentElement!.closest(".ln")!.textContent)).toBe("INT. TAXI - NIGHT");
   });
 
   test("Ctrl+wheel zooms the page; Ctrl+0 goes back to 100%", async ({ app: page }) => {
@@ -416,6 +520,16 @@ test.describe("pages", () => {
     await expect(page.locator("#print-root .script-page").first().locator(".page-number")).toHaveCount(0);
     await expect(page.locator("#print-root .script-page").nth(1).locator(".page-number")).toHaveText("2.");
     await expect(page.locator("#print-root .script-page").first().locator(".row").first()).toHaveText("INT. ROOM 1 - DAY");
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  });
+
+  test("FADE IN: prints at the left margin, where action goes", async ({ app: page }) => {
+    await openScript(page);
+    await page.evaluate(() => (window.print = () => {}));
+    await page.keyboard.press("Control+p");
+    const first = page.locator("#print-root .script-page .row").first();
+    await expect(first).toHaveText("FADE IN:");
+    await expect(first).toHaveAttribute("data-type", "action");
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   });
 

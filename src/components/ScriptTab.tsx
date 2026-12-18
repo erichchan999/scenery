@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { board, editScript, groups, redo, scriptCaretRequest, scriptSel, scriptZoom, tab, undo } from "../store";
-import { ELEMENT, ELEMENTS, caretAt, clampSel, type ElementType, type Script } from "../script";
+import { ELEMENT, ELEMENTS, PAGE, caretAt, clampSel, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { pageAt, paginate, type Page } from "../paginate";
 import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
@@ -92,57 +92,78 @@ function refit() {
 /** The keyboard is going from tab to tab (← →): it stays there rather than coming into the script. */
 const onTabs = () => document.activeElement?.matches('[role="tab"]:focus-visible') ?? false;
 
-/**
- * The script's pages, worked out again a moment after typing stops (it's
- * quick, but there's no need to on every key).
- */
-function usePages(script: Script): Page[] {
-  const [pages, setPages] = useState<{ script: Script; pages: Page[] }>(() => ({ script, pages: paginate(script) }));
-  useEffect(() => {
-    if (pages.script === script) return;
-    const t = setTimeout(() => setPages({ script, pages: paginate(script) }), 150);
-    return () => clearTimeout(t);
-  }, [script]);
-  return pages.pages;
-}
+/** The space between pages on screen, and from one page's top to the next, in lines (em). */
+const PAGE_GAP = 0.75;
+const PAGE_STEP = PAGE.rows + PAGE_GAP;
 
-interface Mark {
+/** Printed on a page but not typed: (MORE) under a speech the page breaks, and the name again over the rest. */
+interface Aside {
+  /** In lines (em) from the top of the pages. */
   top: number;
-  page: number;
+  text: string;
 }
 
-/** Where each new page starts beside the text: a line across the page, its number in the margin. */
-function useMarks(pages: Page[], zoom: number): Mark[] {
-  const [marks, setMarks] = useState<Mark[]>([]);
+/** The rows at the top of a page that give again the name of a character whose speech went over to it. */
+function nameAgain(p: Page) {
+  const n = p.rows.findIndex((r) => r.kind !== "character" || r.line === p.start.line);
+  return p.rows.slice(0, n < 0 ? p.rows.length : n);
+}
+
+/** Scroll the caret into sight, if it's out of it. */
+function keepCaretInSight(scroller: HTMLElement) {
+  const s = window.getSelection();
+  if (!s?.focusNode) return;
+  const at = document.createRange();
+  at.setStart(s.focusNode, s.focusOffset);
+  const line = (s.focusNode instanceof Element ? s.focusNode : s.focusNode.parentElement)?.closest(".ln");
+  const rect = at.getClientRects()[0] ?? line?.getBoundingClientRect();
+  if (!rect) return;
+  const view = scroller.getBoundingClientRect();
+  if (rect.top < view.top) scroller.scrollTop -= view.top - rect.top + rect.height;
+  else if (rect.bottom > view.bottom) scroller.scrollTop += rect.bottom - view.bottom + rect.height;
+}
+
+/**
+ * The text pushed down onto its pages where each one starts (and again
+ * when it's laid out anew: a font arriving, the zoom), and what's printed
+ * on them that isn't typed.
+ */
+function usePageLayout(pages: Page[], sheet: { current: HTMLElement | null }, scroller: { current: HTMLElement | null }): Aside[] {
+  const [asides, setAsides] = useState<Aside[]>([]);
   useLayoutEffect(() => {
     const ed = editor;
-    if (!ed) return;
-    const measure = () => {
-      const rowHeight = parseFloat(getComputedStyle(ed.root).lineHeight) || 16;
-      const next: Mark[] = [];
+    const origin = sheet.current;
+    if (!ed || !origin) return;
+    let height = -1;
+    const layOut = () => {
+      const breaks = pages.slice(1).map((p, k) => ({ line: p.start.line, at: p.start.at, top: (k + 1) * PAGE_STEP + PAGE.top + nameAgain(p).length }));
+      const ends = ed.layOutPages(breaks, origin);
+      if (!ends) return;
+      height = ed.root.offsetHeight;
+      const next: Aside[] = [];
       pages.forEach((p, i) => {
-        if (i === 0) return;
-        const el = ed.lineElement(p.start.line);
-        if (!el) return;
-        const top = p.start.row > 0 ? el.offsetTop + p.start.row * rowHeight : el.offsetTop - (parseFloat(getComputedStyle(el).marginTop) || 0) / 2;
-        next.push({ top: Math.round(top), page: i + 1 });
+        if (i > 0) nameAgain(p).forEach((r, j) => next.push({ top: i * PAGE_STEP + PAGE.top + j, text: r.text }));
+        if (p.rows.at(-1)?.kind === "more" && i < ends.length) next.push({ top: ends[i], text: "(MORE)" });
       });
-      setMarks((old) => (old.length === next.length && old.every((m, i) => m.top === next[i].top && m.page === next[i].page) ? old : next));
+      setAsides((old) => (old.length === next.length && old.every((a, i) => Math.abs(a.top - next[i].top) < 0.01 && a.text === next[i].text) ? old : next));
     };
-    measure();
-    const ro = new ResizeObserver(measure);
+    layOut();
+    // Typing that took the caret over to the next page.
+    if (document.activeElement === ed.root && scroller.current) keepCaretInSight(scroller.current);
+    const ro = new ResizeObserver(() => ed.root.offsetHeight !== height && layOut());
     ro.observe(ed.root);
     return () => ro.disconnect();
-  }, [pages, zoom]);
-  return marks;
+  }, [pages]);
+  return asides;
 }
 
 export function ScriptTab() {
   const holder = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const script = board.value.script;
   const zoom = scriptZoom.value;
-  const pages = usePages(script);
+  const pages = useMemo(() => paginate(script), [script]);
 
   // First, so the editor is there for what's measured beside it.
   useLayoutEffect(() => {
@@ -161,7 +182,6 @@ export function ScriptTab() {
       if (editor === ed) editor = null;
     };
   }, []);
-  const marks = useMarks(pages, zoom);
 
   // Made the side being worked in, or the tabs moved about while it is (its tab dragged, Ctrl+\):
   // the keyboard comes here, the caret where it was. A click in the script puts the caret where
@@ -203,6 +223,17 @@ export function ScriptTab() {
     editor.select(clampSel(editor.lines, request.sel ?? scriptSel.peek() ?? caretAt(0, 0)));
   }, [request]);
 
+  // Last, once the lines are drawn.
+  const asides = usePageLayout(pages, sheet, scroller);
+  const count = Math.max(1, pages.length);
+
+  // A click on the page beside the text, or below it: the caret goes to the nearest place in it.
+  const onSheetDown = (e: MouseEvent) => {
+    if (e.button !== 0 || !editor || editor.root.contains(e.target as Node)) return;
+    e.preventDefault();
+    editor.selectNear(e.clientX, e.clientY);
+  };
+
   const onWheel = (e: WheelEvent) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
@@ -227,15 +258,25 @@ export function ScriptTab() {
     <div class="script-pane" onDragOver={onDragOver} onDrop={onDrop}>
       <ScriptToolbar pages={pages} />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => editor?.reposition()}>
-        <div class="script-sheet" style={{ "--script-zoom": String(zoom) }}>
-          <div ref={holder} class="script-holder" />
-          <div class="page-marks" aria-hidden="true">
-            {marks.map((m) => (
-              <div key={m.page} class="page-mark" style={{ top: `${m.top}px` }}>
-                <span>{m.page}.</span>
+        <div
+          ref={sheet}
+          class="script-sheet"
+          style={{ "--script-zoom": String(zoom), minHeight: `${count * PAGE_STEP - PAGE_GAP}em` }}
+          onMouseDown={onSheetDown}
+        >
+          <div class="screen-pages" aria-hidden="true">
+            {Array.from({ length: count }, (_, i) => (
+              <div key={i} class="screen-page" style={{ top: `${i * PAGE_STEP}em` }}>
+                {i > 0 && <span class="page-number">{i + 1}.</span>}
+              </div>
+            ))}
+            {asides.map((a, i) => (
+              <div key={i} class="page-aside" style={{ top: `${a.top}em`, left: `${ELEMENT.character.left}ch` }}>
+                {a.text}
               </div>
             ))}
           </div>
+          <div ref={holder} class="script-holder" />
         </div>
       </div>
       <ElementPicker />
@@ -249,7 +290,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
   const sel = scriptSel.value;
   const line = sel ? Math.min(sel.focus.line, lines.length - 1) : 0;
   const current = lines[line]?.type;
-  const page = pages.length ? pageAt(pages, line) + 1 : 1;
+  const page = pages.length ? pageAt(pages, line, sel?.focus.offset) + 1 : 1;
   return (
     <div class="script-toolbar">
       <div class="elements" role="toolbar" aria-label="Elements">

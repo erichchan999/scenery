@@ -2,7 +2,7 @@
 // open: Final Draft (.fdx), the industry's own, and Fountain (.fountain),
 // the open plain-text one. See SCOPE.md, "Print and export".
 
-import { CONTINUED, PAGE, continuedLines, inParens, isBlank, shown, type ScriptLine, type Script } from "./script";
+import { CONTINUED, PAGE, atLeft, continuedLines, inParens, isBlank, shown, type ScriptLine, type Script } from "./script";
 import { DEFAULT_CREDIT, hasTitlePage, type TitlePage } from "./model";
 import { TITLE_ROW, fieldLines, titlePageText } from "./titlePage";
 
@@ -71,11 +71,14 @@ function fdxTitlePage({ title, page }: Front): string[] {
  * (CONT'D)s and (MORE)s, so the automatic ones aren't written in.
  */
 export function toFdx(lines: Script, front?: Front): string {
+  const left = atLeft(lines);
   const paragraphs = lines
-    .filter((l) => !isBlank(l))
-    .map((l) => {
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => !isBlank(l))
+    .map(({ l, i }) => {
       const text = l.type === "parenthetical" ? inParens(l.text) : shown(l).trim();
-      return `    <Paragraph Type="${FDX_TYPE[l.type]}">\n      <Text>${xml(text)}</Text>\n    </Paragraph>`;
+      // A transition at the left margin as a General paragraph, which Final Draft puts there.
+      return `    <Paragraph Type="${left.has(i) ? "General" : FDX_TYPE[l.type]}">\n      <Text>${xml(text)}</Text>\n    </Paragraph>`;
     });
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>',
@@ -139,6 +142,7 @@ function fountainTitlePage({ title, page }: Front): string {
 export function toFountain(lines: Script, front?: Front): string {
   const titled = !!front && hasTitlePage(front.page);
   const continued = continuedLines(lines);
+  const left = atLeft(lines);
   const blocks: string[] = [];
   let speech: string[] | null = null; // the speech being written, if any
   let lastInSpeech: ScriptLine["type"] | null = null;
@@ -170,6 +174,11 @@ export function toFountain(lines: Script, front?: Front): string {
         action(text);
         break;
       case "transition":
+        // At the left margin as action (Fountain's transitions are at the right).
+        if (left.has(i)) {
+          action(text);
+          break;
+        }
         end();
         blocks.push(isCaps(text) && /TO:$/.test(text) ? text : `> ${text}`);
         break;

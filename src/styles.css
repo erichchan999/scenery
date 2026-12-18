@@ -795,22 +795,26 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* Side by side, every pixel across goes to the page. */
 .view.split .script-scroll { padding-left: 8px; padding-right: 8px; }
 
-/* The page, in its real proportions: 8.5in across (85 characters of 12pt
-   Courier), 1.5in in on the left, 1in on the right and at the top. A line is
-   12pt high, six to the inch, as on paper. Where each element sits on it is
-   set from script.ts (main.tsx puts it in the page). */
+/* The pages, in their real proportions: 8.5in across (85 characters of 12pt
+   Courier) and 11in down, the text 1.5in in on the left, 1in on the right and
+   at the top. A line is 12pt high, six to the inch, as on paper. Where each
+   element sits is set from script.ts (main.tsx puts it in the page); where
+   each page starts, from paginate.ts (ScriptTab pushes the text down onto
+   the next page there). */
 .script-sheet {
   position: relative;
   width: 85ch;
-  min-height: 66em;
   margin: 0 auto;
-  padding: 6em 10ch 6em 15ch;
+  padding: 6em 10ch 0 15ch;
   font: calc(12pt * var(--script-zoom, 1)) / 1 var(--font-script);
   color: var(--page-text);
-  background: var(--page);
-  box-shadow: var(--page-shadow);
   cursor: text;
 }
+.screen-pages { position: absolute; inset: 0; pointer-events: none; }
+.screen-page { position: absolute; left: 0; width: 100%; height: 66em; background: var(--page); box-shadow: var(--page-shadow); }
+.screen-page .page-number { position: absolute; top: 3em; right: 10ch; }
+.page-aside { position: absolute; white-space: pre; }
+.script-holder { position: relative; }
 .script-text { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--page-text); }
 .script-text .ln { position: relative; min-height: 1em; }
 .script-text .ln + .ln { margin-top: 1em; }
@@ -819,6 +823,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* No blank line inside a speech: between a character's name, parentheticals and dialogue. */
 .script-text .ln:is([data-type="character"], [data-type="parenthetical"], [data-type="dialogue"]) + .ln:is([data-type="parenthetical"], [data-type="dialogue"]) { margin-top: 0; }
 .script-text .ln[data-contd]::after { content: " (CONT'D)"; }
+/* Where a line goes over to the next page: an empty block as tall as the space to there. */
+.script-text .page-turn { display: block; height: 0; }
 /* An empty line says what it is: the one being typed in, or a new script's first. */
 .script-text:focus .ln.empty.current::before,
 .script-text .ln.empty:only-child::before {
@@ -829,11 +835,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   text-transform: none;
   pointer-events: none;
 }
-.script-text .ln.empty[data-type="transition"]::before { left: auto; right: 0; }
-
-.page-marks { position: absolute; inset: 0; pointer-events: none; }
-.page-mark { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--page-line); }
-.page-mark span { position: absolute; right: 2ch; top: 0.3em; color: var(--page-muted); font-size: 0.85em; }
+.script-text .ln.empty[data-type="transition"]:not([data-at-left])::before { left: auto; right: 0; }
 
 .script-popup {
   position: fixed;

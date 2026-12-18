@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { ImportError, decodeText, looksLaidOut, parseFdx, parseFountain, parseLaidOut, parseScriptFile } from "./scriptImport";
 import { toFdx, toFountain } from "./scriptExport";
-import { ELEMENT, PAGE, inParens, shown, type ElementType, type ScriptLine } from "./script";
+import { ELEMENT, PAGE, atLeft, inParens, shown, type ElementType, type ScriptLine } from "./script";
 import { paginate } from "./paginate";
 import { sampleScript } from "./sample";
 import { emptyTitlePage } from "./model";
 
 const L = (type: ElementType, text: string): ScriptLine => ({ type, text });
 
-/** Lines as they print: capitals, brackets, and no (CONT'D) (the script adds its own). */
-const printed = (lines: ScriptLine[]) =>
-  lines
-    .filter((l) => l.text.trim())
-    .map((l) => [l.type, (l.type === "parenthetical" ? inParens(l.text) : shown(l)).replace(/ \(CONT'D\)$/, "")]);
+/**
+ * Lines as they print: capitals, brackets, and no (CONT'D) (the script adds
+ * its own); a transition at the left margin as action (as it comes back).
+ */
+const printed = (lines: ScriptLine[]) => {
+  const left = atLeft(lines);
+  return lines.flatMap((l, i) =>
+    l.text.trim() ? [[left.has(i) ? "action" : l.type, (l.type === "parenthetical" ? inParens(l.text) : shown(l)).replace(/ \(CONT'D\)$/, "")]] : [],
+  );
+};
 
 describe("Fountain", () => {
   const fountain = [

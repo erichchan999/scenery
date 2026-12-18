@@ -54,7 +54,7 @@ describe("paginate", () => {
     ]);
     expect(texts(page)).toEqual(["INT. DINER - NIGHT", "", "Rain.", "", "MAYA", "(quietly)", "Hello.", "", "CUT TO:"]);
     expect(kinds(page)).toEqual(["scene", "blank", "action", "blank", "character", "parenthetical", "dialogue", "blank", "transition"]);
-    expect(page.start).toEqual({ line: 0, row: 0 });
+    expect(page.start).toEqual({ line: 0, at: 0 });
   });
 
   it("leaves out empty lines, and writes in the automatic (CONT'D)", () => {
@@ -67,7 +67,7 @@ describe("paginate", () => {
     expect(pages).toHaveLength(2);
     expect(pages[0].rows).toHaveLength(PAGE.lines - 1); // the blank line before line 28 doesn't fit either
     expect(texts(pages[1])).toEqual(["Line 28."]); // no blank line at the top of a page
-    expect(pages[1].start).toEqual({ line: 27, row: 0 });
+    expect(pages[1].start).toEqual({ line: 27, at: 0 });
   });
 
   it("never leaves a scene heading at the bottom of a page", () => {
@@ -85,7 +85,7 @@ describe("paginate", () => {
     expect(pages[0].rows).toHaveLength(PAGE.lines);
     expect(texts(pages[0]).at(-1)?.startsWith("Line 4 ")).toBe(true);
     expect(texts(pages[1])[0].startsWith("Line 5 ")).toBe(true);
-    expect(pages[1].start).toEqual({ line: 25, row: 4 });
+    expect(pages[1].start).toEqual({ line: 25, at: lines[25].text.indexOf("Line 5 ") });
   });
 
   it("moves action that can't break well to the next page whole", () => {
@@ -112,7 +112,9 @@ describe("paginate", () => {
     expect(texts(pages[1])[0]).toBe("MAYA (CONT'D)");
     expect(texts(pages[1])[1]).toMatch(/^Line 3 /);
     expect(pages[1].rows).toHaveLength(9);
-    expect(pages[1].start).toEqual({ line: 26, row: 2 });
+    expect(pages[1].start).toEqual({ line: 26, at: lines[26].text.indexOf("Line 3 ") });
+    expect(pageAt(pages, 26, pages[1].start.at - 1)).toBe(0);
+    expect(pageAt(pages, 26, pages[1].start.at)).toBe(1);
   });
 
   it("doesn't add a second (CONT'D) to a name that has one", () => {
