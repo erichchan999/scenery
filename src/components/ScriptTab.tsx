@@ -26,6 +26,22 @@ export function selectAllScript() {
  * enough, never bigger than it was. Zooming by hand stops it.
  */
 let fitUpTo: number | null = null;
+/** The zoom this last set, or found. */
+let fitAt: number | null = null;
+
+/**
+ * Still keeping the page as wide as its room. Zoomed from elsewhere since (a
+ * project opened, at its own zoom), the old fit is over; side by side, the
+ * page is kept to its half again, never past its new zoom.
+ */
+function fitting() {
+  const zoom = scriptZoom.peek();
+  if (zoom !== fitAt) {
+    fitUpTo = groups.peek().length > 1 ? zoom : null;
+    fitAt = zoom;
+  }
+  return fitUpTo !== null;
+}
 
 /** Zoom the page, keeping the spot at the middle of the view (or under the pointer) where it is. */
 export function zoomScriptTo(zoom: number, at?: { x: number; y: number }) {
@@ -36,8 +52,9 @@ export function zoomScriptTo(zoom: number, at?: { x: number; y: number }) {
 function setZoom(zoom: number, at?: { x: number; y: number }) {
   const z = clampScriptZoom(zoom);
   const scroller = document.querySelector<HTMLElement>(".script-scroll");
-  const old = scriptZoom.value;
+  const old = scriptZoom.peek();
   scriptZoom.value = z;
+  fitAt = z;
   if (!scroller || z === old) return;
   const r = scroller.getBoundingClientRect();
   const px = at ? at.x - r.left : r.width / 2;
@@ -51,6 +68,7 @@ function setZoom(zoom: number, at?: { x: number; y: number }) {
 /** Zoom so the page fills the width it has, and keep it so. */
 export function fitScript() {
   fitUpTo = MAX_SCRIPT_ZOOM;
+  fitAt = scriptZoom.peek();
   refit();
 }
 
@@ -59,15 +77,18 @@ function fitZoom(): number | null {
   const scroller = document.querySelector<HTMLElement>(".script-scroll");
   const sheet = scroller?.querySelector<HTMLElement>(".script-sheet");
   if (!scroller || !sheet || scroller.clientWidth === 0) return null;
-  const width = sheet.offsetWidth / scriptZoom.value; // at 100%
+  const width = sheet.offsetWidth / scriptZoom.peek(); // at 100%
   const padding = parseFloat(getComputedStyle(scroller).paddingLeft) + parseFloat(getComputedStyle(scroller).paddingRight);
   return (scroller.clientWidth - padding) / width;
 }
 
 function refit() {
   const z = fitZoom();
-  if (fitUpTo !== null && z !== null) setZoom(Math.min(fitUpTo, z));
+  if (fitting() && z !== null) setZoom(Math.min(fitUpTo!, z));
 }
+
+/** The keyboard is going from tab to tab (← →): it stays there rather than coming into the script. */
+const onTabs = () => document.activeElement?.matches('[role="tab"]:focus-visible') ?? false;
 
 /**
  * The script's pages, worked out again a moment after typing stops (it's
@@ -132,7 +153,7 @@ export function ScriptTab() {
     editor = ed;
     ed.render(board.peek().script);
     // Side by side with the cards being worked in, it waits for a click.
-    if (tab.peek() === "script") ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
+    if (tab.peek() === "script" && !onTabs()) ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
     return () => {
       ed.destroy();
       if (editor === ed) editor = null;
@@ -148,14 +169,14 @@ export function ScriptTab() {
   const mounted = useRef(false);
   useLayoutEffect(() => {
     if (!mounted.current) return void (mounted.current = true);
-    if (active && editor && document.activeElement !== editor.root) editor.select(clampSel(editor.lines, scriptSel.peek() ?? caretAt(0, 0)), false);
+    if (active && editor && document.activeElement !== editor.root && !onTabs()) editor.select(clampSel(editor.lines, scriptSel.peek() ?? caretAt(0, 0)), false);
   }, [active, arrangement]);
 
-  // Side by side, a page wider than its half shrinks to fit it, and follows the divider.
+  // Side by side, a page wider than its half shrinks to fit it, and follows the divider, never
+  // growing past the zoom it had (even if it fits now: the divider may move).
   const both = groups.value.length > 1;
   useLayoutEffect(() => {
-    const z = fitZoom();
-    if (both && fitUpTo === null && z !== null && z < scriptZoom.peek()) fitUpTo = scriptZoom.peek();
+    if (both && !fitting()) fitUpTo = fitAt = scriptZoom.peek();
     refit();
   }, [both]);
   useEffect(() => {
@@ -169,10 +190,13 @@ export function ScriptTab() {
     editor?.render(script);
   }, [script]);
 
-  // After an undo or redo, the caret goes back to where it was for that change.
+  // After an undo or redo, the caret goes back to where it was for that change. Only one made
+  // while it's on screen: the last one before it showed again was dealt with then.
   const request = scriptCaretRequest.value;
+  const handled = useRef(request);
   useLayoutEffect(() => {
-    if (!request || !editor) return;
+    if (!request || request === handled.current || !editor) return;
+    handled.current = request;
     editor.render(board.peek().script);
     editor.select(clampSel(editor.lines, request.sel ?? scriptSel.peek() ?? caretAt(0, 0)));
   }, [request]);

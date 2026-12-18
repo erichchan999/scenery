@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import type { JSX } from "preact";
 import { arrangeTabs, groups, showTab, tab, toggleSideBySide } from "../store";
 import { moveTab, sameGroups, shownIn, type Drop } from "../tabs";
@@ -103,6 +103,14 @@ export function TabBar({ index }: { index: number }) {
     tabDrag.value = null;
     document.documentElement.classList.remove("dragging-tab");
   };
+  // The tabs arranged some other way mid-drag (Ctrl+\), or this bar gone: that drag's over,
+  // as with Esc. Its tab may not be here to hear the pointer let go.
+  useEffect(
+    () => () => {
+      if (press.current) end();
+    },
+    [g],
+  );
 
   const onKeyDown = (e: KeyboardEvent) => {
     // ← → go from tab to tab, across both sides, as in any tab list.

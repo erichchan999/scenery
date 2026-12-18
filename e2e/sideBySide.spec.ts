@@ -152,6 +152,104 @@ test("side by side, the page fits its half, and the toolbar says less", async ({
   await expect(page.locator(".script-toolbar .elements .long").nth(2)).toBeVisible();
 });
 
+/** The line of the script the caret is on. */
+const caretLine = (page: Page) =>
+  page.evaluate(() => {
+    const n = getSelection()?.focusNode;
+    const ln = (n instanceof Element ? n : n?.parentElement)?.closest(".ln");
+    return [...document.querySelectorAll(".script-text .ln")].indexOf(ln as Element);
+  });
+
+test("the script takes the keyboard when it's chosen, not after an old undo, nor while going from tab to tab", async ({ app: page }) => {
+  await tab(page, "Script").click();
+  await line(page, 1).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" X");
+  await page.keyboard.press("Control+z");
+  await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
+  await line(page, 4).click();
+  await tab(page, "Cards").click();
+
+  // Side by side, working in the cards: the script waits for a click, the undo long done with.
+  await page.keyboard.press("Control+Backslash");
+  await expect(side(page, "script")).toBeVisible();
+  await expect(tab(page, "Cards")).toHaveAttribute("data-active", "true");
+  await expect(editor(page)).not.toBeFocused();
+
+  // Back on the script alone: the caret where it was left, not where that undo put it.
+  await page.keyboard.press("Control+Backslash");
+  await tab(page, "Script").click();
+  await expect(editor(page)).toBeFocused();
+  expect(await caretLine(page)).toBe(4);
+
+  // ← → go from tab to tab, the keyboard staying on the tabs.
+  await tab(page, "Cards").click();
+  await tab(page, "Cards").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Script")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Script")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab(page, "Cards")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Cards")).toBeFocused();
+});
+
+test("the tabs put back together mid-drag: the drag's over, and Esc is the app's again", async ({ app: page }) => {
+  await sideBySide(page);
+  await dragTab(page, "Script", { x: 0.25, y: 0.5 }, false);
+  await expect(page.locator(".tab-ghost")).toBeVisible();
+  await page.keyboard.press("Control+Backslash");
+  await expect(page.locator(".tab-ghost")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+  await card(page, "c1").click();
+  await expect(card(page, "c1")).toHaveClass(/\bselected\b/);
+  await page.keyboard.press("Escape");
+  await expect(card(page, "c1")).not.toHaveClass(/\bselected\b/);
+
+  // The divider, the same: dragged to the left edge, the cards would hide; together again, they don't say so.
+  await sideBySide(page);
+  const view = await box(page, ".view");
+  const bar = await box(page, ".side-divider");
+  const y = bar.y + bar.height / 2;
+  await page.mouse.move(bar.x + bar.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(view.x + 10, y, { steps: 4 });
+  await expect(side(page, "cards")).toHaveAttribute("data-hiding", "Let go to hide the cards");
+  await page.keyboard.press("Control+Backslash");
+  await page.mouse.up();
+  await expect(page.locator(".side[data-hiding]")).toHaveCount(0);
+  await sideBySide(page);
+  expect(await leftShare(page)).toBeCloseTo(0.5, 1);
+});
+
+test("a project opens at its own script zoom, whatever the last was fitted to", async ({ app: page }) => {
+  await sideBySide(page); // the page fitted to its half
+  await expect(page.locator(".script-toolbar .pct")).not.toHaveText("100%");
+  const file = await readBoard(page, SAMPLE_FILE);
+  file.view = { ...file.view, tab: "script", groups: [["cards", "script"]], scriptZoom: 1.5 };
+  await writeFile(page, "Zoomed.scenery", JSON.stringify(file));
+  await controls(page, { open: "Zoomed.scenery" });
+  await page.keyboard.press("Control+o");
+  await expect(page.locator(".file-status")).toHaveText("Zoomed.scenery");
+  expect(await bars(page)).toEqual([["Cards", "Script"]]);
+  await expect(page.locator(".script-toolbar .pct")).toHaveText("150%");
+
+  // Opened while side by side, one saved side by side, its page fitting its half: given less room,
+  // it still follows the divider.
+  await page.keyboard.press("Control+Backslash");
+  await expect(page.locator(".script-toolbar .pct")).not.toHaveText("150%");
+  file.view = { ...file.view, tab: "script", groups: [["cards"], ["script"]], sideSplit: 0.5, scriptZoom: 0.6 };
+  await writeFile(page, "Beside.scenery", JSON.stringify(file));
+  await controls(page, { open: "Beside.scenery" });
+  await page.keyboard.press("Control+o");
+  await expect(page.locator(".file-status")).toHaveText("Beside.scenery");
+  await expect(page.locator(".script-toolbar .pct")).toHaveText("60%");
+  await page.locator(".side-divider").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => parseInt((await page.locator(".script-toolbar .pct").textContent()) ?? "")).toBeLessThan(60);
+  expect((await box(page, ".script-sheet")).width).toBeLessThanOrEqual((await box(page, ".script-scroll")).width);
+});
+
 test("keys go to the side clicked last", async ({ app: page }) => {
   await sideBySide(page);
   await line(page, 1).click();
@@ -232,8 +330,11 @@ test("how the tabs are arranged is saved with the project, and kept for new ones
   expect(await leftShare(page)).toBeCloseTo(0.45, 1);
 
   await page.getByRole("button", { name: "File" }).click();
+  // A new project: as the last one opened was left (not as it was before that, joined by Ctrl+\).
   await page.getByRole("menuitem", { name: "New project" }).click();
+  await expect(page.locator(".board-title-input")).toBeFocused();
   await page.keyboard.press("Enter"); // keep the name it's given
+  await expect(page.locator(".file-status")).toHaveText("No file yet");
   expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
 });
 

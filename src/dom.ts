@@ -49,11 +49,15 @@ export function releaseButtonFocus() {
 }
 
 /**
- * Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7): which of the script's elements, by
+ * Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7, except on a Mac): which of the script's elements, by
  * its place in the toolbar (0 for the first). Null for any other key.
  */
 export function elementKey(e: KeyboardEvent): number | null {
   const mod = e.ctrlKey || e.metaKey;
   if (e.shiftKey || mod === e.altKey || !/^Digit[1-7]$/.test(e.code)) return null;
+  // On a Mac, Option with a digit types a character (Option+3 is # on a UK keyboard): that's typing.
+  if (e.altKey && isMac()) return null;
   return Number(e.code.slice(5)) - 1;
 }
+
+const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);

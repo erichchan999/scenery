@@ -1,4 +1,4 @@
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { signal } from "@preact/signals";
 import type { RefObject } from "preact";
 import { arrangeTabs, groups, sideSplit, tab } from "../store";
@@ -34,6 +34,13 @@ export function SideDivider({ container }: { container: RefObject<HTMLElement | 
     const g = groups.value;
     arrangeTabs([g.flat()], shownIn(g[1 - hide], tab.value));
   };
+  const cancel = () => {
+    if (drag.current) sideSplit.value = drag.current.from;
+    drag.current = null;
+    hiding.value = null;
+  };
+  // Gone mid-drag (Ctrl+\): as if cancelled, so no side is left saying it's about to hide.
+  useEffect(() => cancel, []);
 
   return (
     <div
@@ -59,11 +66,7 @@ export function SideDivider({ container }: { container: RefObject<HTMLElement | 
         sideSplit.value = clampSideSplit(x);
       }}
       onPointerUp={end}
-      onPointerCancel={() => {
-        if (drag.current) sideSplit.value = drag.current.from;
-        drag.current = null;
-        hiding.value = null;
-      }}
+      onPointerCancel={cancel}
       onDblClick={() => (sideSplit.value = DEFAULT_SIDE_SPLIT)}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {

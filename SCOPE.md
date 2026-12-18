@@ -72,7 +72,8 @@ switch that off).
 - A project opens as it was when last saved: the tabs arranged the same,
   the width shared out the same, the same one worked in. A new project
   opens as the last one was left in this browser.
-- With a tab focused, ← and → move between the tabs (across both sides).
+- With a tab focused, ← and → move between the tabs (across both sides),
+  the keyboard staying on them.
   Switching finishes any edit of a card. Only two sides, left and right:
   not one above the other.
 - Each tab has its own undo (see Undo). Ctrl+P and the File menu's print and
@@ -213,8 +214,8 @@ switch that off).
 - Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
   **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
   100%; **Fit** makes the page as wide as the room it has, and keeps it so
-  as the window or the divider moves, until it's zoomed by hand. Remembered
-  in the file.
+  as the window or the divider moves, until it's zoomed by hand (or another
+  project opens, at its own zoom). Remembered in the file.
 - Side by side, a page too wide for its half is made just narrow enough,
   and follows the divider; given more room, it grows back, never past the
   zoom it had.
@@ -248,7 +249,8 @@ and the parentheticals and dialogue under it.
   list; any other key closes it and types.
 - **Tab** makes the line the next element in the toolbar's order,
   **Shift+Tab** the one before; **Ctrl+1** … **Ctrl+7** (or **Alt+1** …
-  **Alt+7**) or the toolbar pick one, in the toolbar's order: scene, action,
+  **Alt+7**, except on a Mac, where Option and a digit types a character)
+  or the toolbar pick one, in the toolbar's order: scene, action,
   character, parenthetical, dialogue, transition, shot. With several lines
   selected, they all change.
 - Text is kept as you typed it; scenes, character names,
@@ -519,7 +521,7 @@ On the Script tab:
 | Enter on an empty line | Choose what it is: S, A, C, P, D, T, H |
 | Shift+Enter | A new line of the same element |
 | Tab / Shift+Tab | Make the line the next / the previous element |
-| Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7) | Scene, action, character, parenthetical, dialogue, transition, shot |
+| Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7, not on a Mac) | Scene, action, character, parenthetical, dialogue, transition, shot |
 | ( on an empty line of dialogue | Start a parenthetical |
 | ↑ ↓, Enter, Tab, Esc | With suggestions showing: choose, take and go on, take and keep typing, hide them |
 | Ctrl+Z / Ctrl+Y | Undo / redo the script's changes |

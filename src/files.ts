@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { board, camera, groups, lastView, loadBoard, replaceBoard, scriptZoom, sideSplit, split, tab, timelineZoom } from "./store";
+import { arrangeTabs, board, camera, groups, lastView, loadBoard, replaceBoard, scriptZoom, sideSplit, split, tab, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -215,8 +215,8 @@ function applyView(v: SavedView) {
   split.value = v.split;
   camera.value = { pan: v.pan, zoom: v.zoom };
   timelineZoom.value = v.timelineZoom;
-  tab.value = v.tab;
-  groups.value = v.groups;
+  // Remembered too: a new project opens as this one was left.
+  arrangeTabs(v.groups, v.tab);
   sideSplit.value = v.sideSplit;
   scriptZoom.value = v.scriptZoom;
 }

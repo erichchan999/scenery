@@ -224,6 +224,7 @@ export function loadBoard(b: Board) {
   board.value = b;
   selection.value = new Set();
   scriptSel.value = null;
+  scriptCaretRequest.value = null;
   syncHistory();
 }
 
