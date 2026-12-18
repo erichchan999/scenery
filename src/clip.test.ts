@@ -18,6 +18,7 @@ const board = (): Board => ({
     { type: "card", id: "b" },
   ],
   scratch: { s: { x: 100, y: 50 }, t: { x: 300, y: 250 } },
+  script: [{ type: "scene", text: "" }],
 });
 let n = 0;
 const newId = (kind: "card" | "divider") => `${kind === "card" ? "c" : "d"}_new${++n}`;

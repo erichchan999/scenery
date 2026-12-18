@@ -66,8 +66,16 @@
   --shadow-modal: 0 24px 60px rgb(30 30 60 / 0.18);
   --backdrop: rgb(30 30 40 / 0.25);
 
+  /* A sheet of paper drawn in outline, like everything else here. */
+  --page: #ffffff;
+  --page-text: #1e1e1e;
+  --page-muted: #a3a3ad;
+  --page-line: #cfcfdb;
+  --page-shadow: 0 0 0 1.5px #1e1e1e;
+
   --font-ui: system-ui, "Segoe UI", sans-serif;
   --font-hand: "Virgil", "Segoe Print", "Comic Sans MS", cursive;
+  --font-script: "Courier Prime", "Courier New", Courier, monospace;
 
   /* Card colours: Excalidraw's pastel fills. */
   --red: #ffc9c9;

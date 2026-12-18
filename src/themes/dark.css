@@ -54,8 +54,16 @@
   --shadow-modal: 0 24px 60px rgb(0 0 0 / 0.6);
   --backdrop: rgb(0 0 0 / 0.55);
 
+  /* The script's page: what's written on it is in Courier, as a screenplay is, in every theme. */
+  --page: #1c1f25;
+  --page-text: #e3e5e8;
+  --page-muted: #6b7380;    /* the empty line's element, page numbers */
+  --page-line: #3a404b;     /* where a new page starts */
+  --page-shadow: 0 0 0 1px #2a2f37, 0 2px 8px rgb(0 0 0 / 0.35);
+
   --font-ui: system-ui, "Segoe UI", sans-serif;
   --font-hand: var(--font-ui); /* what's written on cards, section names, pane names */
+  --font-script: "Courier Prime", "Courier New", Courier, monospace;
 
   /* Card colours, muted for a dark board. */
   --red: #e06c75;

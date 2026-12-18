@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { board, camera, loadBoard, replaceBoard, split, timelineZoom } from "./store";
+import { board, camera, lastTab, loadBoard, replaceBoard, scriptZoom, split, tab, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -48,12 +48,12 @@ export const SAVE_DELAY = 800;
 
 // The app's old name, kept so the file dialogs still open in the folder they remember.
 const PICKER_ID = "scene-cards";
-const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} board`, accept: { "application/x-scenery+json": [FILE_EXTENSION] } }];
+const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} project`, accept: { "application/x-scenery+json": [FILE_EXTENSION] } }];
 
 /** This browser can write into files on disk (Chrome, Edge...). */
 export const savesToDisk = typeof window !== "undefined" && "showSaveFilePicker" in window && "showOpenFilePicker" in window;
 
-/** This browser can't (Firefox, Safari...): files only come in by Open board… and go out as downloads. */
+/** This browser can't (Firefox, Safari...): files only come in by Open project… and go out as downloads. */
 export const downloadsOnly = typeof window !== "undefined" && !savesToDisk;
 
 // ---------- What the UI shows ----------
@@ -167,9 +167,22 @@ let writingFile = false;
 /** The board as it was when you last agreed to leave it with changes not kept: trying again doesn't ask twice. */
 let agreedToLose: Board | null = null;
 
-const currentView = (): SavedView => ({ split: split.value, pan: camera.value.pan, zoom: camera.value.zoom, timelineZoom: timelineZoom.value });
+const currentView = (): SavedView => ({
+  split: split.value,
+  pan: camera.value.pan,
+  zoom: camera.value.zoom,
+  timelineZoom: timelineZoom.value,
+  tab: tab.value,
+  scriptZoom: scriptZoom.value,
+});
 const sameView = (a: SavedView, b: SavedView) =>
-  a.split === b.split && a.zoom === b.zoom && a.pan.x === b.pan.x && a.pan.y === b.pan.y && a.timelineZoom === b.timelineZoom;
+  a.split === b.split &&
+  a.zoom === b.zoom &&
+  a.pan.x === b.pan.x &&
+  a.pan.y === b.pan.y &&
+  a.timelineZoom === b.timelineZoom &&
+  a.tab === b.tab &&
+  a.scriptZoom === b.scriptZoom;
 /** What the record in the browser should hold about the file, with the board as `b`. */
 const fileStateFor = (b: Board) => JSON.stringify([file.handle?.name ?? null, file.modified, b === file.board]);
 
@@ -197,6 +210,8 @@ function applyView(v: SavedView) {
   split.value = v.split;
   camera.value = { pan: v.pan, zoom: v.zoom };
   timelineZoom.value = v.timelineZoom;
+  tab.value = v.tab;
+  scriptZoom.value = v.scriptZoom;
 }
 
 /** Bring the signals the UI shows up to date. */
@@ -227,8 +242,8 @@ function stop(place: ProblemPlace, kind: ProblemKind, message: string) {
   showState();
 }
 
-const errorName = (e: unknown) => (e instanceof Error ? e.name : "");
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const errorName = (e: unknown) => (e instanceof Error ? e.name : "");
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Problems reported from more than one place.
 const changedInAnotherTab = () => stop("browser", "conflict", `${board.value.title} was changed in another tab since it was last saved here.`);
@@ -236,7 +251,7 @@ const removedInAnotherTab = () =>
   stop("browser", "missing", `${board.value.title} has been removed from this browser (in another tab), so changes can't be kept.`);
 const needsPermission = (name: string) => stop("file", "permission", `${APP_NAME} needs your permission to save changes to ${name}.`);
 /** The end of a notice when the browser's storage refused a new or opened board. */
-const cantKeep = (e: unknown) => `this browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
+const cantKeep = (e: unknown) => `this browser isn't letting ${APP_NAME} keep projects. ${errorText(e)}`;
 
 /** A write to the file failed: stop saving to it, and say why. */
 function fileFailed(e: unknown) {
@@ -380,6 +395,8 @@ effect(() => {
   void split.value;
   void camera.value;
   void timelineZoom.value;
+  void tab.value;
+  void scriptZoom.value;
   void autoSave.value;
   untracked(schedule);
 });
@@ -795,14 +812,16 @@ export async function newBoard() {
   if (!(await boardLeft()) || !(await readyToLeave())) return;
   let k: Kept;
   let b: Board;
+  // On the tab last used: someone who only writes scripts lands on the script.
+  const view: SavedView = { ...DEFAULT_VIEW, tab: lastTab() };
   try {
     b = emptyBoard(unusedTitle(UNTITLED, (await listKept()).map((i) => i.title)));
-    k = await createKept({ title: b.title, text: serialize(b, DEFAULT_VIEW), inFile: true });
+    k = await createKept({ title: b.title, text: serialize(b, view), inFile: true });
   } catch (e) {
-    notice.value = `Couldn't start a new board: ${cantKeep(e)}`;
+    notice.value = `Couldn't start a new project: ${cantKeep(e)}`;
     return;
   }
-  await adopt(k, b, DEFAULT_VIEW);
+  await adopt(k, b, view);
   titleEditing.value = true;
   void askToKeepStorage();
 }
@@ -922,7 +941,7 @@ async function refreshList() {
   try {
     all = await listKept();
   } catch (e) {
-    notice.value = `This browser isn't letting ${APP_NAME} keep boards. ${errorText(e)}`;
+    notice.value = `This browser isn't letting ${APP_NAME} keep projects. ${errorText(e)}`;
     all = [];
   }
   const last = all.find((b) => b.id === lastOpened.value);

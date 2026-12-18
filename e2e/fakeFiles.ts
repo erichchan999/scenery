@@ -124,11 +124,11 @@ export const readBoard = async (page: Page, name: string) => JSON.parse(await re
 
 export const SAMPLE_FILE = "The Last Fare.scenery";
 
-/** Put the made-up sample board in a file and open it from the start screen, as you would with Open board…. */
+/** Put the made-up sample board in a file and open it from the start screen, as you would with Open project…. */
 export async function openSampleBoard(page: Page, name = SAMPLE_FILE) {
   await writeFile(page, name, serialize(sampleBoard(), DEFAULT_VIEW));
   await controls(page, { open: name });
-  await page.getByRole("button", { name: "Open board…" }).click();
+  await page.getByRole("button", { name: "Open project…" }).click();
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(page.locator(".file-status")).toHaveText(name);
   await expect(page.locator(".file-status")).toHaveAttribute("data-state", "saved");

@@ -123,8 +123,8 @@ class FakeFile {
   }
 }
 const file = (name: string, content = "") => new FakeFile(name, content) as FakeFile & FileSystemFileHandle;
-const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6 }));
-const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1 });
+const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", scriptZoom: 1 }));
+const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1, tab: "cards", scriptZoom: 1 });
 
 const write = (text: string) => change((b) => updateCard(b, "c1", { text }));
 const retitle = (title: string) => change((b) => ({ ...b, title }));
@@ -171,7 +171,7 @@ describe("new board", () => {
   it("starts Untitled, kept in the browser, with its title ready to retype and no file yet", async () => {
     await newBoard();
     expect(screen.value).toBe("board");
-    expect(board.value).toEqual({ title: "Untitled", cards: {}, timeline: [], scratch: {} });
+    expect(board.value).toEqual({ title: "Untitled", cards: {}, timeline: [], scratch: {}, script: [{ type: "scene", text: "" }] });
     expect(titleEditing.value).toBe(true);
     expect(fileName.value).toBeNull();
     expect(saveState.value).toBe("saved"); // nothing in it to save yet
@@ -827,7 +827,7 @@ describe("one file, one board", () => {
 describe("where the browser can't write into files", () => {
   const fareFile = (text = serialize(sampleBoard(), DEFAULT_VIEW)) => new File([text], "Fare.scenery", { type: "application/json" });
 
-  it("Open board keeps a copy of the file, and only one however often it's opened", async () => {
+  it("Open project keeps a copy of the file, and only one however often it's opened", async () => {
     await openCopy(fareFile());
     expect(board.value).toEqual(sampleBoard());
     expect(saveState.value).toBe("saved");

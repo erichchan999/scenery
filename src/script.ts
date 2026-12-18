@@ -1,0 +1,398 @@
+// The screenplay: a list of lines, each one element of the script (a scene
+// heading, a line of dialogue...), and the pure edits the Script tab makes
+// to it. See SCOPE.md, "The Script tab" and "Writing a script".
+//
+// Each edit returns new lines, reusing every line it didn't change: the
+// editor redraws only the lines that are new objects.
+
+export const ELEMENTS = ["scene", "action", "character", "parenthetical", "dialogue", "transition", "shot"] as const;
+export type ElementType = (typeof ELEMENTS)[number];
+
+export interface ScriptLine {
+  type: ElementType;
+  /**
+   * As typed. Scene headings, character names, transitions and shots show
+   * and print in capitals, so changing a line to another element gets back
+   * what was typed.
+   */
+  text: string;
+}
+
+export type Script = readonly ScriptLine[];
+
+/** The US Letter page, in characters (tenths of an inch, Courier 12pt) and lines (sixths of an inch). */
+export const PAGE = {
+  /** Columns across the page: 8.5in. */
+  cols: 85,
+  /** Lines down the page: 11in. */
+  rows: 66,
+  /** Lines above the text: 1in. */
+  top: 6,
+  /** Lines of text on a page, leaving 1in at the bottom too. */
+  lines: 54,
+  /** The line the page number is on: 0.5in from the top. */
+  numberRow: 3,
+  /** The left edge of scene headings and action: 1.5in. */
+  left: 15,
+  /** Their right edge, where the page number ends too: 7.5in. */
+  right: 75,
+} as const;
+
+export interface ElementInfo {
+  name: string;
+  /** The picker's key for it. */
+  key: string;
+  /** Where its text starts, in characters from the page's left edge. */
+  left: number;
+  /** How many characters fit on one of its lines. */
+  width: number;
+  /** Ends at the right of its column instead (transitions). */
+  right?: boolean;
+  /** Shown and printed in capitals. */
+  caps: boolean;
+  /** Where Enter at the end of it goes on to. */
+  next: ElementType;
+}
+
+/** Each element's place on the page: the common Hollywood layout. Enter goes on as a screenwriter usually would. */
+export const ELEMENT: Record<ElementType, ElementInfo> = {
+  scene: { name: "Scene heading", key: "S", left: 15, width: 60, caps: true, next: "action" },
+  action: { name: "Action", key: "A", left: 15, width: 60, caps: false, next: "action" },
+  character: { name: "Character", key: "C", left: 37, width: 38, caps: true, next: "dialogue" },
+  parenthetical: { name: "Parenthetical", key: "P", left: 31, width: 25, caps: false, next: "dialogue" },
+  dialogue: { name: "Dialogue", key: "D", left: 25, width: 35, caps: false, next: "action" },
+  transition: { name: "Transition", key: "T", left: 45, width: 30, right: true, caps: true, next: "scene" },
+  shot: { name: "Shot", key: "H", left: 15, width: 60, caps: true, next: "action" },
+};
+
+const SPEECH = new Set<ElementType>(["character", "parenthetical", "dialogue"]);
+
+/**
+ * Blank lines before a line, given the line before it: none inside a speech
+ * (a parenthetical or dialogue straight after its character, parenthetical or
+ * dialogue), otherwise one; none at the very start.
+ */
+export function spaceBefore(type: ElementType, previous: ElementType | null): number {
+  if (previous === null) return 0;
+  if ((type === "parenthetical" || type === "dialogue") && SPEECH.has(previous)) return 0;
+  return 1;
+}
+
+/** A line's text as it's shown and printed (capitals where the element calls for them). */
+export const shown = (line: ScriptLine) => (ELEMENT[line.type].caps ? line.text.toUpperCase() : line.text);
+
+export const isBlank = (line: ScriptLine) => line.text.trim() === "";
+
+/** The script has nothing written in it. */
+export const isEmptyScript = (lines: Script) => lines.every(isBlank);
+
+/** A new project's script: one empty scene heading, ready to type. */
+export const emptyScript = (): ScriptLine[] => [{ type: "scene", text: "" }];
+
+/** A parenthetical's text in its brackets, adding any it was typed without. */
+export function inParens(text: string): string {
+  const t = text.trim();
+  return `${t.startsWith("(") ? "" : "("}${t}${t.endsWith(")") ? "" : ")"}`;
+}
+
+// ---------- Characters ----------
+
+/** The name a character line speaks as, without its extension: "MAYA (V.O.)" → "MAYA". */
+export const speakerName = (text: string) => text.replace(/\(.*$/s, "").trim().toUpperCase();
+
+/** Already says it continues: (CONT'D), (CONT’D), (CONT.)... */
+const SAYS_CONTINUED = /\(\s*CONT(?:'|’|\.|INU)/i;
+
+export const CONTINUED = "(CONT'D)";
+
+/**
+ * The character lines that get an automatic (CONT'D): the same character
+ * speaking again in a scene, with no one else speaking in between. A
+ * character line that already says so gets no second one.
+ */
+export function continuedLines(lines: Script): Set<number> {
+  const result = new Set<number>();
+  let last: string | null = null;
+  lines.forEach((line, i) => {
+    if (line.type === "scene") last = null;
+    if (line.type !== "character") return;
+    const name = speakerName(line.text);
+    if (!name) return;
+    if (name === last && !SAYS_CONTINUED.test(line.text)) result.add(i);
+    last = name;
+  });
+  return result;
+}
+
+// ---------- Positions ----------
+
+/** A place in the script: a line, and a character offset in its text. */
+export interface Pos {
+  line: number;
+  offset: number;
+}
+
+/** A selection: where it started and where it ends (the caret). Collapsed when they're the same. */
+export interface Sel {
+  anchor: Pos;
+  focus: Pos;
+}
+
+export const caretAt = (line: number, offset: number): Sel => ({ anchor: { line, offset }, focus: { line, offset } });
+
+export const comparePos = (a: Pos, b: Pos) => a.line - b.line || a.offset - b.offset;
+
+export const isCollapsed = (s: Sel) => comparePos(s.anchor, s.focus) === 0;
+
+/**
+ * A selection's start and end, in order.
+ */
+export function ordered(s: Sel): [Pos, Pos] {
+  return comparePos(s.anchor, s.focus) <= 0 ? [s.anchor, s.focus] : [s.focus, s.anchor];
+}
+
+/**
+ * The first and last lines a selection covers. One that ends at the very
+ * start of a line (as a triple-click or Shift+↓ leaves it) has none of that
+ * line's text, so it doesn't cover it.
+ */
+export function linesOf(s: Sel): [number, number] {
+  const [start, end] = ordered(s);
+  return [start.line, end.offset === 0 && end.line > start.line ? end.line - 1 : end.line];
+}
+
+/** A position kept inside the script. */
+export function clampPos(lines: Script, p: Pos): Pos {
+  const line = Math.max(0, Math.min(lines.length - 1, p.line));
+  return { line, offset: Math.max(0, Math.min(lines[line].text.length, p.offset)) };
+}
+
+export const clampSel = (lines: Script, s: Sel): Sel => ({ anchor: clampPos(lines, s.anchor), focus: clampPos(lines, s.focus) });
+
+// ---------- Edits ----------
+
+/** New lines (the same array if nothing changed) and where the caret goes. */
+export interface Edited {
+  lines: Script;
+  caret: Pos;
+}
+
+/**
+ * Replace the text between two positions with `pieces`: a string goes into
+ * the line at `start`; lines (a paste) are put in, the first joining the
+ * text before `start` and the last the text after `end`. A pasted line
+ * keeps its own element where it starts a line (the first) or ends one (the
+ * last); joined to text already there, it takes that line's element.
+ *
+ * A range that ends at the very start of a line (a whole line, selected
+ * with a triple-click or Shift+↓) takes in the line break before it but
+ * none of that line. Text typed or pasted over it leaves the break, so the
+ * line after stays as it was; deleting the range, or lines ending with a
+ * break of their own (copied the same way), take the break with them. Where
+ * all of the first line goes, what's left of the last keeps its element.
+ */
+export function replace(lines: Script, start: Pos, end: Pos, pieces: string | readonly ScriptLine[]): Edited {
+  const inserted = typeof pieces === "string" ? pieces : (pieces[pieces.length - 1]?.text ?? "");
+  if (end.offset === 0 && end.line > start.line && inserted !== "") end = { line: end.line - 1, offset: lines[end.line - 1].text.length };
+  const first = lines[start.line];
+  const last = lines[end.line];
+  const before = first.text.slice(0, start.offset);
+  const after = last.text.slice(end.offset);
+  const head = lines.slice(0, start.line);
+  const tail = lines.slice(end.line + 1);
+  const startsLine = before.trim() === "";
+  const endsLine = after.trim() === "";
+
+  if (typeof pieces === "string" || pieces.length === 1) {
+    const text = typeof pieces === "string" ? pieces : pieces[0].text;
+    const type =
+      text === "" && startsLine && end.line > start.line ? last.type : typeof pieces !== "string" && startsLine && endsLine ? pieces[0].type : first.type;
+    const line = { type, text: before + text + after };
+    const caret = { line: start.line, offset: before.length + text.length };
+    if (start.line === end.line && line.text === first.text && line.type === first.type) return { lines, caret };
+    return { lines: [...head, line, ...tail], caret };
+  }
+
+  // An empty first or last piece is only a line break: the line it's in is the one already there.
+  const n = pieces.length;
+  const top = { type: startsLine && pieces[0].text !== "" ? pieces[0].type : first.type, text: before + pieces[0].text };
+  const bottom = { type: endsLine && pieces[n - 1].text !== "" ? pieces[n - 1].type : last.type, text: pieces[n - 1].text + after };
+  return {
+    lines: [...head, top, ...pieces.slice(1, n - 1).map((p) => ({ type: p.type, text: p.text })), bottom, ...tail],
+    caret: { line: start.line + n - 1, offset: pieces[n - 1].text.length },
+  };
+}
+
+/** The text between two positions, as lines (the first and last only partly, if the selection starts or ends inside them). */
+export function slice(lines: Script, start: Pos, end: Pos): ScriptLine[] {
+  const out: ScriptLine[] = [];
+  for (let i = start.line; i <= end.line; i++) {
+    const { type, text } = lines[i];
+    const from = i === start.line ? start.offset : 0;
+    const to = i === end.line ? end.offset : text.length;
+    out.push({ type, text: text.slice(from, to) });
+  }
+  return out;
+}
+
+/**
+ * Enter at `at`: split the line there. At the end of a line, the new line is
+ * the element that usually comes next (after a character, dialogue); in the
+ * middle, both halves stay the element they were; at the start of a
+ * non-empty line, an empty line of the same element goes in above it and
+ * the caret stays with the text. `same` (Shift+Enter): always the same element.
+ */
+export function splitLine(lines: Script, at: Pos, same = false): Edited {
+  const line = lines[at.line];
+  const head = lines.slice(0, at.line);
+  const tail = lines.slice(at.line + 1);
+  let text = line.text;
+  let offset = at.offset;
+  // In a parenthetical, Enter just before its closing bracket ends it.
+  if (line.type === "parenthetical" && text.endsWith(")") && offset === text.length - 1) offset = text.length;
+  // Ending a parenthetical typed without its closing bracket closes it.
+  if (line.type === "parenthetical" && offset === text.length && text.startsWith("(") && !text.endsWith(")")) {
+    text += ")";
+    offset = text.length;
+  }
+
+  if (offset === 0 && text !== "") {
+    return { lines: [...head, { type: line.type, text: "" }, line, ...tail], caret: { line: at.line + 1, offset: 0 } };
+  }
+  const atEnd = text.slice(offset).trim() === "";
+  const type = same || !atEnd ? line.type : ELEMENT[line.type].next;
+  const keptText = atEnd ? text.slice(0, offset).trimEnd() : text.slice(0, offset);
+  const kept = keptText === line.text ? line : { type: line.type, text: keptText };
+  return {
+    lines: [...head, kept, { type, text: atEnd ? "" : text.slice(offset) }, ...tail],
+    caret: { line: at.line + 1, offset: 0 },
+  };
+}
+
+/**
+ * Backspace at the start of a line: join it to the line before. An empty
+ * line before just goes; otherwise the joined line is the earlier one's element.
+ */
+export function joinWithPrevious(lines: Script, index: number): Edited | null {
+  if (index <= 0) return null;
+  const prev = lines[index - 1];
+  const line = lines[index];
+  if (prev.text === "") {
+    return { lines: [...lines.slice(0, index - 1), ...lines.slice(index)], caret: { line: index - 1, offset: 0 } };
+  }
+  if (line.text === "") {
+    return { lines: [...lines.slice(0, index), ...lines.slice(index + 1)], caret: { line: index - 1, offset: prev.text.length } };
+  }
+  return {
+    lines: [...lines.slice(0, index - 1), { type: prev.type, text: prev.text + line.text }, ...lines.slice(index + 1)],
+    caret: { line: index - 1, offset: prev.text.length },
+  };
+}
+
+/** Delete at the end of a line: join the next line to it (an empty line just goes). */
+export function joinWithNext(lines: Script, index: number): Edited | null {
+  if (index >= lines.length - 1) return null;
+  const line = lines[index];
+  const next = lines[index + 1];
+  if (line.text === "") {
+    return { lines: [...lines.slice(0, index), ...lines.slice(index + 1)], caret: { line: index, offset: 0 } };
+  }
+  return {
+    lines: [...lines.slice(0, index), { type: line.type, text: line.text + next.text }, ...lines.slice(index + 2)],
+    caret: { line: index, offset: line.text.length },
+  };
+}
+
+/**
+ * Make lines `from`..`to` an element. A line becoming a parenthetical gets
+ * brackets round it, and one that stops being one loses them: `shift` says
+ * how far that moved the text of each line, so the caret can follow.
+ */
+export function setElement(lines: Script, from: number, to: number, type: ElementType): { lines: Script; shift: Map<number, number> } {
+  const shift = new Map<number, number>();
+  if (lines.slice(from, to + 1).every((l) => l.type === type)) return { lines, shift };
+  const next = lines.map((line, i) => {
+    if (i < from || i > to || line.type === type) return line;
+    let text = line.text;
+    if (type === "parenthetical" && !text.trimStart().startsWith("(")) {
+      text = `(${text})`;
+      shift.set(i, 1);
+    } else if (line.type === "parenthetical" && /^\(.*\)$/s.test(text)) {
+      text = text.slice(1, -1);
+      shift.set(i, -1);
+    }
+    return { type, text };
+  });
+  return { lines: next, shift };
+}
+
+/** The element after (or, `step` -1, before) this one, in the toolbar's order: what Tab and Shift+Tab change a line to. */
+export function cycleElement(type: ElementType, step: 1 | -1): ElementType {
+  const i = ELEMENTS.indexOf(type);
+  return ELEMENTS[(i + step + ELEMENTS.length) % ELEMENTS.length];
+}
+
+/** A line of action that starts like a scene heading ("int. ", "EXT.", "I/E ") is one. */
+export const looksLikeSceneHeading = (text: string) => /^(?:int|ext|est|i\/e|int\.?\/ext)[. ]/i.test(text);
+
+// ---------- Reading and writing ----------
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Lines as saved (in a file, or copied), forgivingly: anything that isn't a line is left out; there's always at least one. */
+export function readScript(data: unknown): ScriptLine[] {
+  const lines: ScriptLine[] = [];
+  for (const item of Array.isArray(data) ? data : []) {
+    if (!isObject(item)) continue;
+    const type = ELEMENTS.includes(item.type as ElementType) ? (item.type as ElementType) : "action";
+    // One element is one line of text: a line break inside one would make two.
+    const text = typeof item.text === "string" ? item.text.replace(/\r\n?|\n/g, " ") : "";
+    lines.push({ type, text });
+  }
+  return lines.length ? lines : emptyScript();
+}
+
+/**
+ * Plain text as lines of one element, one per line of text, leaving out
+ * blank lines. Tabs become spaces: Tab changes the element instead.
+ */
+export function textToLines(text: string, type: ElementType): ScriptLine[] {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((t) => t.replace(/\t/g, "    ").trimEnd())
+    .filter((t) => t.trim())
+    .map((t) => ({ type, text: t }));
+}
+
+/** Lines as plain text, as they'd read on the page: capitals where shown, a blank line between elements as on the page. */
+export function linesToText(lines: Script): string {
+  let out = "";
+  let prev: ElementType | null = null;
+  for (const line of lines) {
+    if (prev !== null) out += "\n" + "\n".repeat(spaceBefore(line.type, prev));
+    out += line.type === "parenthetical" && line.text.trim() ? inParens(line.text) : shown(line);
+    prev = line.type;
+  }
+  return out;
+}
+
+/**
+ * Where each element sits on the script's page, for the stylesheet: on
+ * screen, inside a box that starts 1.5in from the page's left edge (with
+ * capitals left to the stylesheet, so the text stays as typed); printed,
+ * from the page's edge (the text already in capitals), with (MORE) where
+ * a character's name goes.
+ */
+export function elementStyles(scope: string, print = false): string {
+  const offset = print ? 0 : PAGE.left;
+  const rules = ELEMENTS.map((type) => {
+    const e = ELEMENT[type];
+    const r = [`margin-left: ${e.left - offset}ch`, `width: ${e.width}ch`];
+    if (e.right) r.push("text-align: right");
+    if (e.caps && !print) r.push("text-transform: uppercase");
+    return `${scope} [data-type="${type}"] { ${r.join("; ")}; }`;
+  });
+  if (print) rules.push(`${scope} [data-type="more"] { margin-left: ${ELEMENT.character.left}ch; }`);
+  return rules.join("\n");
+}

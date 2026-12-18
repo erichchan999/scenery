@@ -59,3 +59,8 @@ export function wheelPixels(e: { deltaX: number; deltaY: number; deltaMode: numb
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? pageHeight : 1;
   return { x: e.deltaX * unit, y: e.deltaY * unit };
 }
+
+/** How far the script's page zooms out and in. */
+export const MIN_SCRIPT_ZOOM = 0.5;
+export const MAX_SCRIPT_ZOOM = 2;
+export const clampScriptZoom = (z: number) => clamp(z, MIN_SCRIPT_ZOOM, MAX_SCRIPT_ZOOM);

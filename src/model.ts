@@ -1,4 +1,8 @@
-// The board as it is saved to disk. See SCOPE.md, "File format".
+// The project as it is saved to disk: its cards (the Cards tab) and its
+// script (the Script tab), which have nothing to do with each other. See
+// SCOPE.md, "File format".
+
+import type { ScriptLine } from "./script";
 
 export type CardId = string;
 
@@ -20,6 +24,7 @@ export interface Point {
   y: number;
 }
 
+/** A project. The code calls it a board, from when there were only cards. */
 export interface Board {
   title: string;
   cards: Record<CardId, Card>;
@@ -27,6 +32,8 @@ export interface Board {
   timeline: TimelineItem[];
   /** Cards loose in the scratch area, by top-left corner in world units. */
   scratch: Record<CardId, Point>;
+  /** The screenplay, line by line: always at least one line. */
+  script: readonly ScriptLine[];
 }
 
 // The layout sizes below reach styles.css as CSS variables (see main.tsx).
@@ -55,3 +62,7 @@ export function sceneNumbers(timeline: TimelineItem[]): Map<CardId, number> {
   for (const item of timeline) if (item.type === "card") numbers.set(item.id, numbers.size + 1);
   return numbers;
 }
+
+/** The project's two tabs: its cards, and its script. */
+export type Tab = "cards" | "script";
+export const TABS: readonly Tab[] = ["cards", "script"];

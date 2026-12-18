@@ -1,0 +1,709 @@
+// The Script tab's editor: one contenteditable element, a <div class="ln">
+// per line of the script. See SCOPE.md, "Writing a script".
+//
+// Typing inside a line is left to the browser (so input methods, spelling
+// suggestions and the caret all behave as usual), and the line's new text is
+// read back from the page. Anything that would change the lines themselves
+// (Enter, joining two lines, a selection across lines, pasting, cutting) is
+// stopped and done instead by the pure edits in script.ts, and the page is
+// brought in line with their result. Preact never touches what's in here.
+
+import { signal } from "@preact/signals";
+import {
+  ELEMENT,
+  ELEMENTS,
+  caretAt,
+  clampSel,
+  comparePos,
+  continuedLines,
+  cycleElement,
+  isCollapsed,
+  joinWithNext,
+  joinWithPrevious,
+  linesOf,
+  linesToText,
+  looksLikeSceneHeading,
+  ordered,
+  readScript,
+  replace,
+  setElement,
+  slice,
+  splitLine,
+  textToLines,
+  type ElementType,
+  type Pos,
+  type Script,
+  type ScriptLine,
+  type Sel,
+} from "./script";
+import { completionFor, type Completion } from "./scriptComplete";
+import { composing, historyKey, shortcutKey } from "./dom";
+
+/** Lines copied from the script, elements and all: pasted back in, they keep them. */
+export const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
+
+/** What the editor needs from the rest of the app. */
+export interface EditorOwner {
+  /** The script changed. Changes with the same `key` in quick succession (typing in one line) are one undo step. */
+  edit(lines: Script, before: Sel | null, after: Sel | null, key?: string): void;
+  undo(): void;
+  redo(): void;
+  /** The caret moved, or the selection changed. */
+  selected(sel: Sel): void;
+}
+
+/** Where a popup goes: just below a spot in the text, in window coordinates. */
+export interface PopupAt {
+  x: number;
+  y: number;
+}
+
+/** The element picker, open on an empty line after Enter. */
+export interface PickerState extends PopupAt {
+  line: number;
+  active: number;
+}
+
+/** The list of ways to finish the line, open while typing at its end. */
+export interface CompletionState extends Completion, PopupAt {
+  line: number;
+  active: number;
+}
+
+export const picker = signal<PickerState | null>(null);
+export const completion = signal<CompletionState | null>(null);
+
+/** A line's text as the page has it. */
+const textOf = (el: HTMLElement) => (el.textContent ?? "").replace(/ /g, " ");
+
+export class ScriptEditor {
+  /** The lines as drawn. Between typing and the input event that follows it, the page is ahead of these. */
+  lines: Script = [];
+  readonly root: HTMLElement;
+  private els: HTMLElement[] = [];
+  private current: HTMLElement | null = null;
+  /** The selection before the input being handled, for undo to put back. */
+  private before: Sel | null = null;
+  /** The line and text whose completions Esc closed: they stay closed until it changes. */
+  private dismissed: { line: number; text: string } | null = null;
+  private readonly owner: EditorOwner;
+
+  constructor(holder: HTMLElement, owner: EditorOwner) {
+    this.owner = owner;
+    const root = document.createElement("div");
+    root.className = "script-text";
+    root.contentEditable = "true";
+    root.spellcheck = true;
+    root.setAttribute("role", "textbox");
+    root.setAttribute("aria-multiline", "true");
+    root.setAttribute("aria-label", "Script");
+    root.translate = false;
+    holder.append(root);
+    this.root = root;
+
+    root.addEventListener("keydown", this.onKeyDown);
+    root.addEventListener("beforeinput", this.onBeforeInput);
+    root.addEventListener("input", this.onInput);
+    root.addEventListener("compositionend", this.onInput);
+    root.addEventListener("copy", this.onCopy);
+    root.addEventListener("cut", this.onCut);
+    root.addEventListener("paste", this.onPaste);
+    root.addEventListener("dragstart", this.stop);
+    root.addEventListener("drop", this.stop);
+    root.addEventListener("blur", this.closePopups);
+    document.addEventListener("selectionchange", this.onSelectionChange);
+  }
+
+  destroy() {
+    document.removeEventListener("selectionchange", this.onSelectionChange);
+    this.closePopups();
+    this.root.remove();
+  }
+
+  // ---------- Drawing ----------
+
+  /**
+   * Bring the page in line with `lines`. Lines are compared by identity (an
+   * edit reuses every line it doesn't change), and a line's text is only
+   * written if it differs from the page's, so the caret isn't disturbed.
+   */
+  render(lines: Script) {
+    if (!this.intact()) this.rebuild();
+    if (lines === this.lines) return;
+    const old = this.lines;
+    let start = 0;
+    const shortest = Math.min(old.length, lines.length);
+    while (start < shortest && old[start] === lines[start]) start++;
+    let endOld = old.length;
+    let endNew = lines.length;
+    while (endOld > start && endNew > start && old[endOld - 1] === lines[endNew - 1]) {
+      endOld--;
+      endNew--;
+    }
+    const reused = this.els.slice(start, endOld);
+    const after = this.els[endOld] ?? null;
+    const middle: HTMLElement[] = [];
+    for (let i = start; i < endNew; i++) {
+      const el = reused.shift() ?? this.root.insertBefore(this.make(), after);
+      this.fill(el, lines[i]);
+      middle.push(el);
+    }
+    for (const el of reused) el.remove();
+    this.els.splice(start, endOld - start, ...middle);
+    this.lines = lines;
+    this.decorate();
+  }
+
+  /** The page's lines are still the ones this drew, in order. */
+  private intact() {
+    const kids = this.root.children;
+    if (kids.length !== this.els.length) return false;
+    for (let i = 0; i < kids.length; i++) if (kids[i] !== this.els[i]) return false;
+    return this.root.childNodes.length === kids.length;
+  }
+
+  /** Draw every line afresh (the browser changed the page in a way it shouldn't have). */
+  private rebuild() {
+    this.els = this.lines.map((line) => this.fill(this.make(), line));
+    this.root.replaceChildren(...this.els);
+    this.current = null;
+    this.decorate();
+  }
+
+  private make() {
+    const el = document.createElement("div");
+    el.className = "ln";
+    return el;
+  }
+
+  private fill(el: HTMLElement, line: ScriptLine): HTMLElement {
+    if (el.dataset.type !== line.type) {
+      el.dataset.type = line.type;
+      el.dataset.name = ELEMENT[line.type].name;
+      // Names and headings in capitals aren't words a spelling checker knows.
+      el.spellcheck = !ELEMENT[line.type].caps;
+    }
+    if (textOf(el) !== line.text || (line.text === "" && !el.querySelector("br"))) {
+      el.replaceChildren(line.text === "" ? document.createElement("br") : document.createTextNode(line.text));
+    }
+    el.classList.toggle("empty", line.text === "");
+    return el;
+  }
+
+  /** The automatic (CONT'D)s, drawn after the character's name. */
+  private decorate() {
+    const continued = continuedLines(this.lines);
+    this.els.forEach((el, i) => {
+      if (el.hasAttribute("data-contd") !== continued.has(i)) el.toggleAttribute("data-contd", continued.has(i));
+    });
+  }
+
+  /** The line element of each line, for drawing the page breaks beside them. */
+  lineElement(i: number): HTMLElement | undefined {
+    return this.els[i];
+  }
+
+  // ---------- Positions ----------
+
+  /** Where a point on the page is in the script; null outside it. */
+  private posOf(node: Node, offset: number): Pos | null {
+    if (node === this.root) {
+      if (this.els.length === 0) return null;
+      if (offset >= this.els.length) return { line: this.els.length - 1, offset: this.lines[this.els.length - 1]?.text.length ?? 0 };
+      return { line: offset, offset: 0 };
+    }
+    if (!this.root.contains(node)) return null;
+    let el: Node = node;
+    while (el.parentNode !== this.root) el = el.parentNode!;
+    const line = this.els.indexOf(el as HTMLElement);
+    if (line < 0) return null;
+    const r = document.createRange();
+    r.setStart(el, 0);
+    r.setEnd(node, offset);
+    return { line, offset: r.toString().length };
+  }
+
+  /** The point on the page of a place in the script. */
+  private pointOf(p: Pos): [Node, number] {
+    const el = this.els[p.line];
+    let left = p.offset;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let last: Text | null = null;
+    for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+      if (left <= t.data.length) return [t, left];
+      left -= t.data.length;
+      last = t;
+    }
+    return last ? [last, last.data.length] : [el, 0];
+  }
+
+  /** The selection, if it's in the script. */
+  selection(): Sel | null {
+    const s = window.getSelection();
+    if (!s || s.rangeCount === 0 || !s.anchorNode || !s.focusNode) return null;
+    const anchor = this.posOf(s.anchorNode, s.anchorOffset);
+    const focus = this.posOf(s.focusNode, s.focusOffset);
+    return anchor && focus ? { anchor, focus } : null;
+  }
+
+  /** Both ends of the selection are inside lines' text (not between lines, as Ctrl+A leaves them). */
+  private selectionInLines() {
+    const s = window.getSelection();
+    const inLine = (n: Node | null | undefined) => !!n && n !== this.root && this.root.contains(n);
+    return !!s && inLine(s.anchorNode) && inLine(s.focusNode);
+  }
+
+  /** Select in the script (and give it the keyboard). */
+  select(sel: Sel, scroll = true) {
+    if (this.lines.length === 0) return;
+    const s = clampSel(this.lines, sel);
+    if (document.activeElement !== this.root) this.root.focus({ preventScroll: true });
+    const [an, ao] = this.pointOf(s.anchor);
+    const [fn, fo] = this.pointOf(s.focus);
+    window.getSelection()?.setBaseAndExtent(an, ao, fn, fo);
+    this.markCurrent(s.focus.line);
+    if (scroll) this.reveal(s.focus.line);
+  }
+
+  /** Scroll a line into sight, if it's out of it. */
+  private reveal(line: number) {
+    this.els[line]?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Where on the screen a place in the text is: just below it. */
+  private placeOf(p: Pos): PopupAt {
+    const el = this.els[p.line];
+    const [node, offset] = this.pointOf(p);
+    let rect: DOMRect | undefined;
+    if (node.nodeType === Node.TEXT_NODE) {
+      const r = document.createRange();
+      r.setStart(node, offset);
+      r.setEnd(node, offset);
+      rect = r.getClientRects()[0] ?? r.getBoundingClientRect();
+    }
+    const line = el.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0 && rect.x === 0)) rect = line;
+    return { x: Math.round(rect.left), y: Math.round(Math.max(rect.bottom, line.top + 1)) };
+  }
+
+  private markCurrent(line: number) {
+    const el = this.els[line] ?? null;
+    if (el === this.current) return;
+    this.current?.classList.remove("current");
+    el?.classList.add("current");
+    this.current = el;
+  }
+
+  // ---------- Making changes ----------
+
+  /** Make an edit: draw it, put the caret where it goes, and pass it on to be kept (and undone). */
+  private apply(lines: Script, caret: Pos | Sel, key?: string) {
+    const before = this.before ?? this.selection();
+    const sel = "line" in caret ? caretAt(caret.line, caret.offset) : caret;
+    this.render(lines);
+    this.select(sel);
+    this.owner.edit(lines, before, sel, key);
+    this.before = null;
+  }
+
+  /** Make lines `from`..`to` an element, the selection following the text. */
+  setElement(type: ElementType) {
+    const sel = this.selection() ?? caretAt(0, 0);
+    const [from, to] = linesOf(sel);
+    const { lines, shift } = setElement(this.lines, from, to, type);
+    picker.value = null;
+    completion.value = null;
+    if (lines === this.lines) return this.select(sel, false);
+    const move = (p: Pos): Pos => ({ line: p.line, offset: Math.max(0, p.offset + (shift.get(p.line) ?? 0)) });
+    this.apply(lines, { anchor: move(sel.anchor), focus: move(sel.focus) });
+  }
+
+  selectAll() {
+    const last = this.lines.length - 1;
+    this.select({ anchor: { line: 0, offset: 0 }, focus: { line: last, offset: this.lines[last].text.length } }, false);
+  }
+
+  /** Enter: a new line, of the element that usually comes next. On an empty line, choose its element instead. */
+  private enter(same: boolean) {
+    const sel = this.selection();
+    if (!sel) return;
+    let lines = this.lines;
+    let at = sel.focus;
+    const [start, end] = ordered(sel);
+    if (start.line !== end.line) {
+      // Over lines: a line break in place of what's selected, each side keeping its element.
+      const r = replace(lines, start, end, [
+        { type: lines[start.line].type, text: "" },
+        { type: lines[end.line].type, text: "" },
+      ]);
+      return this.apply(r.lines, r.caret);
+    }
+    if (!isCollapsed(sel)) {
+      ({ lines, caret: at } = replace(lines, start, end, ""));
+    } else if (!same && lines[at.line].text.trim() === "") {
+      return this.openPicker(at.line);
+    }
+    const r = splitLine(lines, at, same);
+    this.apply(r.lines, r.caret);
+  }
+
+  /** Tab: the line (or every line selected) becomes the next element in the toolbar's order. */
+  private cycle(back: boolean) {
+    const sel = this.selection();
+    if (!sel) return;
+    this.setElement(cycleElement(this.lines[sel.focus.line].type, back ? -1 : 1));
+  }
+
+  /** Characters that do more than type themselves; true if one was handled. */
+  private special(text: string, sel: Sel): boolean {
+    if (!isCollapsed(sel)) return false;
+    const { line, offset } = sel.focus;
+    const l = this.lines[line];
+    // "(" on an empty line of dialogue starts a parenthetical, its closing bracket ready.
+    if (text === "(" && l.type === "dialogue" && l.text.trim() === "") {
+      const lines = this.lines.map((x, i) => (i === line ? { type: "parenthetical" as const, text: "()" } : x));
+      this.apply(lines, { line, offset: 1 });
+      return true;
+    }
+    // ")" just before a parenthetical's closing bracket steps over it.
+    if (text === ")" && l.type === "parenthetical" && l.text.endsWith(")") && offset === l.text.length - 1) {
+      this.select(caretAt(line, offset + 1));
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- Events ----------
+
+  private stop = (e: Event) => e.preventDefault();
+
+  private onKeyDown = (e: KeyboardEvent) => {
+    if (composing(e)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (picker.value && this.pickerKey(e)) return;
+    if (completion.value && this.completionKey(e)) return;
+
+    const history = historyKey(e);
+    if (history) {
+      e.preventDefault();
+      this.closePopups();
+      if (history === "undo") this.owner.undo();
+      else this.owner.redo();
+      return;
+    }
+    const key = shortcutKey(e);
+    if (mod && !e.altKey && (key === "b" || key === "i" || key === "u")) {
+      e.preventDefault(); // no bold, italic or underline in a screenplay
+    } else if (mod && !e.altKey && !e.shiftKey && key === "a") {
+      e.preventDefault();
+      this.selectAll();
+    } else if (e.key === "Enter" && !mod && !e.altKey) {
+      e.preventDefault();
+      this.enter(e.shiftKey);
+    } else if (e.key === "Tab" && !mod && !e.altKey) {
+      e.preventDefault();
+      this.cycle(e.shiftKey);
+    } else if (e.altKey && !mod && /^Digit[1-7]$/.test(e.code)) {
+      e.preventDefault();
+      this.setElement(ELEMENTS[Number(e.code.slice(5)) - 1]);
+    }
+  };
+
+  private onBeforeInput = (e: InputEvent) => {
+    const t = e.inputType;
+    if (t === "insertCompositionText") return; // an input method's: it can't be stopped, and mustn't be
+    const sel = this.selection();
+    this.before = sel;
+    if (t.startsWith("format")) return e.preventDefault();
+    if (t === "historyUndo" || t === "historyRedo") {
+      e.preventDefault();
+      return t === "historyUndo" ? this.owner.undo() : this.owner.redo();
+    }
+    if (!sel) return e.preventDefault();
+    const [start, end] = ordered(sel);
+    const inOneLine = start.line === end.line && this.selectionInLines();
+
+    if (t === "insertText" || t === "insertReplacementText") {
+      const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
+      // A letter for the picker that came without a key press (from an on-screen keyboard, say).
+      const picked = picker.value && ELEMENTS.find((type) => ELEMENT[type].key === text.toUpperCase());
+      if (picked) {
+        e.preventDefault();
+        return this.pick(picked);
+      }
+      picker.value = null;
+      if (t === "insertText" && this.special(text, sel)) return e.preventDefault();
+      if (inOneLine && !/[\r\n\t]/.test(text)) return; // the browser types it
+      e.preventDefault();
+      const pieces = textToLines(text, this.lines[start.line].type);
+      const r = pieces.length > 1 ? replace(this.lines, start, end, pieces) : replace(this.lines, start, end, text.replace(/[\r\n\t]+/g, " "));
+      return this.apply(r.lines, r.caret, `type:${start.line}`);
+    }
+    if (t === "insertParagraph" || t === "insertLineBreak") {
+      e.preventDefault();
+      return this.enter(t === "insertLineBreak");
+    }
+    if (t.startsWith("delete")) return this.delete(e, sel, start, end, inOneLine);
+    // Pasting and cutting are done in their own events; dragging text around isn't done at all.
+    e.preventDefault();
+  };
+
+  private delete(e: InputEvent, sel: Sel, start: Pos, end: Pos, inOneLine: boolean) {
+    const backward = e.inputType.includes("Backward");
+    const line = this.lines[start.line];
+    if (isCollapsed(sel)) {
+      // Backspace in an empty parenthetical's brackets: back to dialogue.
+      if (backward && line.type === "parenthetical" && /^\(\s*\)$/.test(line.text)) {
+        e.preventDefault();
+        const lines = this.lines.map((x, i) => (i === start.line ? { type: "dialogue" as const, text: "" } : x));
+        return this.apply(lines, { line: start.line, offset: 0 });
+      }
+      // At a line's start or end: join it to the line before or after.
+      if (backward && start.offset === 0) {
+        e.preventDefault();
+        const j = joinWithPrevious(this.lines, start.line);
+        return j && this.apply(j.lines, j.caret);
+      }
+      if (!backward && start.offset >= line.text.length) {
+        e.preventDefault();
+        const j = joinWithNext(this.lines, start.line);
+        return j && this.apply(j.lines, j.caret);
+      }
+      // Deleting a word or more: only as far as the line goes.
+      const range = e.getTargetRanges()[0];
+      const a = range && this.posOf(range.startContainer, range.startOffset);
+      const b = range && this.posOf(range.endContainer, range.endOffset);
+      if (!a || !b || (a.line === start.line && b.line === start.line && this.selectionInLines())) return; // the browser's own
+      e.preventDefault();
+      const [from, to] = comparePos(a, b) <= 0 ? [a, b] : [b, a];
+      const clipped = backward ? { line: start.line, offset: from.line < start.line ? 0 : from.offset } : start;
+      const clippedEnd = backward ? start : { line: start.line, offset: to.line > start.line ? line.text.length : to.offset };
+      const r = replace(this.lines, clipped, clippedEnd, "");
+      return this.apply(r.lines, r.caret, `del:${start.line}`);
+    }
+    if (inOneLine) return; // the browser's own
+    e.preventDefault();
+    const r = replace(this.lines, start, end, "");
+    this.apply(r.lines, r.caret);
+  }
+
+  /** After the browser typed or deleted inside a line: read the line back. */
+  private onInput = (e: Event) => {
+    if (e instanceof InputEvent && e.isComposing) return; // read when the input method's done
+    if (!this.intact()) {
+      // The browser changed lines it shouldn't have: read them all back.
+      return this.readAll();
+    }
+    const sel = this.selection();
+    const at = sel?.focus.line ?? -1;
+    let lines = this.lines;
+    const changed: number[] = [];
+    const check = (i: number) => {
+      const text = textOf(this.els[i]);
+      if (text === lines[i].text) return;
+      if (lines === this.lines) lines = lines.slice();
+      (lines as ScriptLine[])[i] = { type: lines[i].type, text };
+      changed.push(i);
+    };
+    if (at >= 0) check(at);
+    if (changed.length === 0) for (let i = 0; i < lines.length; i++) check(i);
+    if (changed.length === 0) return;
+
+    const i = changed[0];
+    const line = lines[i];
+    // An action line typed to start like INT. or EXT. is a scene heading.
+    if (line.type === "action" && looksLikeSceneHeading(line.text) && !looksLikeSceneHeading(this.lines[i].text)) {
+      (lines as ScriptLine[])[i] = { type: "scene", text: line.text };
+    }
+    for (const n of changed) this.fill(this.els[n], lines[n]);
+    this.lines = lines;
+    this.decorate();
+    const typing = e instanceof InputEvent && e.inputType.startsWith("delete") ? "del" : "type";
+    this.owner.edit(lines, this.before, sel, `${typing}:${i}`);
+    this.before = null;
+    if (sel) this.offerCompletion(sel);
+  };
+
+  /** Read every line back from the page, keeping each one's element. */
+  private readAll() {
+    const kids = Array.from(this.root.children).filter((k): k is HTMLElement => k instanceof HTMLElement);
+    const lines: ScriptLine[] = kids.map((k, i) => {
+      const type = ELEMENTS.includes(k.dataset.type as ElementType) ? (k.dataset.type as ElementType) : (this.lines[i]?.type ?? "action");
+      return { type, text: textOf(k) };
+    });
+    if (lines.length === 0) lines.push({ type: this.lines[0]?.type ?? "scene", text: (this.root.textContent ?? "").replace(/\s+/g, " ") });
+    const sel = this.selection();
+    const caret = sel?.focus ?? { line: 0, offset: 0 };
+    this.lines = lines;
+    this.rebuild();
+    this.select(clampSel(lines, caretAt(caret.line, caret.offset)));
+    this.owner.edit(lines, this.before, this.selection());
+    this.before = null;
+  }
+
+  private onSelectionChange = () => {
+    const sel = this.selection();
+    if (!sel) return;
+    this.markCurrent(sel.focus.line);
+    this.owner.selected(sel);
+    const p = picker.value;
+    if (p && (p.line !== sel.focus.line || !isCollapsed(sel))) picker.value = null;
+    const c = completion.value;
+    if (c && (c.line !== sel.focus.line || !isCollapsed(sel) || sel.focus.offset !== this.lines[c.line]?.text.length)) completion.value = null;
+  };
+
+  private copy(e: ClipboardEvent): [Pos, Pos] | null {
+    const sel = this.selection();
+    if (!sel || isCollapsed(sel) || !e.clipboardData) return null;
+    e.preventDefault();
+    const [start, end] = ordered(sel);
+    const part = slice(this.lines, start, end);
+    e.clipboardData.setData("text/plain", linesToText(part));
+    e.clipboardData.setData(SCRIPT_CLIP_TYPE, JSON.stringify(part));
+    return [start, end];
+  }
+
+  private onCopy = (e: ClipboardEvent) => void this.copy(e);
+
+  private onCut = (e: ClipboardEvent) => {
+    const range = this.copy(e);
+    if (!range) return;
+    this.before = this.selection();
+    const r = replace(this.lines, range[0], range[1], "");
+    this.apply(r.lines, r.caret);
+  };
+
+  private onPaste = (e: ClipboardEvent) => {
+    e.preventDefault();
+    const sel = this.selection();
+    if (!sel || !e.clipboardData) return;
+    this.before = sel;
+    const [start, end] = ordered(sel);
+    let pieces: ScriptLine[] = [];
+    try {
+      const data: unknown = JSON.parse(e.clipboardData.getData(SCRIPT_CLIP_TYPE) || "null");
+      if (Array.isArray(data) && data.length) pieces = readScript(data);
+    } catch {
+      // Not ours after all: paste it as text.
+    }
+    if (pieces.length === 0) {
+      const text = e.clipboardData.getData("text/plain");
+      pieces = textToLines(text, this.lines[start.line].type);
+      // One line of text goes in as text, into whatever line it's pasted in.
+      if (pieces.length === 1) {
+        const r = replace(this.lines, start, end, pieces[0].text);
+        return this.apply(r.lines, r.caret);
+      }
+    }
+    if (pieces.length === 0) return;
+    const r = replace(this.lines, start, end, pieces);
+    this.apply(r.lines, r.caret);
+  };
+
+  // ---------- The element picker ----------
+
+  private openPicker(line: number) {
+    completion.value = null;
+    const at = this.placeOf({ line, offset: 0 });
+    picker.value = { line, active: ELEMENTS.indexOf(this.lines[line].type), ...at };
+  }
+
+  /** Choose an element in the picker for its line. */
+  pick(type: ElementType) {
+    const p = picker.value;
+    picker.value = null;
+    if (!p) return;
+    this.select(caretAt(p.line, 0), false);
+    this.setElement(type);
+  }
+
+  private pickerKey(e: KeyboardEvent): boolean {
+    const p = picker.value!;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      picker.value = null;
+      return false;
+    }
+    const byKey = ELEMENTS.find((t) => ELEMENT[t].key === e.key.toUpperCase());
+    if (byKey && e.key.length === 1) {
+      e.preventDefault();
+      this.pick(byKey);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      picker.value = { ...p, active: (p.active + step + ELEMENTS.length) % ELEMENTS.length };
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      this.pick(ELEMENTS[p.active]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      picker.value = null;
+    } else {
+      // Any other key closes it and does what it does.
+      picker.value = null;
+      return false;
+    }
+    return true;
+  }
+
+  // ---------- Completions ----------
+
+  /** Offer ways to finish the line, if there are any, after typing in it. */
+  private offerCompletion(sel: Sel) {
+    const { line, offset } = sel.focus;
+    const d = this.dismissed;
+    if (d && (d.line !== line || d.text !== this.lines[line]?.text)) this.dismissed = null;
+    const c = isCollapsed(sel) && !this.dismissed ? completionFor(this.lines, line, offset) : null;
+    completion.value = c ? { ...c, line, active: 0, ...this.placeOf({ line, offset: c.from }) } : null;
+  }
+
+  /** Finish the line with a completion; with Enter, a name or time of day also ends the line. */
+  accept(index: number, enter: boolean) {
+    const c = completion.value;
+    completion.value = null;
+    if (!c || !this.lines[c.line]) return;
+    const end = { line: c.line, offset: this.lines[c.line].text.length };
+    const r = replace(this.lines, { line: c.line, offset: c.from }, end, c.items[index]);
+    if (enter && c.ends) {
+      const s = splitLine(r.lines, r.caret);
+      return this.apply(s.lines, s.caret);
+    }
+    this.apply(r.lines, r.caret);
+    this.offerCompletion(caretAt(r.caret.line, r.caret.offset));
+  }
+
+  private completionKey(e: KeyboardEvent): boolean {
+    const c = completion.value!;
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      completion.value = { ...c, active: (c.active + step + c.items.length) % c.items.length };
+    } else if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      this.accept(c.active, true);
+    } else if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      this.accept(c.active, false);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      completion.value = null;
+      this.dismissed = { line: c.line, text: this.lines[c.line]?.text ?? "" };
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  closePopups = () => {
+    picker.value = null;
+    completion.value = null;
+  };
+
+  /** Keep the popups beside their line as the page scrolls. */
+  reposition() {
+    const p = picker.value;
+    if (p && this.els[p.line]) picker.value = { ...p, ...this.placeOf({ line: p.line, offset: 0 }) };
+    const c = completion.value;
+    if (c && this.els[c.line]) completion.value = { ...c, ...this.placeOf({ line: c.line, offset: c.from }) };
+  }
+}

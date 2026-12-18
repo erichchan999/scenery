@@ -1,4 +1,4 @@
-// Ctrl+C, Ctrl+X and Ctrl+V on the board. Uses the browser's own copy, cut
+// Ctrl+C, Ctrl+X and Ctrl+V on the board (the Cards tab: the Script tab's editor has its own). Uses the browser's own copy, cut
 // and paste events, so it works with the system clipboard (between boards,
 // and to and from other programs) without asking for permission.
 //
@@ -12,7 +12,7 @@
 
 import { toWorld } from "./geometry";
 import { CLIP_TYPE, clipToText, copyItems, parseClip, serializeClip, textToClip, type ClipItem } from "./clip";
-import { afterSelectedInTimeline, board, camera, deleteSelection, pasteItems, selection, type PasteTarget } from "./store";
+import { afterSelectedInTimeline, board, camera, deleteSelection, pasteItems, selection, tab, type PasteTarget } from "./store";
 import { screen } from "./files";
 import { dialogOpen } from "./dialogs";
 import { pointerArea, pointerAt } from "./pointer";
@@ -21,6 +21,7 @@ import { isTextField } from "./dom";
 /** Should this copy/cut/paste event be ours, rather than the browser's? */
 const ours = (e: ClipboardEvent) =>
   screen.value === "board" &&
+  tab.value === "cards" &&
   !dialogOpen() &&
   e.clipboardData !== null &&
   !isTextField(e.target) &&

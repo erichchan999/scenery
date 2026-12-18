@@ -2,7 +2,7 @@
 // under it for anything that stops saving.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, renameBoard } from "../store";
+import { board, renameBoard, tab } from "../store";
 import {
   allowSaving,
   autoSave,
@@ -24,7 +24,8 @@ import {
   saveState,
   setAutoSave,
 } from "../files";
-import { printBeatSheet } from "../print";
+import { printBeatSheet, printScript } from "../print";
+import { exportScript } from "../exportScript";
 import { titleEditing } from "../dialogs";
 import { composing } from "../dom";
 import { ThemeMenuItems } from "./ThemePicker";
@@ -76,8 +77,8 @@ export function FileMenu() {
       </button>
       {open && (
         <div class="menu" role="menu">
-          {item("New board", "", newBoard)}
-          {item("Open board…", "Ctrl+O", openBoard)}
+          {item("New project", "", newBoard)}
+          {item("Open project…", "Ctrl+O", openBoard)}
           {downloadsOnly ? (
             item("Download a copy", "Ctrl+S", saveNow)
           ) : (
@@ -88,7 +89,15 @@ export function FileMenu() {
             </>
           )}
           <hr />
-          {item("Export…", "Ctrl+P", printBeatSheet)}
+          {tab.value === "script" ? (
+            <>
+              {item("Print or save as PDF…", "Ctrl+P", printScript)}
+              {item("Export to Final Draft (.fdx)…", "", () => exportScript("fdx"))}
+              {item("Export to Fountain (.fountain)…", "", () => exportScript("fountain"))}
+            </>
+          ) : (
+            item("Export…", "Ctrl+P", printBeatSheet)
+          )}
           <hr />
           <ThemeMenuItems />
         </div>
@@ -121,7 +130,7 @@ export function BoardTitle() {
   const title = board.value.title;
   if (!editing) {
     return (
-      <button type="button" class="board-title" title="Rename this board" onClick={() => setEditing(true)}>
+      <button type="button" class="board-title" title="Rename this project" onClick={() => setEditing(true)}>
         {title}
       </button>
     );
@@ -134,7 +143,7 @@ export function BoardTitle() {
     <input
       ref={input}
       class="board-title-input"
-      aria-label="Board title"
+      aria-label="Project title"
       defaultValue={title}
       size={Math.max(title.length, 8)}
       onKeyDown={(e) => {
@@ -162,7 +171,7 @@ export function SaveStatus() {
   const unsaved = state === "stopped" || (!(autoSave.value && name) && state !== "saved");
   const shown = name ?? (downloadsOnly ? "In this browser" : "No file yet");
   const tip = name
-    ? `${name}. The board is also kept in this browser.`
+    ? `${name}. The project is also kept in this browser.`
     : downloadsOnly
       ? "Kept in this browser, which can't save into files on your disk. Ctrl+S downloads a copy as a file."
       : "Kept in this browser. Ctrl+S saves it to a file.";
@@ -199,9 +208,9 @@ export function AutoSaveToggle() {
   const available = !downloadsOnly && fileName.value !== null;
   const on = !downloadsOnly && autoSave.value;
   const tip = downloadsOnly
-    ? "This browser can't write into files on your disk, so the board is kept in the browser. Ctrl+S downloads a copy."
+    ? "This browser can't write into files on your disk, so the project is kept in the browser. Ctrl+S downloads a copy."
     : !fileName.value
-      ? "Save the board to a file first (Ctrl+S); then Auto save keeps that file up to date."
+      ? "Save the project to a file first (Ctrl+S); then Auto save keeps that file up to date."
       : on
         ? "Changes save to the file by themselves"
         : "Changes wait for Ctrl+S (the browser keeps them meanwhile)";

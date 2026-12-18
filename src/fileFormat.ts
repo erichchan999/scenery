@@ -1,18 +1,24 @@
-// The board file on disk: readable JSON. See SCOPE.md, "File format".
+// The project file on disk: readable JSON. See SCOPE.md, "File format".
 //
 // Loading is forgiving about small inconsistencies (they're repaired, and no
-// card is ever dropped) but refuses anything that isn't one of our boards.
+// card or line of the script is ever dropped) but refuses anything that
+// isn't one of our projects.
 
-import { COLORS, UNTITLED, type Board, type Card, type ColorName, type Point, type TimelineItem } from "./model";
-import { DEFAULT_SPLIT, clampSplit, clampZoom } from "./geometry";
+import { COLORS, UNTITLED, type Board, type Card, type ColorName, type Point, type Tab, type TimelineItem } from "./model";
+import { DEFAULT_SPLIT, clampScriptZoom, clampSplit, clampZoom } from "./geometry";
+import { emptyScript, readScript } from "./script";
 import { APP_NAME } from "./appName";
 
 const FORMAT = "scenery";
-/** 2: a card is one `text` (it was a `heading` and a `summary`), so the app before that can't open it. */
-const VERSION = 2;
+/**
+ * 3: a project has a script too (the app before that would drop it).
+ * 2: a card is one `text` (it was a `heading` and a `summary`).
+ * The app before each change can't open files from after it.
+ */
+const VERSION = 3;
 export const FILE_EXTENSION = ".scenery";
 
-/** View state saved alongside the board. */
+/** View state saved alongside the project. */
 export interface SavedView {
   split: number;
   /** Where the scratch area is looking. */
@@ -20,15 +26,19 @@ export interface SavedView {
   zoom: number;
   /** How big the timeline's cards are drawn: 1 is 100%. */
   timelineZoom: number;
+  /** The tab it was on. */
+  tab: Tab;
+  /** How big the script's page is drawn: 1 is 100%. */
+  scriptZoom: number;
 }
 
-export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1, timelineZoom: 1 };
+export const DEFAULT_VIEW: SavedView = { split: DEFAULT_SPLIT, pan: { x: 24, y: 44 }, zoom: 1, timelineZoom: 1, tab: "cards", scriptZoom: 1 };
 
 /** A file that can't be loaded; the message is shown to the user as is. */
 export class BoardFileError extends Error {}
 
 export function emptyBoard(title: string): Board {
-  return { title, cards: {}, timeline: [], scratch: {} };
+  return { title, cards: {}, timeline: [], scratch: {}, script: emptyScript() };
 }
 
 /** "Heist.scenery" → "Heist". */
@@ -37,15 +47,18 @@ export function titleFromFileName(name: string): string {
   return base || UNTITLED;
 }
 
-/** "Heist" → "Heist.scenery", leaving out characters a file name can't have (on Windows, the strictest). */
-export function fileNameFromTitle(title: string): string {
+/**
+ * "Heist" → "Heist.scenery" (or another extension: an export), leaving out
+ * characters a file name can't have (on Windows, the strictest).
+ */
+export function fileNameFromTitle(title: string, extension = FILE_EXTENSION): string {
   const base = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s.]+|[\s.]+$/g, "");
   // By characters, not UTF-16 units: a cut mustn't split an emoji in two.
   const short = Array.from(base).slice(0, 120).join("").trim();
-  return (short || UNTITLED) + FILE_EXTENSION;
+  return (short || UNTITLED) + extension;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -58,14 +71,19 @@ export function serialize(board: Board, view: SavedView): string {
     cards: board.cards,
     timeline: board.timeline,
     scratch: board.scratch,
-    view: {
-      split: round(view.split),
-      pan: { x: round(view.pan.x), y: round(view.pan.y) },
-      zoom: round(view.zoom),
-      timelineZoom: round(view.timelineZoom),
-    },
   };
-  return JSON.stringify(file, null, 2) + "\n";
+  const savedView = {
+    split: round(view.split),
+    pan: { x: round(view.pan.x), y: round(view.pan.y) },
+    zoom: round(view.zoom),
+    timelineZoom: round(view.timelineZoom),
+    tab: view.tab,
+    scriptZoom: round(view.scriptZoom),
+  };
+  // The script one line of it per line of the file, so it reads (and compares) like a script.
+  const script = board.script.map((l) => `    { "type": ${JSON.stringify(l.type)}, "text": ${JSON.stringify(l.text)} }`).join(",\n");
+  const head = JSON.stringify(file, null, 2).slice(0, -2); // without its closing "\n}"
+  return `${head},\n  "script": [\n${script}\n  ],\n  "view": ${JSON.stringify(savedView, null, 2).replace(/\n/g, "\n  ")}\n}\n`;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -105,12 +123,12 @@ export function parseBoardFile(text: string): BoardFile {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new BoardFileError(`This file isn't a ${APP_NAME} board: it isn't valid JSON.`);
+    throw new BoardFileError(`This file isn't a ${APP_NAME} project: it isn't valid JSON.`);
   }
-  if (!isObject(data) || data.format !== FORMAT) throw new BoardFileError(`This file isn't a ${APP_NAME} board.`);
-  if (typeof data.version !== "number") throw new BoardFileError(`This file isn't a ${APP_NAME} board: it has no version number.`);
+  if (!isObject(data) || data.format !== FORMAT) throw new BoardFileError(`This file isn't a ${APP_NAME} project.`);
+  if (typeof data.version !== "number") throw new BoardFileError(`This file isn't a ${APP_NAME} project: it has no version number.`);
   if (data.version > VERSION) {
-    throw new BoardFileError(`This board was saved by a newer version of ${APP_NAME} and can't be opened here.`);
+    throw new BoardFileError(`This project was saved by a newer version of ${APP_NAME} and can't be opened here.`);
   }
 
   const cards: Record<string, Card> = {};
@@ -154,7 +172,11 @@ export function parseBoardFile(text: string): BoardFile {
     zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
     // Boards saved before the timeline could zoom have none: 100%.
     timelineZoom: clampZoom(num(v.timelineZoom, DEFAULT_VIEW.timelineZoom)),
+    // Boards from before the script open on their cards.
+    tab: v.tab === "script" ? "script" : "cards",
+    scriptZoom: clampScriptZoom(num(v.scriptZoom, DEFAULT_VIEW.scriptZoom)),
   };
 
-  return { board: { title: str(data.title).trim() || UNTITLED, cards, timeline, scratch }, view };
+  const board = { title: str(data.title).trim() || UNTITLED, cards, timeline, scratch, script: readScript(data.script) };
+  return { board, view };
 }

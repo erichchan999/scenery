@@ -1,6 +1,7 @@
-import { signal } from "@preact/signals";
-import { UNTITLED, type Board, type CardId, type ColorName, type Point } from "./model";
+import { batch, signal } from "@preact/signals";
+import { UNTITLED, type Board, type CardId, type ColorName, type Point, type Tab } from "./model";
 import { DEFAULT_SPLIT, type Camera } from "./geometry";
+import type { Sel, Script } from "./script";
 import {
   addDivider,
   addScratchCard,
@@ -14,7 +15,7 @@ import {
 import { emptyBoard } from "./fileFormat";
 import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./clip";
 
-/** The board's content: what undo/redo and saving cover. */
+/** The project's content, cards and script: what undo/redo and saving cover. */
 export const board = signal<Board>(emptyBoard(UNTITLED));
 
 // View state is saved with the board but isn't part of undo. Kept in separate
@@ -28,6 +29,39 @@ export const camera = signal<Camera>({ pan: { x: 24, y: 44 }, zoom: 1 });
 
 /** How big the timeline's cards are drawn: 1 is 100%. */
 export const timelineZoom = signal(1);
+
+/** The tab showing: the cards, or the script. */
+export const tab = signal<Tab>("cards");
+
+/** How big the script's page is drawn: 1 is 100%. */
+export const scriptZoom = signal(1);
+
+// A new project opens on the tab last used anywhere in this browser:
+// someone who only writes scripts always lands on the script.
+const TAB_KEY = "scenery.tab";
+
+/** The tab last used, in any project. */
+export function lastTab(): Tab {
+  try {
+    return localStorage.getItem(TAB_KEY) === "script" ? "script" : "cards";
+  } catch {
+    return "cards"; // no storage here: the default
+  }
+}
+
+/** Show a tab; it's remembered as the last one used. */
+export function showTab(t: Tab) {
+  if (tab.value !== t) {
+    stopEditing();
+    tab.value = t;
+    syncHistory();
+  }
+  try {
+    localStorage.setItem(TAB_KEY, t);
+  } catch {
+    // Not remembered next time; it still applies now.
+  }
+}
 
 /** Selected card and divider ids. */
 export const selection = signal<ReadonlySet<string>>(new Set());
@@ -43,34 +77,60 @@ export interface EditTarget {
 export const editing = signal<EditTarget | null>(null);
 
 // ---------- Undo history ----------
+//
+// Each tab has its own: Ctrl+Z on the Script tab never takes back a card
+// moved on the Cards tab, nor the other way round. A step remembers the
+// project before and after it, and undoing it puts back only what it
+// changed (the cards, the script, the title), leaving the rest as it is now.
 
 const HISTORY_LIMIT = 500;
-let undoStack: Board[] = [];
-let redoStack: Board[] = [];
+
+interface Step {
+  before: Board;
+  after: Board;
+  /** For the script: where its caret was before and after, to put it back there. */
+  selBefore?: Sel | null;
+  selAfter?: Sel | null;
+}
+
+const history: Record<Tab, { undo: Step[]; redo: Step[] }> = { cards: { undo: [], redo: [] }, script: { undo: [], redo: [] } };
+
 /** Open while one card or divider is being edited: all its typing is one undo step. */
 let group: { start: Board } | null = null;
 
 export const canUndo = signal(false);
 export const canRedo = signal(false);
 function syncHistory() {
-  canUndo.value = undoStack.length > 0 || (group !== null && board.value !== group.start);
-  canRedo.value = redoStack.length > 0;
+  const h = history[tab.value];
+  canUndo.value = h.undo.length > 0 || (tab.value === "cards" && group !== null && board.value !== group.start);
+  canRedo.value = h.redo.length > 0;
 }
 
-function record(previous: Board) {
-  undoStack.push(previous);
-  if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
-  redoStack = [];
+function record(step: Step, where: Tab = tab.value) {
+  const h = history[where];
+  h.undo.push(step);
+  if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
+  h.redo = [];
+  typing = null;
 }
 
-/** One undoable change. Ends any edit in progress first. */
+const PARTS = ["title", "cards", "timeline", "scratch", "script"] as const;
+
+/** `current` with whatever changed from `from` to `to` set as in `to`. */
+function apply(current: Board, from: Board, to: Board): Board {
+  let next = current;
+  for (const k of PARTS) if (from[k] !== to[k] && next[k] !== to[k]) next = { ...next, [k]: to[k] };
+  return next;
+}
+
+/** One undoable change, in the history of the tab showing. Ends any edit in progress first. */
 export function change(fn: (b: Board) => Board) {
   stopEditing();
   const previous = board.value;
   const next = fn(previous);
   if (next === previous) return;
   board.value = next;
-  record(previous);
+  record({ before: previous, after: next });
   syncHistory();
 }
 
@@ -85,38 +145,55 @@ function closeGroup() {
   if (!group) return;
   const { start } = group;
   group = null;
-  if (board.value !== start) record(start);
+  if (board.value !== start) record({ before: start, after: board.value }, "cards");
   syncHistory();
 }
 
+/** Where the script's caret should go once the script tab has drawn an undo or redo; `n` makes each request new. */
+export const scriptCaretRequest = signal<{ sel: Sel | null; n: number } | null>(null);
+
 export function undo() {
   stopEditing();
-  const previous = undoStack.pop();
-  if (!previous) return;
-  redoStack.push(board.value);
-  board.value = previous;
-  pruneSelection();
-  syncHistory();
+  const h = history[tab.value];
+  const step = h.undo.pop();
+  if (!step) return;
+  h.redo.push(step);
+  typing = null;
+  batch(() => {
+    board.value = apply(board.value, step.after, step.before);
+    if (tab.value === "script") scriptCaretRequest.value = { sel: step.selBefore ?? null, n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+    pruneSelection();
+    syncHistory();
+  });
 }
 
 export function redo() {
   stopEditing();
-  const next = redoStack.pop();
-  if (!next) return;
-  undoStack.push(board.value);
-  board.value = next;
-  pruneSelection();
-  syncHistory();
+  const h = history[tab.value];
+  const step = h.redo.pop();
+  if (!step) return;
+  h.undo.push(step);
+  typing = null;
+  batch(() => {
+    board.value = apply(board.value, step.before, step.after);
+    if (tab.value === "script") scriptCaretRequest.value = { sel: step.selAfter ?? null, n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+    pruneSelection();
+    syncHistory();
+  });
 }
 
 /** Replace the whole board (opening a file): forgets history and selection. */
 export function loadBoard(b: Board) {
   editing.value = null;
   group = null;
-  undoStack = [];
-  redoStack = [];
+  typing = null;
+  for (const h of Object.values(history)) {
+    h.undo = [];
+    h.redo = [];
+  }
   board.value = b;
   selection.value = new Set();
+  scriptSel.value = null;
   syncHistory();
 }
 
@@ -130,6 +207,42 @@ export function renameBoard(title: string) {
   const t = title.trim() || UNTITLED;
   // Unchanged: not a change, so it doesn't end an edit in progress either.
   if (board.value.title !== t) change((b) => ({ ...b, title: t }));
+}
+
+// ---------- The script ----------
+
+/** Where the script's caret (and selection) is, as the Script tab last saw it; null before it's been there. */
+export const scriptSel = signal<Sel | null>(null);
+
+/** How long a pause in typing still counts as the same undo step. */
+const TYPING_PAUSE = 1500;
+
+/** The script step that typing in one place carries on: its kind of typing, and when it last did. */
+let typing: { step: Step; key: string; time: number } | null = null;
+
+/**
+ * A change to the script, in the script's history. `key` names a run of
+ * typing ("type:12": letters typed into line 12): changes with the same key
+ * in quick succession are one undo step, as long as nothing else happened in
+ * between.
+ */
+export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel | null, key?: string) {
+  const previous = board.value;
+  if (lines === previous.script) return;
+  const next = { ...previous, script: lines };
+  const now = Date.now();
+  const h = history.script;
+  board.value = next;
+  if (key && typing && typing.key === key && now - typing.time < TYPING_PAUSE && h.undo.at(-1) === typing.step && typing.step.after === previous) {
+    typing.step.after = next;
+    typing.step.selAfter = selAfter;
+    typing.time = now;
+  } else {
+    const step: Step = { before: previous, after: next, selBefore, selAfter };
+    record(step, "script");
+    if (key) typing = { step, key, time: now };
+  }
+  syncHistory();
 }
 
 // ---------- Selection ----------

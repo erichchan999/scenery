@@ -1,7 +1,7 @@
 {
   "name": "Scenery",
   "short_name": "Scenery",
-  "description": "Lay out your screenplay's scenes on cards.",
+  "description": "Write your screenplay, and lay out its scenes on cards.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

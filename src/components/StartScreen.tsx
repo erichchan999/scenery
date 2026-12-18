@@ -22,7 +22,7 @@ export function StartScreen() {
     <div class="start">
       <div class="start-panel">
         <h1>{APP_NAME}</h1>
-        <p class="start-lede">Lay out your screenplay's scenes on cards.</p>
+        <p class="start-lede">Write your screenplay, and lay out its scenes on cards.</p>
 
         {notice.value && (
           <p class="start-notice" role="alert">
@@ -32,26 +32,27 @@ export function StartScreen() {
 
         <div class="start-row">
           <button type="button" class={boards.length > 0 ? "" : "primary"} onClick={() => void newBoard()}>
-            New board
+            New project
           </button>
           <button type="button" onClick={() => void openBoard()}>
-            Open board…
+            Open project…
           </button>
         </div>
 
         {boards.length > 0 && (
           <section class="start-boards" aria-labelledby="start-boards-heading">
-            <h2 id="start-boards-heading">Your boards</h2>
+            <h2 id="start-boards-heading">Your projects</h2>
             <ul>
               {boards.map((b, i) => {
                 const where = b.hasFile ? b.name : downloadsOnly ? "In this browser" : "No file yet";
+                const about = b.summary ? `${b.summary} · ${where}` : where;
                 return (
                   <li key={b.id} class={i === 0 && b.id === lastId ? "last-opened" : undefined}>
-                    <button type="button" class="start-board-open" title={`${b.title}\n${where}`} onClick={() => void openFromList(b)}>
+                    <button type="button" class="start-board-open" title={`${b.title}\n${about}`} onClick={() => void openFromList(b)}>
                       <span class="start-board-text">
                         {i === 0 && b.id === lastId && <span class="start-board-tag">Last opened</span>}
                         <span class="start-board-name">{b.title}</span>
-                        <span class="start-board-file">{where}</span>
+                        <span class="start-board-file">{about}</span>
                       </span>
                       <span class="start-board-when">{when(b.modified)}</span>
                     </button>
@@ -73,7 +74,7 @@ export function StartScreen() {
 
         {downloadsOnly && (
           <p class="start-where">
-            This browser can't save into files on your disk, so {APP_NAME} keeps your boards in it. Ctrl+S downloads a copy as a file.
+            This browser can't save into files on your disk, so {APP_NAME} keeps your projects in it. Ctrl+S downloads a copy as a file.
           </p>
         )}
 

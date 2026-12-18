@@ -15,6 +15,7 @@ const board = (): Board => ({
     { type: "card", id: "d" },
   ],
   scratch: { s: { x: 100, y: 50 }, t: { x: 10, y: 300 } },
+  script: [{ type: "scene", text: "" }],
 });
 const order = (b: Board) => b.timeline.map((i) => i.id);
 

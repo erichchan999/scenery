@@ -4,6 +4,7 @@ import { autoSave, notice, startUp } from "./files";
 import { installClipboard } from "./clipboard";
 import { APP_NAME } from "./appName";
 import { SCRATCH_CARD, TIMELINE_CARD, TIMELINE_GAP } from "./model";
+import { elementStyles } from "./script";
 import { applyTheme } from "./theme";
 import "./styles.css";
 import "./themes/dark.css";
@@ -17,13 +18,17 @@ rootStyle.setProperty("--tl-h", `${TIMELINE_CARD.h}px`);
 rootStyle.setProperty("--tl-gap", `${TIMELINE_GAP}px`);
 rootStyle.setProperty("--sc-w", `${SCRATCH_CARD.w}px`);
 rootStyle.setProperty("--sc-h", `${SCRATCH_CARD.h}px`);
+// Where each element of the script sits on the page.
+const elements = document.createElement("style");
+elements.textContent = `${elementStyles(".script-text")}\n${elementStyles(".script-page", true)}`;
+document.head.append(elements);
 applyTheme();
 
 // A bug shouldn't fail silently: say so, in the banner under the top bar.
 function reportError(reason: unknown) {
   const text = reason instanceof Error ? reason.message : String(reason ?? "unknown error");
   if (text.includes("ResizeObserver loop")) return; // harmless browser noise
-  const saving = autoSave.value ? "Your board keeps saving as usual; if" : "If";
+  const saving = autoSave.value ? "Your project keeps saving as usual; if" : "If";
   notice.value = `Something went wrong in ${APP_NAME} (${text}). ${saving} anything looks wrong, Ctrl+Z may put it right.`;
 }
 window.addEventListener("error", (e) => reportError(e.error ?? e.message));

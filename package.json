@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Screenplay scene cards: freeform scratch area plus ordered timeline, saved to a file.",
+  "description": "Write a screenplay, and lay out its scenes on cards: script editor, scratch area and timeline, saved to a file.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build",
@@ -15,6 +15,7 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@fontsource/courier-prime": "^5.3.1",
     "@fontsource/virgil": "^5.2.2",
     "@playwright/test": "^1.66.0",
     "@preact/preset-vite": "^2.10.6",

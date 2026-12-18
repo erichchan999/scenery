@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Board } from "./model";
 import { updateCard } from "./ops";
 import {
@@ -9,18 +9,24 @@ import {
   deleteSelection,
   duplicateSelection,
   editChange,
+  editScript,
   editing,
   loadBoard,
   newActBreak,
   newScratchCard,
   newTimelineCard,
   redo,
+  renameBoard,
+  scriptCaretRequest,
   selectOnly,
   selection,
+  showTab,
   startEditing,
   stopEditing,
+  tab,
   undo,
 } from "./store";
+import { caretAt, type ScriptLine } from "./script";
 
 const fresh = (): Board => ({
   title: "T",
@@ -33,10 +39,14 @@ const fresh = (): Board => ({
     { type: "card", id: "b" },
   ],
   scratch: {},
+  script: [{ type: "scene", text: "" }],
 });
 const order = () => board.value.timeline.map((i) => i.id);
 
-beforeEach(() => loadBoard(fresh()));
+beforeEach(() => {
+  showTab("cards");
+  loadBoard(fresh());
+});
 
 describe("undo and redo", () => {
   it("undoes and redoes a delete", () => {
@@ -152,5 +162,106 @@ describe("creating", () => {
     selectOnly("b");
     const id = newActBreak(0);
     expect(order()).toEqual([id, "a", "b"]);
+  });
+});
+
+describe("each tab's own undo", () => {
+  const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
+  afterEach(() => vi.useRealTimers());
+
+  it("Ctrl+Z on one tab never takes back a change made on the other", () => {
+    selectOnly("a");
+    colorSelection("red");
+    showTab("script");
+    expect(canUndo.value).toBe(false); // the cards' change isn't the script's to undo
+    editScript([line("Hello.")], caretAt(0, 0), caretAt(0, 6));
+    expect(canUndo.value).toBe(true);
+
+    showTab("cards");
+    undo();
+    expect(board.value.cards.a.color).toBeNull();
+    expect(board.value.script).toEqual([line("Hello.")]);
+    expect(canUndo.value).toBe(false);
+
+    showTab("script");
+    undo();
+    expect(board.value.script).toEqual([line("", "scene")]);
+    expect(board.value.cards.a.color).toBeNull();
+    redo();
+    expect(board.value.script).toEqual([line("Hello.")]);
+  });
+
+  it("undoing puts the caret back where it was before the change, redoing where it was after", () => {
+    showTab("script");
+    editScript([line("Hello.")], caretAt(0, 0), caretAt(0, 6));
+    undo();
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 0));
+    redo();
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 6));
+  });
+
+  it("typing in one line is one undo step, until a pause or a change somewhere else", () => {
+    vi.useFakeTimers();
+    showTab("script");
+    editScript([line("H")], caretAt(0, 0), caretAt(0, 1), "type:0");
+    vi.advanceTimersByTime(300);
+    editScript([line("Hi")], caretAt(0, 1), caretAt(0, 2), "type:0");
+    vi.advanceTimersByTime(300);
+    editScript([line("Hi!")], caretAt(0, 2), caretAt(0, 3), "type:0");
+    vi.advanceTimersByTime(5000); // a pause
+    editScript([line("Hi!!")], caretAt(0, 3), caretAt(0, 4), "type:0");
+    editScript([line("Hi!!"), line("")], caretAt(0, 4), caretAt(1, 0)); // Enter: a step of its own
+    editScript([line("Hi!!"), line("x")], caretAt(1, 0), caretAt(1, 1), "type:1");
+
+    undo();
+    expect(board.value.script).toEqual([line("Hi!!"), line("")]);
+    undo();
+    expect(board.value.script).toEqual([line("Hi!!")]);
+    undo();
+    expect(board.value.script).toEqual([line("Hi!")]);
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 3));
+    undo();
+    expect(board.value.script).toEqual([line("", "scene")]);
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 0));
+    expect(canUndo.value).toBe(false);
+  });
+
+  it("typing again after an undo starts a new step", () => {
+    showTab("script");
+    editScript([line("a")], null, null, "type:0");
+    editScript([line("ab")], null, null, "type:0");
+    undo();
+    editScript([line("x")], null, null, "type:0");
+    undo();
+    expect(board.value.script).toEqual([line("", "scene")]);
+  });
+
+  it("a rename goes in the history of the tab it's made on", () => {
+    showTab("script");
+    renameBoard("Heist");
+    showTab("cards");
+    expect(canUndo.value).toBe(false);
+    showTab("script");
+    undo();
+    expect(board.value.title).toBe("T");
+  });
+
+  it("opening another project forgets both histories", () => {
+    showTab("script");
+    editScript([line("x")], null, null);
+    showTab("cards");
+    selectOnly("a");
+    colorSelection("red");
+    loadBoard(fresh());
+    expect(canUndo.value).toBe(false);
+    showTab("script");
+    expect(canUndo.value).toBe(false);
+  });
+
+  it("switching tabs finishes an edit in progress", () => {
+    startEditing({ id: "a" });
+    showTab("script");
+    expect(editing.value).toBeNull();
+    expect(tab.value).toBe("script");
   });
 });

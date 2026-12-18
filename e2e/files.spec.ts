@@ -14,18 +14,18 @@ async function saved(page: Page, name: string) {
 const kept = (page: Page) => expect(status(page)).toHaveAttribute("data-kept", "kept");
 const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });
 const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
-const titleInput = (page: Page) => page.getByRole("textbox", { name: "Board title" });
+const titleInput = (page: Page) => page.getByRole("textbox", { name: "Project title" });
 
-/** New board, titled; no file yet. */
+/** New project, titled; no file yet. */
 async function untitledBoard(page: Page, title: string) {
-  await page.getByRole("button", { name: "New board" }).click();
+  await page.getByRole("button", { name: "New project" }).click();
   await expect(titleInput(page)).toBeFocused();
   await page.keyboard.type(title);
   await page.keyboard.press("Enter");
   await expect(page.locator(".board-title")).toHaveText(title);
 }
 
-/** New board, titled after `name` and saved to that file with Ctrl+S. */
+/** New project, titled after `name` and saved to that file with Ctrl+S. */
 async function newBoard(page: Page, name: string) {
   await untitledBoard(page, name.replace(/\.scenery$/, ""));
   await controls(page, { save: name });
@@ -35,12 +35,12 @@ async function newBoard(page: Page, name: string) {
 
 async function openFile(page: Page, name: string) {
   await controls(page, { open: name });
-  await page.getByRole("button", { name: "Open board…" }).click();
+  await page.getByRole("button", { name: "Open project…" }).click();
 }
 
 const appName = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true });
 /** The start screen's list of boards; its first row is the last one opened. */
-const boardList = (page: Page) => page.getByRole("region", { name: "Your boards" });
+const boardList = (page: Page) => page.getByRole("region", { name: "Your projects" });
 const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
 const boardFiles = (page: Page) => boardList(page).locator(".start-board-file");
 const reopenButton = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
@@ -63,16 +63,16 @@ function errorsIn(p: Page) {
   return errors;
 }
 
-const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6 });
+const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", scriptZoom: 1 });
 
-test("on the page opened from disk: just the name, New board and Open board", async ({ page }) => {
+test("on the page opened from disk: just the name, New project and Open project", async ({ page }) => {
   await page.goto(APP);
   await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
-  await expect(page.getByRole("button")).toHaveText(["New board", "Open board…"]);
+  await expect(page.getByRole("button")).toHaveText(["New project", "Open project…"]);
 });
 
-test("New board starts Untitled with no file; Ctrl+S asks where to save it, then every change saves itself", async ({ served: page }) => {
-  await page.getByRole("button", { name: "New board" }).click();
+test("New project starts Untitled with no file; Ctrl+S asks where to save it, then every change saves itself", async ({ served: page }) => {
+  await page.getByRole("button", { name: "New project" }).click();
   await expect(titleInput(page)).toHaveValue("Untitled");
   await expect(titleInput(page)).toBeFocused();
   await expect(status(page)).toHaveText("No file yet");
@@ -105,7 +105,7 @@ test("New board starts Untitled with no file; Ctrl+S asks where to save it, then
 });
 
 test("Ctrl+S straight after typing a new board's title uses that title", async ({ served: page }) => {
-  await page.getByRole("button", { name: "New board" }).click();
+  await page.getByRole("button", { name: "New project" }).click();
   await expect(titleInput(page)).toBeFocused();
   await page.keyboard.type("Heist");
   await controls(page, { save: "Heist.scenery" });
@@ -155,7 +155,7 @@ test.describe("Auto save", () => {
   test("is greyed out until the board has a file, and clicking it changes nothing", async ({ served: page }) => {
     await untitledBoard(page, "Heist");
     await expect(autoSave(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(autoSave(page)).toHaveAttribute("title", /Save the board to a file first/);
+    await expect(autoSave(page)).toHaveAttribute("title", /Save the project to a file first/);
     await autoSave(page).click({ force: true });
     await expect(autoSave(page)).toHaveAttribute("aria-checked", "true");
   });
@@ -317,7 +317,7 @@ test.describe("when the browser can't keep changes", () => {
     await controls(page, { open: "Fare.scenery" });
     const openBoard = async () => {
       await page.getByRole("button", { name: "File" }).click();
-      await page.getByRole("menuitem", { name: /Open board/ }).click();
+      await page.getByRole("menuitem", { name: /Open project/ }).click();
     };
     await openBoard();
     await expect(page.getByRole("status")).toContainText("The browser only shows the file dialog straight after a click", { timeout: 10_000 });
@@ -388,7 +388,7 @@ test("a file changed outside Scenery while the page was closed: opening it again
   await expect(page.locator(".banner")).toHaveCount(0);
 });
 
-test("Open board… loads a board with its view", async ({ served: page }) => {
+test("Open project… loads a board with its view", async ({ served: page }) => {
   await writeFile(page, "Fare.scenery", fare());
   await openFile(page, "Fare.scenery");
   await expect(page.locator(".timeline .card")).toHaveCount(12);
@@ -410,7 +410,7 @@ test("opening a file that's already in the list opens that board", async ({ serv
   await appName(page).click();
   // Fare was opened last; Heist is still there too, once.
   await expect(boardNames(page)).toHaveText(["The Last Fare", "Heist"]);
-  await expect(boardFiles(page)).toHaveText(["Fare.scenery", "No file yet"]);
+  await expect(boardFiles(page)).toHaveText(["17 cards · 3 pages · Fare.scenery", "Empty · No file yet"]);
   await expect(reopenButton(page)).toContainText("Fare.scenery");
 });
 
@@ -421,7 +421,7 @@ test("the start screen lists the boards in this browser; × takes one off the li
   await appName(page).click();
   // Each board by its title, with its file (or that it has none) underneath.
   await expect(boardNames(page)).toHaveText(["Sketch", "Heist"]);
-  await expect(boardFiles(page)).toHaveText(["No file yet", "Heist.scenery"]);
+  await expect(boardFiles(page)).toHaveText(["Empty · No file yet", "Empty · Heist.scenery"]);
   await expect(reopenButton(page)).toContainText("Sketch");
   const list = boardList(page);
 
@@ -439,14 +439,14 @@ test("the start screen lists the boards in this browser; × takes one off the li
 test("a file that isn't a board is refused with a message", async ({ served: page }) => {
   await writeFile(page, "notes.json", '{"shopping": ["milk"]}');
   await openFile(page, "notes.json");
-  await expect(page.getByRole("alert")).toContainText("Couldn't open notes.json. This file isn't a Scenery board.");
-  await expect(page.getByRole("button", { name: "New board" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Couldn't open notes.json. This file isn't a Scenery project.");
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
 });
 
 test("cancelling a file dialog does nothing", async ({ served: page }) => {
   await controls(page, { cancel: true });
-  await page.getByRole("button", { name: "Open board…" }).click();
-  await expect(page.getByRole("button", { name: "Open board…" })).toBeVisible();
+  await page.getByRole("button", { name: "Open project…" }).click();
+  await expect(page.getByRole("button", { name: "Open project…" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await untitledBoard(page, "Heist");

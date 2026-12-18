@@ -1,5 +1,5 @@
 // Firefox and Safari can't save into a file on disk, so there boards are only
-// kept in the browser: Open board… brings a copy of a file in, Ctrl+S
+// kept in the browser: Open project… brings a copy of a file in, Ctrl+S
 // (Download a copy) takes one out, and Auto save is off and greyed out. These tests run in Chrome with its file access taken
 // away before the app starts, which is what those browsers look like to the
 // app; everything else (IndexedDB, downloads, the file chooser) is Chrome's
@@ -54,30 +54,30 @@ async function kept(page: Page) {
 const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
 const title = (page: Page) => page.locator(".board-title");
 
-/** New board, then name it (it's ready to retype straight away). Without a name, it stays "Untitled…". */
+/** New project, then name it (it's ready to retype straight away). Without a name, it stays "Untitled…". */
 async function newBoard(page: Page, name?: string) {
-  await page.getByRole("button", { name: "New board", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Board title" })).toBeFocused();
+  await page.getByRole("button", { name: "New project", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Project title" })).toBeFocused();
   if (name) await page.keyboard.type(name);
   await page.keyboard.press("Enter");
   await kept(page);
 }
 const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });
 
-/** Open board… and pick a file, as from the browser's Open dialog. */
+/** Open project… and pick a file, as from the browser's Open dialog. */
 async function openFile(page: Page, name: string, text: string) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open board…" }).click();
+  await page.getByRole("button", { name: "Open project…" }).click();
   await (await chooser).setFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
 }
 
 const closeBoard = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true }).click();
 /** The start screen's list of boards; its first row is the last one opened. */
-const boardList = (page: Page) => page.getByRole("region", { name: "Your boards" });
+const boardList = (page: Page) => page.getByRole("region", { name: "Your projects" });
 const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
 const reopen = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
-const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6 });
+const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", scriptZoom: 1 });
 
 /** The boards kept in the page's browser, as stored. */
 const stored = (page: Page) =>
@@ -127,13 +127,13 @@ const otherTab = (page: Page, change: { title: string } | "remove") =>
     change,
   );
 
-test("the start screen says boards are kept in the browser, with New board and Open board…", async ({ kept: page }) => {
-  await expect(page.getByRole("button")).toHaveText(["New board", "Open board…"]);
-  await expect(page.locator(".start")).toContainText("This browser can't save into files on your disk, so Scenery keeps your boards in it.");
+test("the start screen says boards are kept in the browser, with New project and Open project…", async ({ kept: page }) => {
+  await expect(page.getByRole("button")).toHaveText(["New project", "Open project…"]);
+  await expect(page.locator(".start")).toContainText("This browser can't save into files on your disk, so Scenery keeps your projects in it.");
   await expect(page.getByText(/needs Chrome/)).toHaveCount(0);
 });
 
-test("New board: named straight away, saved as you go, and reopened after the page is closed", async ({ kept: page }) => {
+test("New project: named straight away, saved as you go, and reopened after the page is closed", async ({ kept: page }) => {
   await newBoard(page, "Heist");
   await expect(title(page)).toHaveText("Heist");
   await addScene(page, "INT. BANK - DAY");
@@ -152,7 +152,7 @@ test("several boards: all in one list on the start screen, the last one opened f
   await expect(title(page)).toHaveText("Untitled");
   await closeBoard(page);
   await expect(boardNames(page)).toHaveText(["Untitled"]);
-  await expect(boardList(page).locator(".start-board-file")).toHaveText(["In this browser"]);
+  await expect(boardList(page).locator(".start-board-file")).toHaveText(["Empty · In this browser"]);
   await expect(reopen(page)).toContainText("Untitled");
   await expect(page.getByRole("button", { name: /Reopen/ })).toHaveCount(0);
 
@@ -180,7 +180,7 @@ test("several boards: all in one list on the start screen, the last one opened f
   expect((await stored(page)).map((s) => s.title)).toEqual(["Untitled"]);
 });
 
-test("Open board… keeps a copy of the file; opening it again unchanged doesn't keep it twice", async ({ kept: page }) => {
+test("Open project… keeps a copy of the file; opening it again unchanged doesn't keep it twice", async ({ kept: page }) => {
   await openFile(page, "Fare.scenery", fare());
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(title(page)).toHaveText("The Last Fare");
@@ -200,7 +200,7 @@ test("Open board… keeps a copy of the file; opening it again unchanged doesn't
 
   await closeBoard(page);
   await openFile(page, "notes.json", '{"shopping": ["milk"]}');
-  await expect(page.getByRole("alert")).toContainText("Couldn't open notes.json. This file isn't a Scenery board.");
+  await expect(page.getByRole("alert")).toContainText("Couldn't open notes.json. This file isn't a Scenery project.");
   expect(await stored(page)).toHaveLength(1);
 });
 
@@ -229,7 +229,7 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
   await expect(unsavedDot(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "File" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/^New board$/, /^Open board…Ctrl\+O$/, /^Download a copyCtrl\+S$/, /^Export…/]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^New project$/, /^Open project…Ctrl\+O$/, /^Download a copyCtrl\+S$/, /^Export…/]);
   const viaMenu = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /Download a copy/ }).click();
   expect((await viaMenu).suggestedFilename()).toBe("The Last Fare.scenery");
@@ -249,7 +249,7 @@ test("Auto save is shown off and greyed out, saying why", async ({ kept: page })
   await newBoard(page, "Heist");
   await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
   await expect(autoSave(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(autoSave(page)).toHaveAttribute("title", /can't write into files on your disk, so the board is kept in the browser/);
+  await expect(autoSave(page)).toHaveAttribute("title", /can't write into files on your disk, so the project is kept in the browser/);
   await autoSave(page).click({ force: true });
   await expect(autoSave(page)).toHaveAttribute("aria-checked", "false");
   await expect(status(page).locator(".file-name")).toHaveAttribute("title", /Ctrl\+S downloads a copy/);

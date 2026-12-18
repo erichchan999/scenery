@@ -1,24 +1,27 @@
-// Printing: the timeline as a beat sheet.
+// Printing: the Cards tab's timeline as a beat sheet, or the Script tab's
+// screenplay, page by page (to paper, or to a PDF from the print dialog).
 //
 // The page to print is drawn into its own element (#print-root) just before
 // printing and removed afterwards; the print styles hide the app meanwhile.
 // It's drawn synchronously, so printing from the browser's own menu works too.
 
 import { render } from "preact";
-import { UNTITLED, sceneNumbers, sectionName, type Board } from "./model";
-import { board } from "./store";
+import { UNTITLED, sceneNumbers, sectionName, type Board, type Tab } from "./model";
+import { board, tab } from "./store";
 import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
+import { isEmptyScript, type Script } from "./script";
+import { paginate } from "./paginate";
 
 let root: HTMLElement | null = null;
 
-function mountPrint() {
+function mountPrint(what: Tab) {
   if (!root) {
     root = document.createElement("div");
     root.id = "print-root";
     document.body.append(root);
   }
-  render(<BeatSheet board={board.value} />, root);
+  render(what === "script" ? <ScriptPages lines={board.value.script} /> : <BeatSheet board={board.value} />, root);
   document.body.classList.add("printing");
 }
 
@@ -33,11 +36,24 @@ export function printBeatSheet() {
     notice.value = "There's nothing to print yet: the timeline has no scenes.";
     return;
   }
-  mountPrint();
+  mountPrint("cards");
   window.print();
 }
 
-// ---------- The printed page ----------
+/** Open the browser's print dialog with the script (where it can be saved as a PDF); or say why there's nothing to print. */
+export function printScript() {
+  if (isEmptyScript(board.value.script)) {
+    notice.value = "There's nothing to print yet: the script is empty.";
+    return;
+  }
+  mountPrint("script");
+  window.print();
+}
+
+/** Ctrl+P: what the tab showing prints. */
+export const printTab = () => (tab.value === "script" ? printScript() : printBeatSheet());
+
+// ---------- The beat sheet ----------
 
 function BeatSheet({ board: b }: { board: Board }) {
   const numbers = sceneNumbers(b.timeline);
@@ -89,10 +105,36 @@ function BeatSheet({ board: b }: { board: Board }) {
   );
 }
 
+// ---------- The script ----------
+
+/**
+ * The script on US Letter pages, laid out by paginate.ts (the same pages the
+ * Script tab shows), each row in its element's place; page numbers top right
+ * from page 2, as is usual.
+ */
+function ScriptPages({ lines }: { lines: Script }) {
+  const pages = paginate(lines);
+  return (
+    <div class="print-script">
+      <style>{"@page { size: 8.5in 11in; margin: 0; }"}</style>
+      {pages.map((p, i) => (
+        <section class="script-page" key={i}>
+          {i > 0 && <div class="page-number">{i + 1}.</div>}
+          {p.rows.map((r, j) => (
+            <div class="row" data-type={r.kind} key={j}>
+              {r.text}
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 if (typeof window !== "undefined") {
-  // Printing from the browser's menu rather than ours: the beat sheet all the same.
+  // Printing from the browser's menu rather than ours: what the tab showing prints, all the same.
   window.addEventListener("beforeprint", () => {
-    if (!document.body.classList.contains("printing") && document.querySelector(".app")) mountPrint();
+    if (!document.body.classList.contains("printing") && document.querySelector(".app")) mountPrint(tab.value);
   });
   window.addEventListener("afterprint", unmountPrint);
 }

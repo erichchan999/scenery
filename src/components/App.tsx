@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { board, canRedo, canUndo, clearSelection, deleteSelection, duplicateSelection, redo, selectAll, selection, split, startEditing, undo } from "../store";
+import { board, canRedo, canUndo, clearSelection, deleteSelection, duplicateSelection, redo, selectAll, selection, split, startEditing, tab, undo } from "../store";
 import { Timeline, fitTimeline } from "./Timeline";
 import { Scratch, fitScratch } from "./Scratch";
 import { SplitBar } from "./SplitBar";
@@ -9,7 +9,9 @@ import { StartScreen } from "./StartScreen";
 import { AutoSaveToggle, BoardTitle, FileBanner, FileMenu, SaveStatus } from "./FileBar";
 import { closeBoard, openBoard, saveAs, saveNow, screen } from "../files";
 import { APP_NAME } from "../appName";
-import { printBeatSheet } from "../print";
+import { printTab } from "../print";
+import { Tabs } from "./Tabs";
+import { ScriptTab, selectAllScript, zoomScriptTo } from "./ScriptTab";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
@@ -39,7 +41,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (mod && (key === "p" || key === "o" || key === "s")) finishTitle();
   if (mod && key === "p" && screen.value === "board") {
     e.preventDefault();
-    printBeatSheet();
+    printTab();
     return;
   }
   if (mod && key === "o") {
@@ -58,6 +60,7 @@ function onKeyDown(e: KeyboardEvent) {
   // Take these from the browser even while typing (reset zoom, bookmark).
   if (mod && key === "0") {
     e.preventDefault();
+    if (tab.value === "script") return zoomScriptTo(1);
     // The area under the pointer, as for Ctrl+A; with the pointer elsewhere, the scratch area.
     closeAddMenu(); // it would be left over a different spot
     if (pointerArea() === "timeline") fitTimeline();
@@ -66,8 +69,10 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (mod && key === "d") e.preventDefault();
 
-  if (isTextField(e.target)) return; // text fields have their own undo, Delete, Enter
+  if (isTextField(e.target)) return; // text fields (and the script) have their own undo, Delete, Enter
   if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return; // pressing a focused button
+
+  if (tab.value === "script") return scriptKey(e);
 
   if (mod && key === "z" && !e.shiftKey) {
     e.preventDefault();
@@ -106,6 +111,24 @@ function onKeyDown(e: KeyboardEvent) {
   }
 }
 
+/** Keys on the Script tab with the keyboard outside the script (on a button, say). */
+function scriptKey(e: KeyboardEvent) {
+  const mod = e.ctrlKey || e.metaKey;
+  const key = shortcutKey(e);
+  if (mod && key === "z" && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+  } else if (mod && (key === "y" || (key === "z" && e.shiftKey))) {
+    e.preventDefault();
+    redo();
+  } else if (mod && key === "a") {
+    e.preventDefault();
+    selectAllScript();
+  } else if (e.key === "?") {
+    helpOpen.value = true;
+  }
+}
+
 export function App() {
   const panes = useRef<HTMLElement>(null);
 
@@ -125,27 +148,32 @@ export function App() {
   return (
     <div class="app" data-can-undo={String(canUndo.value)} data-can-redo={String(canRedo.value)}>
       <header class="topbar">
-        <button type="button" class="app-name" title="Close this board and go back to the start screen" onClick={() => void closeBoard()}>
+        <button type="button" class="app-name" title="Close this project and go back to the start screen" onClick={() => void closeBoard()}>
           {APP_NAME}
         </button>
         <FileMenu />
         <span class="topbar-rule" aria-hidden="true" />
         <BoardTitle />
-        <div class="topbar-middle">
-          <SelectionBar />
-        </div>
+        <Tabs />
+        <div class="topbar-middle">{tab.value === "cards" && <SelectionBar />}</div>
         <SaveStatus />
         <AutoSaveToggle />
         <HelpButton />
       </header>
       <FileBanner />
-      <main ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
-        <Timeline />
-        <SplitBar container={panes} />
-        <Scratch />
-      </main>
-      <DragLayer />
-      <AddMenu />
+      {tab.value === "script" ? (
+        <ScriptTab />
+      ) : (
+        <>
+          <main ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
+            <Timeline />
+            <SplitBar container={panes} />
+            <Scratch />
+          </main>
+          <DragLayer />
+          <AddMenu />
+        </>
+      )}
       {helpOpen.value && <HelpDialog />}
     </div>
   );

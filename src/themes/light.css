@@ -48,8 +48,15 @@
   --shadow-modal: 0 24px 60px rgb(16 24 40 / 0.22);
   --backdrop: rgb(16 24 40 / 0.35);
 
+  --page: #ffffff;
+  --page-text: #1f2328;
+  --page-muted: #9aa1ab;
+  --page-line: #cdd1d7;
+  --page-shadow: 0 0 0 1px #dde0e5, 0 2px 8px rgb(16 24 40 / 0.08);
+
   --font-ui: system-ui, "Segoe UI", sans-serif;
   --font-hand: var(--font-ui);
+  --font-script: "Courier Prime", "Courier New", Courier, monospace;
 
   /* Card colours, strong enough to read as a strip on white. */
   --red: #e5484d;

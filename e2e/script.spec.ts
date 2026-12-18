@@ -1,0 +1,485 @@
+import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { test, expect } from "./fixtures";
+import { SAMPLE_FILE, controls, getControls, readBoard, readFile, writeFile } from "./fakeFiles";
+import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
+import { sampleBoard, sampleScript } from "../src/sample";
+import type { ElementType, ScriptLine } from "../src/script";
+import { toFdx, toFountain } from "../src/scriptExport";
+
+const editor = (page: Page) => page.locator(".script-text");
+const scriptTab = (page: Page) => page.getByRole("tab", { name: "Script" });
+const cardsTab = (page: Page) => page.getByRole("tab", { name: "Cards" });
+
+/** Each line of the script as the editor has it: its element and its text as typed. */
+const lines = (page: Page) =>
+  page.locator(".script-text .ln").evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.type, e.textContent ?? ""]));
+const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
+
+async function openScript(page: Page) {
+  await scriptTab(page).click();
+  await expect(editor(page)).toBeFocused();
+}
+
+/** The Script tab, its script emptied: one empty scene heading, ready to type. */
+async function blankScript(page: Page) {
+  await openScript(page);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Alt+1");
+  expect(await lines(page)).toEqual([["scene", ""]]);
+}
+
+const L = (type: ElementType, text: string): ScriptLine => ({ type, text });
+
+test.describe("the tabs", () => {
+  test("Cards and Script: each shows its own, and nothing of the other", async ({ app: page }) => {
+    await expect(cardsTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+    await expect(editor(page)).toHaveCount(0);
+
+    await openScript(page);
+    await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".timeline")).toHaveCount(0);
+    await expect(page.locator(".script-text .ln")).toHaveCount(sampleScript().length);
+    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
+    await expect(page.locator(".script-pages")).toHaveText(/^Page 1 of \d+$/);
+
+    await cardsTab(page).click();
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+  });
+
+  test("the tab showing is saved with the project, and a new project opens on the tab last used", async ({ app: page }) => {
+    await openScript(page);
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).view.tab).toBe("script");
+
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: "New project" }).click();
+    await page.keyboard.press("Enter"); // keep the name it's given
+    await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
+    expect(await lines(page)).toEqual([["scene", ""]]);
+    await expect(page.locator(".script-text .ln.empty")).toHaveAttribute("data-name", "Scene heading");
+  });
+
+  test("a project saved on the Script tab opens on it", async ({ app: page }) => {
+    await writeFile(page, "Script.scenery", serialize(sampleBoard(), { ...DEFAULT_VIEW, tab: "script" }));
+    await controls(page, { open: "Script.scenery" });
+    await page.keyboard.press("Control+o");
+    await expect(page.locator(".file-status")).toHaveText("Script.scenery");
+    await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(editor(page)).toBeFocused();
+  });
+
+  test("undo on each tab takes back only that tab's changes", async ({ app: page }) => {
+    await page.locator('[data-card-id="c1"]').click();
+    await page.keyboard.press("Delete");
+    await expect(page.locator(".timeline .card")).toHaveCount(11);
+
+    await openScript(page);
+    await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
+    await page.keyboard.type("Hello");
+    await expect(line(page, 0)).toHaveText("HelloFADE IN:");
+    await page.keyboard.press("Control+z");
+    await expect(line(page, 0)).toHaveText("FADE IN:");
+    await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
+
+    await cardsTab(page).click();
+    await expect(page.locator(".timeline .card")).toHaveCount(11); // the script's undo left the cards alone
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+    await openScript(page);
+    await page.keyboard.press("Control+y");
+    await expect(line(page, 0)).toHaveText("HelloFADE IN:");
+  });
+
+  test("the card keys stay on the Cards tab", async ({ app: page }) => {
+    await page.locator('[data-card-id="c1"]').click();
+    await openScript(page);
+    // Clicking a toolbar button takes the keyboard out of the script: Delete and Tab do nothing to the cards.
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Control+d");
+    await cardsTab(page).click();
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+    await expect(page.locator(".add-menu")).toHaveCount(0);
+  });
+});
+
+test.describe("writing", () => {
+  test("a scene, typed the usual way: Enter goes on to what usually comes next, Tab changes it", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("int. diner - n");
+    await expect(page.locator(".completions li")).toHaveText(["NIGHT"]);
+    await page.keyboard.press("Enter"); // takes NIGHT and goes on
+    await page.keyboard.type("Rain on the windows.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab"); // action → character
+    await page.keyboard.type("maya");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("(quietly");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("He's not coming.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("She waits.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter"); // an empty line: choose what it is
+    await page.keyboard.press("t");
+    await page.keyboard.type("cut to:");
+    await page.keyboard.press("Escape"); // no suggestion wanted
+    await page.keyboard.press("Enter");
+
+    expect(await lines(page)).toEqual([
+      ["scene", "int. diner - NIGHT"],
+      ["action", "Rain on the windows."],
+      ["character", "maya"],
+      ["parenthetical", "(quietly)"],
+      ["dialogue", "He's not coming."],
+      ["action", "She waits."],
+      ["transition", "cut to:"],
+      ["scene", ""],
+    ]);
+    // Headings, names and transitions show in capitals, as they print.
+    await expect(line(page, 0)).toHaveText("INT. DINER - NIGHT", { useInnerText: true });
+    await expect(line(page, 2)).toHaveText("MAYA", { useInnerText: true });
+    await expect(line(page, 6)).toHaveText("CUT TO:", { useInnerText: true });
+    // Each element in its place: the character's name well in from the left, the transition to the right.
+    const left = async (i: number) => (await line(page, i).boundingBox())!.x;
+    expect(await left(2)).toBeGreaterThan(await left(4));
+    expect(await left(4)).toBeGreaterThan(await left(1));
+    await expect(line(page, 6)).toHaveCSS("text-align", "right");
+  });
+
+  test("the element picker: a letter chooses; Esc closes it; any other key closes it and types", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("INT. A");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    const picker = page.locator(".element-picker");
+    await expect(picker.getByRole("option")).toHaveText(["SScene heading", "AAction", "CCharacter", "PParenthetical", "DDialogue", "TTransition", "HShot"]);
+    await expect(picker.getByRole("option", { selected: true })).toHaveText("AAction");
+    await page.keyboard.press("c");
+    await expect(picker).toHaveCount(0);
+    expect((await lines(page))[1]).toEqual(["character", ""]);
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter"); // two below Character: Dialogue
+    expect((await lines(page))[1]).toEqual(["dialogue", ""]);
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("x"); // not an element's letter: it types
+    await expect(picker).toHaveCount(0);
+    expect((await lines(page))[1]).toEqual(["dialogue", "x"]);
+  });
+
+  test("Shift+Enter: another line of the same element; Backspace at a line's start joins it to the one before", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+2");
+    await page.keyboard.type("One.");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Two.");
+    expect(await lines(page)).toEqual([
+      ["action", "One."],
+      ["action", "Two."],
+    ]);
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    expect(await lines(page)).toEqual([["action", "One.Two."]]);
+    await page.keyboard.type(" ");
+    expect(await lines(page)).toEqual([["action", "One. Two."]]);
+  });
+
+  test("Tab, Alt+1–7 and the toolbar change the line's element; brackets come and go with a parenthetical", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+5");
+    await page.keyboard.type("beat");
+    await expect(page.getByRole("button", { name: "Dialogue" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Shift+Tab"); // dialogue → parenthetical
+    expect(await lines(page)).toEqual([["parenthetical", "(beat)"]]);
+    await page.getByRole("button", { name: "Action" }).click();
+    expect(await lines(page)).toEqual([["action", "beat"]]);
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("!"); // the caret stayed where it was
+    expect(await lines(page)).toEqual([["action", "beat!"]]);
+  });
+
+  test("( on an empty line of dialogue starts a parenthetical; ) steps over its closing bracket", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+3");
+    await page.keyboard.type("Maya");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("(beat)");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Hi.");
+    expect(await lines(page)).toEqual([
+      ["character", "Maya"],
+      ["parenthetical", "(beat)"],
+      ["dialogue", "Hi."],
+    ]);
+    // Backspace in empty brackets: back to dialogue.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Alt+5");
+    await page.keyboard.type("(");
+    expect((await lines(page))[3]).toEqual(["parenthetical", "()"]);
+    await page.keyboard.press("Backspace");
+    expect((await lines(page))[3]).toEqual(["dialogue", ""]);
+  });
+
+  test("an action line typed to start with INT. or EXT. becomes a scene heading", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+2");
+    await page.keyboard.type("ext. dock");
+    expect(await lines(page)).toEqual([["scene", "ext. dock"]]);
+  });
+
+  test("suggestions: names already used, and V.O. after a bracket; Tab takes one and carries on", async ({ app: page }) => {
+    await openScript(page);
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter"); // after CUT TO:, a scene heading
+    await page.keyboard.type("int. ta");
+    await expect(page.locator(".completions li")).toHaveText(["TAXI - "]);
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".completions li").first()).toHaveText("DAY");
+    await page.keyboard.type("dawn");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab"); // action → character
+    await page.keyboard.type("r");
+    await expect(page.locator(".completions li")).toHaveText(["RUTH"]);
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(" (");
+    await expect(page.locator(".completions li")).toHaveText(["V.O.)", "O.S.)", "O.C.)"]);
+    await page.locator(".completions li", { hasText: "O.S.)" }).click();
+    const all = await lines(page);
+    expect(all.slice(-3)).toEqual([
+      ["scene", "int. TAXI - dawn"], // typed in full: kept as typed, shown in capitals
+      ["character", "RUTH (O.S.)"],
+      ["dialogue", ""],
+    ]);
+  });
+
+  test("(CONT'D) after the name of a character who speaks again, with no one else in between", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("INT. A");
+    await page.keyboard.press("Enter");
+    for (const name of ["MAYA", "MAYA", "JOE", "MAYA"]) {
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(name);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Words.");
+      await page.keyboard.press("Enter");
+    }
+    const contd = await page
+      .locator(".script-text .ln[data-type=character]")
+      .evaluateAll((els) => els.map((e) => getComputedStyle(e, "::after").content));
+    expect(contd).toEqual(["none", "\" (CONT'D)\"", "none", "none"]);
+  });
+
+  test("copy and paste keep the lines' elements; plain text comes in as lines of the element it's pasted into", async ({ app: page }) => {
+    await openScript(page);
+    // Select RUTH's first speech: her name and the parenthetical.
+    await line(page, 12).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+End");
+    await page.keyboard.press("Control+c");
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    expect((await lines(page)).slice(-2)).toEqual([
+      ["character", "RUTH"],
+      ["parenthetical", "(eyeing the bag)"],
+    ]);
+
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "First line.\n\nSecond line.\n");
+      document.querySelector(".script-text")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    expect((await lines(page)).slice(-2)).toEqual([
+      ["dialogue", "First line."],
+      ["dialogue", "Second line."],
+    ]);
+  });
+
+  test("a whole line, selected with Shift+↓: Ctrl+X takes it out, Ctrl+V puts it above another line, typing replaces its text", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("INT. A");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("One.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Two.");
+    await line(page, 1).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Control+x");
+    expect(await lines(page)).toEqual([
+      ["scene", "INT. A"],
+      ["action", "Two."],
+    ]);
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Control+v");
+    expect(await lines(page)).toEqual([
+      ["action", "One."],
+      ["scene", "INT. A"],
+      ["action", "Two."],
+    ]);
+
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.type("Uno.");
+    expect(await lines(page)).toEqual([
+      ["action", "Uno."],
+      ["scene", "INT. A"],
+      ["action", "Two."],
+    ]);
+    await page.keyboard.press("Control+z");
+    expect((await lines(page))[0]).toEqual(["action", "One."]);
+  });
+
+  test("Ctrl+A selects the whole script; typing replaces it", async ({ app: page }) => {
+    await openScript(page);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("x");
+    expect(await lines(page)).toEqual([["transition", "x"]]);
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".script-text .ln")).toHaveCount(sampleScript().length);
+  });
+});
+
+test.describe("pages", () => {
+  /** A script of `n` scenes, each a little under half a page. */
+  const longScript = (n: number) =>
+    Array.from({ length: n }, (_, i) => [
+      L("scene", `INT. ROOM ${i + 1} - DAY`),
+      L("action", "Something happens here, at some length, so that it takes up a few lines of the page and then a few more."),
+      L("character", i % 2 ? "JOE" : "MAYA"),
+      L("dialogue", "A few words to say, enough to fill a couple of lines of dialogue. Then a few more words."),
+      L("character", i % 2 ? "MAYA" : "JOE"),
+      L("dialogue", "And an answer."),
+    ]).flat();
+
+  async function openLong(page: Page, n = 20) {
+    await writeFile(page, "Long.scenery", serialize({ ...sampleBoard(), script: longScript(n) }, { ...DEFAULT_VIEW, tab: "script" }));
+    await controls(page, { open: "Long.scenery" });
+    await page.keyboard.press("Control+o");
+    await expect(page.locator(".file-status")).toHaveText("Long.scenery");
+  }
+
+  test("shows where each page starts, and the page the caret's on", async ({ app: page }) => {
+    await openLong(page);
+    await expect(page.locator(".script-pages")).toHaveText(/^Page 1 of (\d+)$/);
+    const count = Number((await page.locator(".script-pages").textContent())!.match(/of (\d+)/)![1]);
+    expect(count).toBeGreaterThan(3);
+    await expect(page.locator(".page-mark")).toHaveCount(count - 1);
+    await expect(page.locator(".page-mark").first()).toHaveText("2.");
+    await page.keyboard.press("Control+End");
+    await expect(page.locator(".script-pages")).toHaveText(`Page ${count} of ${count}`);
+    // A page mark sits between lines, never across one.
+    const marks = await page.locator(".page-mark").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    const rows = await page.locator(".script-text .ln").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+    for (const y of marks) expect(rows.some((r) => y > r.top + 1 && y < r.bottom - 1 && r.height < 20)).toBe(false);
+  });
+
+  test("Ctrl+wheel zooms the page; Ctrl+0 goes back to 100%", async ({ app: page }) => {
+    await openScript(page);
+    const pct = page.locator(".script-toolbar .pct");
+    await expect(pct).toHaveText("100%");
+    const sheet = (await page.locator(".script-sheet").boundingBox())!;
+    await page.mouse.move(sheet.x + sheet.width / 2, sheet.y + 200);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up("Control");
+    await expect(pct).not.toHaveText("100%");
+    expect((await page.locator(".script-sheet").boundingBox())!.width).toBeGreaterThan(sheet.width);
+    await page.keyboard.press("Control+0");
+    await expect(pct).toHaveText("100%");
+  });
+
+  test("Ctrl+P prints the script's pages, numbered from the second", async ({ app: page }) => {
+    await openLong(page, 8);
+    await page.evaluate(() => {
+      const w = window as unknown as { __prints: number };
+      w.__prints = 0;
+      window.print = () => void w.__prints++;
+    });
+    await page.keyboard.press("Control+p");
+    expect(await page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
+    const shown = Number((await page.locator(".script-pages").textContent())!.match(/of (\d+)/)![1]);
+    await expect(page.locator("#print-root .script-page")).toHaveCount(shown);
+    await expect(page.locator("#print-root .script-page").first().locator(".page-number")).toHaveCount(0);
+    await expect(page.locator("#print-root .script-page").nth(1).locator(".page-number")).toHaveText("2.");
+    await expect(page.locator("#print-root .script-page").first().locator(".row").first()).toHaveText("INT. ROOM 1 - DAY");
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  });
+
+  test("printed to a PDF: one US Letter sheet per page", async ({ app: page }) => {
+    await openLong(page, 8);
+    const shown = Number((await page.locator(".script-pages").textContent())!.match(/of (\d+)/)![1]);
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    const path = "test-results/script.pdf";
+    await page.pdf({ path, preferCSSPageSize: true });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    const pdf = readFileSync(path, "latin1");
+    expect((pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(shown);
+    expect(pdf).toMatch(/\/MediaBox\s*\[\s*0 0 612 792\s*\]/); // 8.5in × 11in, in points
+  });
+
+  test("an empty script says there's nothing to print", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Control+p");
+    await expect(page.locator(".banner")).toContainText("There's nothing to print yet: the script is empty.");
+  });
+});
+
+test.describe("export", () => {
+  const fileMenu = (page: Page) => page.getByRole("button", { name: "File" });
+
+  test("to Final Draft and to Fountain, from the Script tab's File menu, named after the project", async ({ app: page }) => {
+    await openScript(page);
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Export to Final Draft (.fdx)…" }).click();
+    await expect.poll(() => readFile(page, "The Last Fare.fdx").catch(() => "")).toBe(toFdx(sampleScript()));
+    expect((await getControls(page)).suggested).toBe("The Last Fare.fdx");
+
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Export to Fountain (.fountain)…" }).click();
+    await expect.poll(() => readFile(page, "The Last Fare.fountain").catch(() => "")).toBe(toFountain(sampleScript()));
+    // Exporting doesn't change which file the project is saved to.
+    await expect(page.locator(".file-status")).toHaveText(SAMPLE_FILE);
+  });
+
+  test("cancelling the dialog does nothing; an empty script has nothing to export", async ({ app: page }) => {
+    await openScript(page);
+    await controls(page, { cancel: true });
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Export to Final Draft (.fdx)…" }).click();
+    await expect.poll(async () => (await getControls(page)).cancel).toBe(false);
+    await expect(page.locator(".banner")).toHaveCount(0);
+
+    await line(page, 0).click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await fileMenu(page).click();
+    await page.getByRole("menuitem", { name: "Export to Fountain (.fountain)…" }).click();
+    await expect(page.locator(".banner")).toContainText("There's nothing to export yet: the script is empty.");
+  });
+
+  test("the Cards tab's File menu exports the beat sheet, as before", async ({ app: page }) => {
+    await fileMenu(page).click();
+    await expect(page.getByRole("menuitem", { name: /^Export…/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Final Draft|Fountain/ })).toHaveCount(0);
+  });
+});
+
+test("the help sheet on the Script tab lists the script's keys", async ({ app: page }) => {
+  await openScript(page);
+  await page.getByRole("button", { name: "Mouse and keyboard help" }).click();
+  await expect(page.getByRole("dialog", { name: "Writing the script" })).toContainText("Enter on an empty line");
+});

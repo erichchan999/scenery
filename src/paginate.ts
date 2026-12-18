@@ -1,0 +1,315 @@
+// Laying the script out on pages, as it prints: each element wrapped to its
+// column in Courier's fixed-width characters, then filled onto pages of 54
+// lines the way screenwriting programs do it:
+//
+// - a scene heading or shot never ends a page: it goes over with what follows;
+// - action that doesn't fit breaks at the end of a sentence, leaving at least
+//   two lines on each page, or else goes over whole;
+// - a speech that doesn't fit breaks inside its dialogue, at the end of a
+//   sentence, with (MORE) under the part on this page and the character's
+//   name again, with (CONT'D), over the rest; never straight after the name
+//   or a parenthetical. If it can't, it goes over whole.
+//
+// The editor shows where each page starts from the same layout, so its page
+// count is the printed one.
+
+import {
+  CONTINUED,
+  ELEMENT,
+  PAGE,
+  continuedLines,
+  inParens,
+  isBlank,
+  shown,
+  spaceBefore,
+  type ElementType,
+  type Script,
+} from "./script";
+
+/** One wrapped line: its text, and where in the element's text it starts. */
+export interface WrappedRow {
+  text: string;
+  at: number;
+}
+
+const DASH = /[-‐‒–—]/;
+
+/**
+ * Wrap text to `width` characters as a browser wraps it with `white-space:
+ * pre-wrap; overflow-wrap: anywhere`: break after spaces (which hang at the
+ * end of the line) or after a dash inside a word; a word too long for a line
+ * breaks where the line ends. Empty text is one empty line.
+ */
+export function wrap(text: string, width: number): WrappedRow[] {
+  const rows: WrappedRow[] = [];
+  let at = 0;
+  for (;;) {
+    const rest = text.slice(at);
+    if (rest.trimEnd().length <= width) {
+      rows.push({ text: rest.trimEnd(), at });
+      return rows;
+    }
+    let cut = -1;
+    let ink = 0; // length of rest.slice(0, j) without its trailing spaces
+    for (let j = 1; j < rest.length; j++) {
+      if (rest[j - 1] !== " ") ink = j;
+      if (ink > width) break;
+      const afterSpace = rest[j - 1] === " " && rest[j] !== " ";
+      const afterDash = DASH.test(rest[j - 1]) && j >= 2 && rest[j - 2] !== " " && !DASH.test(rest[j - 2]) && /[^\s\d\-‐‒–—]/.test(rest[j]);
+      if ((afterSpace || afterDash) && ink <= width) cut = j;
+    }
+    if (cut <= 0) cut = width;
+    rows.push({ text: rest.slice(0, cut).trimEnd(), at });
+    at += cut;
+  }
+}
+
+export type RowKind = ElementType | "more" | "blank";
+
+/** A line of a printed page. `line`: the script line it comes from. */
+export interface PrintRow {
+  kind: RowKind;
+  text: string;
+  line: number;
+}
+
+export interface Page {
+  rows: PrintRow[];
+  /** Where in the script the page starts: a line, and a wrapped row of it. */
+  start: { line: number; row: number };
+}
+
+interface Block {
+  line: number;
+  type: ElementType;
+  /** As printed. */
+  text: string;
+  rows: WrappedRow[];
+  before: number;
+}
+
+/** What's left of a block still to place: its text from `offset` on, wrapped. */
+interface Part {
+  block: Block;
+  offset: number;
+  rows: WrappedRow[];
+}
+
+const whole = (block: Block): Part => ({ block, offset: 0, rows: block.rows });
+
+/** The block's rows as printed lines. */
+const asPrinted = (b: Block, rows: WrappedRow[], kind: RowKind = b.type): PrintRow[] => rows.map((r) => ({ kind, text: r.text, line: b.line }));
+
+/** Which of the block's own rows a character of its text is on. */
+function rowAt(b: Block, offset: number): number {
+  let row = 0;
+  b.rows.forEach((r, i) => {
+    if (r.at <= offset) row = i;
+  });
+  return row;
+}
+
+/**
+ * The places a part can break at the end of a sentence: what stays (wrapped)
+ * and where the rest starts, the latest first. Only where the rest has
+ * something in it.
+ */
+function sentenceBreaks(part: Part): { here: WrappedRow[]; next: number }[] {
+  const text = part.block.text.slice(part.offset);
+  const width = ELEMENT[part.block.type].width;
+  const out: { here: WrappedRow[]; next: number }[] = [];
+  for (const m of text.matchAll(/[.?!…]+["'”’)\]]*( +)(?=\S)/g)) {
+    const end = m.index + m[0].length - m[1].length;
+    out.push({ here: wrap(text.slice(0, end), width), next: part.offset + m.index + m[0].length });
+  }
+  return out.reverse();
+}
+
+function restOf(part: Part, next: number): Part {
+  return { block: part.block, offset: next, rows: wrap(part.block.text.slice(next), ELEMENT[part.block.type].width) };
+}
+
+/** Lay the script out on pages. An empty script has none. */
+export function paginate(lines: Script): Page[] {
+  const continued = continuedLines(lines);
+  const blocks: Block[] = [];
+  let previous: ElementType | null = null;
+  lines.forEach((line, i) => {
+    if (isBlank(line)) return;
+    let text = line.type === "parenthetical" ? inParens(line.text) : shown(line).trimEnd();
+    if (line.type === "character" && continued.has(i)) text += ` ${CONTINUED}`;
+    blocks.push({ line: i, type: line.type, text, rows: wrap(text, ELEMENT[line.type].width), before: spaceBefore(line.type, previous) });
+    previous = line.type;
+  });
+
+  const pages: Page[] = [];
+  let page: Page = { rows: [], start: { line: 0, row: 0 } };
+  const newPage = () => {
+    page = { rows: [], start: { line: 0, row: 0 } };
+    pages.push(page);
+  };
+  newPage();
+  const fresh = () => page.rows.length === 0;
+  const room = () => PAGE.lines - page.rows.length;
+  /** Space taken by the blank lines before a block, here: none at the top of a page. */
+  const gap = (b: Block, before = b.before) => (fresh() ? 0 : before);
+
+  function put(b: Block, rows: PrintRow[], from: { line: number; row: number }, before = b.before) {
+    if (fresh()) page.start = from;
+    else for (let n = 0; n < before; n++) page.rows.push({ kind: "blank", text: "", line: b.line });
+    page.rows.push(...rows);
+  }
+  const putPart = (p: Part, before = p.block.before, rows = p.rows) =>
+    put(p.block, asPrinted(p.block, rows), { line: p.block.line, row: rowAt(p.block, p.offset) }, before);
+
+  /** Rows the next thing needs on this page to start here. */
+  function startOf(index: number): number {
+    const b = blocks[index];
+    if (!b) return 0;
+    if (b.type === "character") {
+      let rows = b.rows.length;
+      for (let j = index + 1; j < blocks.length && (blocks[j].type === "dialogue" || blocks[j].type === "parenthetical"); j++) {
+        rows += blocks[j].rows.length;
+      }
+      // The name and a couple of lines of what's said (or all of it, if that's less), and (MORE).
+      return b.before + Math.min(rows, b.rows.length + 3);
+    }
+    if (b.type === "action") return b.before + (b.rows.length <= 3 ? b.rows.length : 2);
+    return b.before + b.rows.length;
+  }
+
+  /** Action (or anything else that can run on): here if it fits, else broken at a sentence, else on the next page. */
+  function placeFlowing(b: Block, canBreak: boolean) {
+    let part = whole(b);
+    let before = b.before;
+    for (;;) {
+      if (gap(b, before) + part.rows.length <= room()) return putPart(part, before);
+      const space = room() - gap(b, before);
+      const min = fresh() ? 1 : 2;
+      const cut = canBreak ? sentenceBreaks(part).find((s) => s.here.length <= space && s.here.length >= min && restOf(part, s.next).rows.length >= min) : undefined;
+      if (cut) {
+        putPart(part, before, cut.here);
+        part = restOf(part, cut.next);
+      } else if (fresh()) {
+        // Longer than a page, with no sentence to break at: break where the page ends.
+        putPart(part, before, part.rows.slice(0, space));
+        part = restOf(part, part.offset + part.rows[space].at);
+      } else {
+        newPage();
+        continue;
+      }
+      newPage();
+      before = 0;
+    }
+  }
+
+  /** A character's name and what they say, kept together or broken inside the dialogue with (MORE) and (CONT'D). */
+  function placeSpeech(cue: Block, followers: Block[]) {
+    let parts = followers.map(whole);
+    let name: PrintRow[] = asPrinted(cue, cue.rows);
+    let before = cue.before;
+    let first = true;
+    const rowsOf = (ps: Part[]) => ps.reduce((n, p) => n + p.rows.length, 0);
+    for (;;) {
+      const taken = gap(cue, before) + name.length;
+      if (taken + rowsOf(parts) <= room()) {
+        if (first) put(cue, name, { line: cue.line, row: 0 }, before);
+        else page.rows.push(...name);
+        parts.forEach((p) => putPart(p, 0));
+        return;
+      }
+      // Room for the speech's lines here, leaving one for (MORE).
+      const space = room() - taken - 1;
+      const strict = !fresh();
+      let best: { index: number; here: WrappedRow[]; next: Part[] } | null = null;
+      let used = 0;
+      for (let k = 0; k < parts.length && used < space; k++) {
+        const p = parts[k];
+        if (p.block.type === "dialogue") {
+          const options = sentenceBreaks(p).map((s) => ({ here: s.here, next: [restOf(p, s.next), ...parts.slice(k + 1)] }));
+          if (k + 1 < parts.length) options.unshift({ here: p.rows, next: parts.slice(k + 1) });
+          for (const o of options) {
+            if (used + o.here.length > space) continue;
+            const min = strict ? 2 : 1;
+            if (used + o.here.length < min || rowsOf(o.next) < min) continue;
+            if (!best || used + o.here.length > rowsOf(parts.slice(0, best.index)) + best.here.length) best = { index: k, here: o.here, next: o.next };
+            break; // the options run latest first: the first that fits is the most that fits
+          }
+        }
+        used += p.rows.length;
+      }
+      if (!best && strict) {
+        newPage();
+        before = 0;
+        continue;
+      }
+      if (!best && space <= 0) {
+        // A name so long it fills the page by itself: no (MORE), just go on.
+        if (first) put(cue, name, { line: cue.line, row: 0 }, before);
+        else page.rows.push(...name);
+        for (const p of parts) {
+          p.rows.forEach((r, n) => {
+            if (room() <= 0) {
+              newPage();
+              page.start = { line: p.block.line, row: rowAt(p.block, p.offset + r.at) };
+            }
+            page.rows.push(...asPrinted(p.block, p.rows.slice(n, n + 1)));
+          });
+        }
+        return;
+      }
+      if (!best) {
+        // Longer than a page with no sentence to break at: break where the page ends.
+        let k = 0;
+        let left = space;
+        while (k < parts.length && parts[k].rows.length <= left) left -= parts[k++].rows.length;
+        const p = parts[k];
+        best =
+          left === 0
+            ? { index: k, here: [], next: parts.slice(k) }
+            : { index: k, here: p.rows.slice(0, left), next: [restOf(p, p.offset + p.rows[left].at), ...parts.slice(k + 1)] };
+      }
+      if (first) put(cue, name, { line: cue.line, row: 0 }, before);
+      else page.rows.push(...name);
+      parts.slice(0, best.index).forEach((p) => putPart(p, 0));
+      const split = parts[best.index];
+      page.rows.push(...asPrinted(split.block, best.here), { kind: "more", text: "(MORE)", line: split.block.line });
+      newPage();
+      const resume = best.next[0];
+      page.start = { line: resume.block.line, row: rowAt(resume.block, resume.offset) };
+      const again = /\(\s*CONT(?:'|’|\.|INU)/i.test(cue.text) ? cue.text : `${cue.text} ${CONTINUED}`;
+      name = asPrinted(cue, wrap(again, ELEMENT.character.width));
+      parts = best.next;
+      before = 0;
+      first = false;
+    }
+  }
+
+  for (let i = 0; i < blocks.length; ) {
+    const b = blocks[i];
+    if (b.type === "character") {
+      let j = i + 1;
+      while (j < blocks.length && (blocks[j].type === "dialogue" || blocks[j].type === "parenthetical")) j++;
+      placeSpeech(b, blocks.slice(i + 1, j));
+      i = j;
+    } else if (b.type === "scene" || b.type === "shot") {
+      // A heading goes over to the next page rather than end this one.
+      if (!fresh() && gap(b) + b.rows.length + startOf(i + 1) > room()) newPage();
+      placeFlowing(b, false);
+      i++;
+    } else {
+      placeFlowing(b, b.type === "action" || b.type === "dialogue");
+      i++;
+    }
+  }
+  return pages[0].rows.length ? pages : [];
+}
+
+/** The page (0-based) a place in the script is on. */
+export function pageAt(pages: readonly Page[], line: number, row = 0): number {
+  let found = 0;
+  pages.forEach((p, i) => {
+    if (p.start.line < line || (p.start.line === line && p.start.row <= row)) found = i;
+  });
+  return found;
+}

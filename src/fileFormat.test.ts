@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { BoardFileError, DEFAULT_VIEW, emptyBoard, fileNameFromTitle, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
 import { sampleBoard } from "./sample";
 
-const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 2, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
+const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 3, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
 
 describe("serialize / parseBoardFile", () => {
   it("round-trips a board and its view", () => {
     const board = sampleBoard();
-    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75, timelineZoom: 1.5 };
+    const view = { split: 0.6, pan: { x: -120.5, y: 33 }, zoom: 0.75, timelineZoom: 1.5, tab: "script" as const, scriptZoom: 1.25 };
     const back = parseBoardFile(serialize(board, view));
     expect(back.board).toEqual(board);
     expect(back.view).toEqual(view);
@@ -15,7 +15,7 @@ describe("serialize / parseBoardFile", () => {
 
   it("writes readable JSON with the format marker first", () => {
     const text = serialize(emptyBoard("Heist"), DEFAULT_VIEW);
-    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 2,\n  "title": "Heist"')).toBe(true);
+    expect(text.startsWith('{\n  "format": "scenery",\n  "version": 3,\n  "title": "Heist"')).toBe(true);
   });
 });
 
@@ -76,7 +76,7 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
 
   it("opens a board saved before the timeline could zoom at 100%", () => {
     const { view } = parseBoardFile(file({ view: { split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8 } }));
-    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1 });
+    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1, tab: "cards", scriptZoom: 1 });
   });
 
   it("loads ids that are names every object has, without mixing them up", () => {
@@ -140,5 +140,36 @@ describe("fileNameFromTitle", () => {
   it("is never empty", () => {
     expect(fileNameFromTitle("")).toBe("Untitled.scenery");
     expect(fileNameFromTitle("???")).toBe("Untitled.scenery");
+  });
+});
+
+describe("the script in the file (version 3)", () => {
+  it("writes the script one line of the file per line of the script, so it reads like one", () => {
+    const text = serialize({ ...emptyBoard("Heist"), script: [{ type: "scene", text: 'INT. "BANK"' }, { type: "action", text: "Quiet." }] }, DEFAULT_VIEW);
+    expect(text).toContain('  "script": [\n    { "type": "scene", "text": "INT. \\"BANK\\"" },\n    { "type": "action", "text": "Quiet." }\n  ],\n');
+    expect(JSON.parse(text).script).toHaveLength(2);
+  });
+
+  it("opens a file from before the script with an empty one, on the Cards tab", () => {
+    const { board, view } = parseBoardFile(file({ version: 2 }));
+    expect(board.script).toEqual([{ type: "scene", text: "" }]);
+    expect(view.tab).toBe("cards");
+    expect(view.scriptZoom).toBe(1);
+  });
+
+  it("opens on the tab it was saved on, at its zoom", () => {
+    const { view } = parseBoardFile(file({ version: 3, view: { tab: "script", scriptZoom: 1.5 } }));
+    expect(view.tab).toBe("script");
+    expect(view.scriptZoom).toBe(1.5);
+    expect(parseBoardFile(file({ view: { tab: "mind map", scriptZoom: 40 } })).view).toMatchObject({ tab: "cards", scriptZoom: 2 });
+  });
+
+  it("repairs a script without losing lines", () => {
+    const { board } = parseBoardFile(file({ version: 3, script: [{ type: "dialogue", text: "Hi.\nThere." }, { type: "song", text: "La." }, 7] }));
+    expect(board.script).toEqual([
+      { type: "dialogue", text: "Hi. There." },
+      { type: "action", text: "La." },
+    ]);
+    expect(parseBoardFile(file({ script: "not a list" })).board.script).toEqual([{ type: "scene", text: "" }]);
   });
 });
