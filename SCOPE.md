@@ -221,12 +221,14 @@ switch that off).
   is in lit up (a click makes the line, or every line selected, that
   element); **Notes** and **Comments**, with how many there are on the
   draft (see Notes, Comments); **Page 3 of 34**, the page the caret is on;
-  the zoom buttons; and **?**, the Script tab's help. Where it's narrower,
-  Notes and Comments are their icons alone, a long draft name is cut short
-  and the page count is **3 of 34**; narrower still (side by side), the
-  elements are shortened (Char., Paren., Dial., Trans.) and the toolbar
-  takes two rows; narrower again, the elements are their icons alone, each
-  naming itself when pointed at.
+  the zoom buttons; and **?**, the Script tab's help. Where that doesn't
+  all fit on one row, Notes and Comments are their icons alone, a long
+  draft name is cut short and the page count is **3 of 34**; where even
+  that doesn't, the elements are shortened (Char., Paren., Dial., Trans.),
+  and narrower still (side by side) the toolbar takes two rows; narrower
+  again, the elements are their icons alone, each naming itself when
+  pointed at. What fits is found by trying, so it holds whatever the
+  draft's name, the counts or the system's font.
 - The title page shows before page 1, as it prints (see Title page), to
   begin with; a click on it changes it. Script → **Show title page** hides
   it (and leaves it out of printing and exports); remembered in this

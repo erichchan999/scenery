@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { LOCKED, board, currentDraft, draftId, editScript, groups, isLocked, redo, scriptCaretRequest, scriptSel, scriptZoom, setTitlePageShown, showTitlePage, tab, undo } from "../store";
 import { ELEMENT, ELEMENTS, PAGE, isEmptyScript, type ElementType } from "../script";
@@ -350,7 +351,46 @@ export function ScriptTab() {
   );
 }
 
+/**
+ * How much the toolbar says: as much as fits on one row. "full": all of it;
+ * "tight": Notes and Comments their icons alone, a long draft name cut short
+ * and the page count without "Page"; "narrow", where even that takes two
+ * rows: the elements' names shortened too (and narrower still, their icons
+ * alone: see styles.css). Found by trying each, not by a width, as what's in
+ * the toolbar changes: the draft's name, how many notes and comments, the
+ * page count, the system's font.
+ */
+const FITS = ["full", "tight", "narrow"] as const;
+
+function useFit(bar: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = bar.current!;
+    const oneRow = () => {
+      const row = el.firstElementChild!.getBoundingClientRect().bottom;
+      return [...el.children, ...el.querySelectorAll(".elements > *")].every((c) => c.getBoundingClientRect().top < row);
+    };
+    const fit = () => {
+      for (const f of FITS) {
+        el.dataset.fit = f;
+        if (oneRow()) return;
+      }
+    };
+    fit();
+    // The pane: as wide as the toolbar, and no taller or shorter for what the toolbar does.
+    const resized = new ResizeObserver(fit);
+    resized.observe(el.parentElement!);
+    const changed = new MutationObserver(fit);
+    changed.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+    };
+  }, []);
+}
+
 function ScriptToolbar({ pages }: { pages: Page[] }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useFit(bar);
   const lines = currentDraft(board.value).script;
   const sel = scriptSel.value;
   const line = sel ? Math.min(sel.focus.line, lines.length - 1) : 0;
@@ -360,7 +400,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
   // A locked draft's elements can't be changed (some script in a comment being written still can).
   const locked = isLocked(board.value) && !snippetAt.value;
   return (
-    <div class="script-toolbar">
+    <div class="script-toolbar" ref={bar}>
       <ScriptMenu />
       <DraftSwitcher />
       <div class="elements" role="toolbar" aria-label="Elements">

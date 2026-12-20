@@ -796,7 +796,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   border-bottom: 1px solid var(--line);
 }
 .script-toolbar {
-  /* Narrow (side by side), its parts say less: see below. */
+  /* Where there's less room, it says less: see below. */
   container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
@@ -816,20 +816,23 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .script-toolbar .elements button:hover { color: var(--text); background: var(--hover); }
 .script-toolbar .elements button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .script-toolbar .short { display: none; }
-/* The draft, every element's full name and the comments fit on one row from 1090px across (inside the
-   toolbar's padding), the name of a draft cut short and Comments only its icon (see their rules below). */
-@container (max-width: 1090px) {
-  .script-toolbar .elements .long { display: none; }
-  .script-toolbar .elements .short { display: inline; }
-  .script-toolbar .elements button { gap: 5px; padding: 0 7px; }
-}
-/* Narrower still, the icons alone (each says its name when pointed at). */
+/* As much as fits on one row (data-fit: see ScriptToolbar). "tight": Notes and Comments their icons
+   alone, a long draft name cut short, the page count without "Page", a little less between things; */
+.script-toolbar:not([data-fit="full"]) .margin-button { padding: 0 5px; }
+.script-toolbar:not([data-fit="full"]) .margin-button .long,
+.script-toolbar:not([data-fit="full"]) .script-pages .long { display: none; }
+.script-toolbar:not([data-fit="full"]) .draft-name { max-width: 120px; }
+.script-toolbar:not([data-fit="full"]) .script-view { gap: 6px; }
+.script-toolbar:not([data-fit="full"]) .elements button { padding: 0 7px; }
+/* "narrow", where even that takes two rows: the elements' names shortened; */
+.script-toolbar[data-fit="narrow"] .elements .long { display: none; }
+.script-toolbar[data-fit="narrow"] .elements .short { display: inline; }
+.script-toolbar[data-fit="narrow"] .elements button { gap: 5px; }
+/* and narrower still, the elements their icons alone (each says its name when pointed at). */
 @container (max-width: 640px) {
-  .script-toolbar .elements .short { display: none; }
-  .script-toolbar .elements button { padding: 0 6px; }
-}
-@container (max-width: 600px) {
-  .script-pages .long { display: none; }
+  .script-toolbar[data-fit="narrow"] .elements .short { display: none; }
+  .script-toolbar[data-fit="narrow"] .elements button { padding: 0 6px; }
+  .script-toolbar[data-fit="narrow"] .draft-name { max-width: 96px; }
 }
 .script-view { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .script-pages { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -922,7 +925,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .draft-menu { min-width: 260px; max-height: 60vh; overflow-y: auto; }
 .draft-menu .lock-icon { margin-left: 6px; vertical-align: -1px; }
 .menu .check { display: inline-block; width: 1.3em; color: var(--accent); }
-@container (max-width: 640px) { .draft-name { max-width: 96px; } }
 
 /* ---------- Notes and comments ---------- */
 .margin-menu { position: relative; }
@@ -931,14 +933,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .margin-button:hover, .margin-button[aria-expanded="true"] { color: var(--text); background: var(--hover); }
 .margin-button .count { min-width: 18px; padding: 0 5px; border-radius: 9px; color: var(--on-accent); background: var(--accent); font-size: 11px; font-weight: 600; line-height: 17px; text-align: center; }
 .margin-button .count.notes { background: var(--note); }
-@container (max-width: 1200px) {
-  .margin-button .long { display: none; }
-  .draft-name { max-width: 120px; }
-  /* Room for the Script menu and the ?: a little less between things, and the page count without "Page". */
-  .script-view { gap: 8px; }
-  .script-toolbar .elements button { padding: 0 7px; }
-  .script-pages .long { display: none; }
-}
 
 /* The page, with the notes' margin left of it and the comments' right of it: together in the middle. */
 .script-spread { position: relative; display: flex; align-items: flex-start; justify-content: center; width: max-content; min-width: 100%; }
