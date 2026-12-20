@@ -10,8 +10,18 @@
 
 import { signal } from "@preact/signals";
 import {
+  BOLD,
   ELEMENT,
   ELEMENTS,
+  ITALIC,
+  UNDERLINE,
+  allMarked,
+  lineOf,
+  markAt,
+  markClass,
+  markText,
+  marksOf,
+  runsOf,
   atLeft,
   caretAt,
   clampSel,
@@ -51,6 +61,8 @@ export interface EditorOwner {
   selected(sel: Sel): void;
   /** A key pressed in the script, before the editor's own: true if it was dealt with. */
   keyDown?(e: KeyboardEvent): boolean;
+  /** Something was about to change the text while it can't be changed (a locked draft). */
+  refused?(): void;
 }
 
 /** How an editor is set up: the Script tab's, or a few lines of it to change (a suggested edit). */
@@ -98,6 +110,44 @@ export const completion = signal<CompletionState | null>(null);
 /** A line's text as the page has it. */
 const textOf = (el: HTMLElement) => (el.textContent ?? "").replace(/ /g, " ");
 
+/** A line's text on the page: plain text, with the marked runs in spans saying how. */
+function drawn(text: string, style: string | undefined): Node[] {
+  return runsOf(text, style).map((r) => {
+    if (r.mark === 0) return document.createTextNode(r.text);
+    const span = document.createElement("span");
+    span.className = markClass(r.mark);
+    span.dataset.mark = String(r.mark);
+    span.textContent = r.text;
+    return span;
+  });
+}
+
+/** How a line's text is marked on the page: a digit a character, from the spans it's in. */
+function marksOn(el: HTMLElement): string {
+  let out = "";
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+    const span = t.parentElement?.closest<HTMLElement>("[data-mark]");
+    out += (span && el.contains(span) ? (span.dataset.mark ?? "0") : "0").repeat(t.data.length);
+  }
+  return out;
+}
+
+/**
+ * Formatting the browser put in a line itself (as Chrome may, typing where
+ * bold text was just deleted): not how the line is marked, so it's drawn again.
+ */
+const stray = (el: HTMLElement) => el.querySelector(":scope *:not([data-mark]):not(.page-turn):not(br)") !== null;
+
+/** Where a line goes over to a new page straight after this text (inside a marked run, or past its end), that page's turn. */
+function turnAfter(t: Text, line: Node): HTMLElement | null {
+  let n: Node = t;
+  while (!n.nextSibling && n.parentNode && n.parentNode !== line) n = n.parentNode;
+  let s = n.nextSibling;
+  while (s instanceof HTMLElement && !s.classList.contains("page-turn") && s.firstChild) s = s.firstChild;
+  return s instanceof HTMLElement && s.classList.contains("page-turn") ? s : null;
+}
+
 /** Where the character before or after `at` starts (a surrogate pair is one character). */
 function step(text: string, at: number, back: boolean): number {
   const pair = (i: number) => /[\ud800-\udbff]/.test(text[i] ?? "") && /[\udc00-\udfff]/.test(text[i + 1] ?? "");
@@ -130,6 +180,10 @@ export class ScriptEditor {
   /** The lines whose margins push them over to a new page. */
   private pushed = new Set<HTMLElement>();
   private readonly completions: boolean;
+  /** Bold, italic or underline turned on or off with nothing selected: for what's typed next, there. */
+  private pending: { at: Pos; mark: number } | null = null;
+  /** The text can't be changed (a locked draft): it can still be selected, and copied. */
+  private locked = false;
 
   constructor(holder: HTMLElement, owner: EditorOwner, options: EditorOptions = {}) {
     this.owner = owner;
@@ -146,7 +200,14 @@ export class ScriptEditor {
     this.root = root;
 
     root.addEventListener("compositionstart", () => (this.composing = true));
-    root.addEventListener("compositionend", () => (this.composing = false));
+    root.addEventListener("compositionend", () => {
+      this.composing = false;
+      // Typed with an input method while the text can't change: it goes again.
+      if (this.locked) {
+        this.rebuild();
+        this.owner.refused?.();
+      }
+    });
     root.addEventListener("keydown", this.onKeyDown);
     root.addEventListener("beforeinput", this.onBeforeInput);
     root.addEventListener("input", this.onInput);
@@ -158,6 +219,16 @@ export class ScriptEditor {
     root.addEventListener("drop", this.stop);
     root.addEventListener("blur", this.closePopups);
     document.addEventListener("selectionchange", this.onSelectionChange);
+  }
+
+  /** Let the text be changed, or not (a locked draft). */
+  setLocked(on: boolean) {
+    this.locked = on;
+    this.root.setAttribute("aria-readonly", String(on));
+    if (on) {
+      picker.value = this.picker ? null : picker.value;
+      completion.value = this.completion ? null : completion.value;
+    }
   }
 
   destroy() {
@@ -239,8 +310,9 @@ export class ScriptEditor {
       // Names and headings in capitals aren't words a spelling checker knows.
       el.spellcheck = !ELEMENT[line.type].caps;
     }
-    if (textOf(el) !== line.text || (line.text === "" && !el.querySelector("br"))) {
-      el.replaceChildren(line.text === "" ? document.createElement("br") : document.createTextNode(line.text));
+    if (textOf(el) !== line.text || marksOn(el) !== marksOf(line) || (line.text === "" && !el.querySelector("br")) || stray(el)) {
+      if (line.text === "") el.replaceChildren(document.createElement("br"));
+      else el.replaceChildren(...drawn(line.text, line.style));
     }
     el.classList.toggle("empty", line.text === "");
     return el;
@@ -306,9 +378,13 @@ export class ScriptEditor {
     // A caret where a line now goes over to the next page is on that page: after the break.
     const s = window.getSelection();
     const at = s?.focusNode;
-    if (s?.isCollapsed && at instanceof Text && s.focusOffset === at.data.length && at.nextSibling instanceof HTMLElement && at.nextSibling.classList.contains("page-turn")) {
-      const next = at.nextSibling.nextSibling;
-      if (next instanceof Text) s.collapse(next, 0);
+    const atLine = at?.parentElement?.closest(".ln");
+    const turn = s?.isCollapsed && at instanceof Text && atLine && s.focusOffset === at.data.length ? turnAfter(at, atLine) : null;
+    if (turn && atLine) {
+      const walker = document.createTreeWalker(atLine, NodeFilter.SHOW_TEXT);
+      walker.currentNode = turn;
+      const next = walker.nextNode();
+      if (next) s!.collapse(next, 0);
     }
 
     // Then each break pushed down to its page, everything after it going down with it.
@@ -419,7 +495,7 @@ export class ScriptEditor {
     let last: Text | null = null;
     for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
       // Where the line goes over to the next page, the place is on that page: after the break.
-      const turns = left === t.data.length && t.nextSibling instanceof HTMLElement && t.nextSibling.classList.contains("page-turn");
+      const turns = left === t.data.length && turnAfter(t, el) !== null;
       if (left <= t.data.length && !turns) return [t, left];
       left -= t.data.length;
       last = t;
@@ -498,6 +574,7 @@ export class ScriptEditor {
 
   /** Make the lines selected an element, the selection following the text. */
   setElement(type: ElementType) {
+    if (this.locked) return this.owner.refused?.();
     // From outside the script (Ctrl+1 on a button, say): where its caret last was.
     const sel = this.selection() ?? clampSel(this.lines, this.lastSel ?? caretAt(0, 0));
     const [from, to] = linesOf(sel);
@@ -507,6 +584,27 @@ export class ScriptEditor {
     if (lines === this.lines) return this.select(sel, false);
     const move = (p: Pos): Pos => ({ line: p.line, offset: Math.max(0, p.offset + (shift.get(p.line) ?? 0)) });
     this.apply(lines, { anchor: move(sel.anchor), focus: move(sel.focus) });
+  }
+
+  /**
+   * Ctrl+B, Ctrl+I, Ctrl+U: mark the text selected bold, italic or
+   * underlined (or, if it all is, not). With nothing selected, what's typed
+   * next there.
+   */
+  toggleMark(bit: number) {
+    if (this.locked) return this.owner.refused?.();
+    const sel = this.selection();
+    if (!sel) return;
+    const [start, end] = ordered(sel);
+    if (isCollapsed(sel)) {
+      const now = this.pending && comparePos(this.pending.at, start) === 0 ? this.pending.mark : markAt(this.lines[start.line], start.offset);
+      this.pending = { at: start, mark: now ^ bit };
+      return;
+    }
+    const lines = markText(this.lines, start, end, bit, !allMarked(this.lines, start, end, bit));
+    if (lines === this.lines) return;
+    this.before = sel;
+    this.apply(lines, sel);
   }
 
   selectAll() {
@@ -584,11 +682,16 @@ export class ScriptEditor {
       return;
     }
     const key = shortcutKey(e);
-    if (mod && !e.altKey && (key === "b" || key === "i" || key === "u")) {
-      e.preventDefault(); // no bold, italic or underline in a screenplay
+    const changes = (e.key === "Enter" || e.key === "Tab") && !mod && !e.altKey;
+    if (mod && !e.altKey && !e.shiftKey && (key === "b" || key === "i" || key === "u")) {
+      e.preventDefault();
+      this.toggleMark(key === "b" ? BOLD : key === "i" ? ITALIC : UNDERLINE);
     } else if (mod && !e.altKey && !e.shiftKey && key === "a") {
       e.preventDefault();
       this.selectAll();
+    } else if (this.locked && (changes || elementKey(e) !== null)) {
+      e.preventDefault();
+      this.owner.refused?.();
     } else if (e.key === "Enter" && !mod && !e.altKey) {
       e.preventDefault();
       this.enter(e.shiftKey);
@@ -606,10 +709,18 @@ export class ScriptEditor {
     if (t === "insertCompositionText") return; // an input method's: it can't be stopped, and mustn't be
     const sel = this.selection();
     this.before = sel;
+    if (t === "formatBold" || t === "formatItalic" || t === "formatUnderline") {
+      e.preventDefault();
+      return this.toggleMark(t === "formatBold" ? BOLD : t === "formatItalic" ? ITALIC : UNDERLINE);
+    }
     if (t.startsWith("format")) return e.preventDefault();
     if (t === "historyUndo" || t === "historyRedo") {
       e.preventDefault();
       return t === "historyUndo" ? this.owner.undo() : this.owner.redo();
+    }
+    if (this.locked) {
+      e.preventDefault();
+      return this.owner.refused?.();
     }
     if (!sel) return e.preventDefault();
     const [start, end] = ordered(sel);
@@ -625,10 +736,15 @@ export class ScriptEditor {
       }
       picker.value = null;
       if (t === "insertText" && this.special(text, sel)) return e.preventDefault();
-      if (inOneLine && !/[\r\n\t]/.test(text)) return; // the browser types it
+      // Marked as the text it's typed after, or as Ctrl+B (say) just said; over a selection, as what it starts with.
+      const line = this.lines[start.line];
+      const pending = this.pending && isCollapsed(sel) && comparePos(this.pending.at, start) === 0 ? this.pending.mark : null;
+      const mark = pending ?? (isCollapsed(sel) ? markAt(line, start.offset) : Number(marksOf(line)[start.offset] ?? markAt(line, start.offset)));
+      // A line with nothing marked, typed in plainly: the browser types it.
+      if (inOneLine && !/[\r\n\t]/.test(text) && mark === 0 && !line.style) return;
       e.preventDefault();
-      const pieces = textToLines(text, this.lines[start.line].type);
-      const r = pieces.length > 1 ? replace(this.lines, start, end, pieces) : replace(this.lines, start, end, text.replace(/[\r\n\t]+/g, " "));
+      const pieces = textToLines(text, line.type);
+      const r = pieces.length > 1 ? replace(this.lines, start, end, pieces) : replace(this.lines, start, end, text.replace(/[\r\n\t]+/g, " "), mark);
       return this.apply(r.lines, r.caret, `type:${start.line}`);
     }
     if (t === "insertParagraph" || t === "insertLineBreak") {
@@ -689,6 +805,11 @@ export class ScriptEditor {
   /** After the browser typed or deleted inside a line: read the line back. */
   private onInput = (e: Event) => {
     if (e instanceof InputEvent && e.isComposing) return; // read when the input method's done
+    if (this.locked) {
+      // Changed while it can't be (only an input method could): back as it was.
+      this.rebuild();
+      return;
+    }
     if (!this.intact()) {
       // The browser changed lines it shouldn't have: read them all back.
       return this.readAll();
@@ -699,9 +820,10 @@ export class ScriptEditor {
     const changed: number[] = [];
     const check = (i: number) => {
       const text = textOf(this.els[i]);
-      if (text === lines[i].text) return;
+      const marks = marksOn(this.els[i]);
+      if (text === lines[i].text && marks === marksOf(lines[i])) return;
       if (lines === this.lines) lines = lines.slice();
-      (lines as ScriptLine[])[i] = { type: lines[i].type, text };
+      (lines as ScriptLine[])[i] = lineOf(lines[i].type, text, marks);
       changed.push(i);
     };
     if (at >= 0) check(at);
@@ -712,11 +834,14 @@ export class ScriptEditor {
     const line = lines[i];
     // An action line typed to start like INT. or EXT. is a scene heading.
     if (line.type === "action" && looksLikeSceneHeading(line.text) && !looksLikeSceneHeading(this.lines[i].text)) {
-      (lines as ScriptLine[])[i] = { type: "scene", text: line.text };
+      (lines as ScriptLine[])[i] = lineOf("scene", line.text, line.style);
     }
+    const redrawn = changed.some((n) => stray(this.els[n]));
     for (const n of changed) this.fill(this.els[n], lines[n]);
     this.lines = lines;
     this.decorate();
+    // Drawn again, the caret's put back where it was.
+    if (redrawn && sel) this.select(sel, false);
     const typing = e instanceof InputEvent && e.inputType.startsWith("delete") ? "del" : "type";
     this.owner.edit(lines, this.before, sel, `${typing}:${i}`);
     this.before = null;
@@ -728,7 +853,7 @@ export class ScriptEditor {
     const kids = Array.from(this.root.children).filter((k): k is HTMLElement => k instanceof HTMLElement);
     const lines: ScriptLine[] = kids.map((k, i) => {
       const type = ELEMENTS.includes(k.dataset.type as ElementType) ? (k.dataset.type as ElementType) : (this.lines[i]?.type ?? "action");
-      return { type, text: textOf(k) };
+      return lineOf(type, textOf(k), marksOn(k));
     });
     if (lines.length === 0) lines.push({ type: this.lines[0]?.type ?? "scene", text: (this.root.textContent ?? "").replace(/\s+/g, " ") });
     const sel = this.selection();
@@ -744,6 +869,7 @@ export class ScriptEditor {
     const sel = this.selection();
     if (!sel) return;
     this.lastSel = sel;
+    if (this.pending && (!isCollapsed(sel) || comparePos(sel.focus, this.pending.at) !== 0)) this.pending = null;
     this.markCurrent(sel.focus.line);
     this.owner.selected(sel);
     const p = this.picker;
@@ -764,6 +890,10 @@ export class ScriptEditor {
   private onCopy = (e: ClipboardEvent) => void this.copy(e);
 
   private onCut = (e: ClipboardEvent) => {
+    if (this.locked) {
+      e.preventDefault();
+      return this.owner.refused?.();
+    }
     const range = this.copy(e);
     if (!range) return;
     this.before = this.selection();
@@ -773,6 +903,7 @@ export class ScriptEditor {
 
   private onPaste = (e: ClipboardEvent) => {
     e.preventDefault();
+    if (this.locked) return this.owner.refused?.();
     const sel = this.selection();
     if (!sel || !e.clipboardData) return;
     this.before = sel;

@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { board, currentDraft, draftId, editScript, groups, redo, scriptCaretRequest, scriptSel, scriptZoom, showNotes, tab, undo } from "../store";
+import { LOCKED, board, currentDraft, draftId, editScript, groups, isLocked, redo, scriptCaretRequest, scriptSel, scriptZoom, setTitlePageShown, showTitlePage, tab, undo } from "../store";
 import { ELEMENT, ELEMENTS, PAGE, caretAt, clampSel, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { setScriptEditor } from "../scriptHandle";
 import { commentKey } from "../dom";
-import { CommentMargin, CommentsMenu, SelectionActions } from "./Comments";
-import { ElementNoteButton, NoteLines, NoteMargin, NotesMenu } from "./Notes";
+import { CommentsMenu, SelectionActions } from "./Comments";
+import { NoteLines, NotesMenu } from "./Notes";
+import { SideMargin } from "./Margin";
+import { notice } from "../files";
 import { clearMarks, marginsShowing, pickAt, refreshMargins, startComposing } from "./margins";
 import { snippetAt } from "./Body";
 import { DraftSwitcher } from "./Drafts";
@@ -13,7 +15,15 @@ import { pageAt, paginate, type Page } from "../paginate";
 import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
 import { ElementIcon } from "./ElementIcon";
-import { importScriptFile } from "../importScript";
+import { FindBar } from "./FindBar";
+import { TabMenu } from "./TabMenu";
+import { MenuAction, MenuCheck } from "./Comments";
+import { HelpButton } from "./HelpDialog";
+import { titlePageOpen } from "../dialogs";
+import { printScript } from "../print";
+import { exportScript } from "../exportScript";
+import { importScript, importScriptFile } from "../importScript";
+import { titlePageText, TITLE_ROW } from "../titlePage";
 
 /** The editor on the Script tab, while it's showing. */
 let editor: ScriptEditor | null = null;
@@ -40,7 +50,7 @@ let fitUpTo: number | null = null;
 let fitAt: number | null = null;
 
 /** The page has less room than its pane: it's side by side with the cards, or notes or comments are beside it. */
-const shareRoom = () => groups.peek().length > 1 || document.querySelector(".script-scroll :is(.comment-margin, .note-margin)") !== null;
+const shareRoom = () => groups.peek().length > 1 || document.querySelector(".script-scroll .side-margin") !== null;
 
 /**
  * Still keeping the page as wide as its room. Zoomed from elsewhere since (a
@@ -93,7 +103,7 @@ function fitZoom(): number | null {
   const width = sheet.offsetWidth / scriptZoom.peek(); // at 100%
   const padding = parseFloat(getComputedStyle(scroller).paddingLeft) + parseFloat(getComputedStyle(scroller).paddingRight);
   let beside = 0;
-  for (const margin of scroller.querySelectorAll<HTMLElement>(".comment-margin, .note-margin")) {
+  for (const margin of scroller.querySelectorAll<HTMLElement>(".side-margin")) {
     const style = getComputedStyle(margin);
     beside += margin.offsetWidth + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
   }
@@ -184,8 +194,7 @@ export function ScriptTab() {
   const zoom = scriptZoom.value;
   const pages = useMemo(() => paginate(script), [script]);
   const margins = marginsShowing();
-  // Beside each element, as the pointer's over it: a button for a note on it.
-  const showNotesButton = showNotes.value;
+  const locked = isLocked(board.value);
 
   // First, so the editor is there for what's measured beside it.
   useLayoutEffect(() => {
@@ -204,7 +213,9 @@ export function ScriptTab() {
         startComposing(kind);
         return true;
       },
+      refused: () => (notice.value = LOCKED),
     });
+    ed.setLocked(isLocked(board.peek()));
     editor = ed;
     setScriptEditor(ed);
     ed.render(currentDraft(board.peek()).script);
@@ -246,6 +257,11 @@ export function ScriptTab() {
     return () => ro.disconnect();
   }, []);
 
+  // A draft locked or unlocked (or another one worked on): its text can be changed, or not.
+  useLayoutEffect(() => {
+    editor?.setLocked(locked);
+  }, [locked]);
+
   // Undo, redo, another version of the file: draw it.
   useLayoutEffect(() => {
     editor?.render(script);
@@ -283,7 +299,7 @@ export function ScriptTab() {
   };
 
   // A screenplay file dropped on the page: imported, in place of the script. (Not on a note or comment.)
-  const hasFiles = (e: DragEvent) => (e.dataTransfer?.types.includes("Files") ?? false) && !(e.target instanceof Element && e.target.closest(".comment-margin, .note-margin"));
+  const hasFiles = (e: DragEvent) => (e.dataTransfer?.types.includes("Files") ?? false) && !(e.target instanceof Element && e.target.closest(".side-margin"));
   const onDragOver = (e: DragEvent) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -299,9 +315,11 @@ export function ScriptTab() {
   return (
     <div class="script-pane" onDragOver={onDragOver} onDrop={onDrop}>
       <ScriptToolbar pages={pages} />
+      <FindBar />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => (picker.peek()?.editor ?? completion.peek()?.editor)?.reposition()}>
         <div class="script-spread">
-        {margins.notes && <NoteMargin />}
+        <div class="script-column">
+        {showTitlePage.value && <ScreenTitlePage zoom={zoom} />}
         <div
           ref={sheet}
           class="script-sheet"
@@ -322,9 +340,9 @@ export function ScriptTab() {
           </div>
           <div ref={holder} class="script-holder" />
         </div>
-        {margins.comments && <CommentMargin />}
+        </div>
+        {(margins.notes || margins.comments) && <SideMargin />}
         {margins.notes && <NoteLines />}
-        {showNotesButton && <ElementNoteButton />}
         <SelectionActions />
         </div>
       </div>
@@ -341,8 +359,11 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
   // Some script in a comment or note being written: its line's element.
   const current = snippetAt.value?.type ?? lines[line]?.type;
   const page = pages.length ? pageAt(pages, line, sel?.focus.offset) + 1 : 1;
+  // A locked draft's elements can't be changed (some script in a comment being written still can).
+  const locked = isLocked(board.value) && !snippetAt.value;
   return (
     <div class="script-toolbar">
+      <ScriptMenu />
       <DraftSwitcher />
       <div class="elements" role="toolbar" aria-label="Elements">
         {ELEMENTS.map((t, i) => (
@@ -352,6 +373,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
             aria-pressed={current === t}
             aria-label={ELEMENT[t].name}
             title={`${ELEMENT[t].name} (Ctrl+${i + 1})`}
+            disabled={locked}
             // Keep the keyboard in the script.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setElementAtCaret(t)}
@@ -385,8 +407,59 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
           inLabel="Zoom in"
           fitTitle="Fit to width"
         />
+        <HelpButton tab="script" />
       </div>
     </div>
+  );
+}
+
+/** The Script tab's own menu: bringing a script in, its title page, printing and exporting it. */
+function ScriptMenu() {
+  const locked = isLocked(board.value);
+  const shown = showTitlePage.value;
+  return (
+    <TabMenu label="Script" title="Import, title page, print, export">
+      {(close) => (
+        <>
+          <MenuAction label="Import…" keys="" run={importScript} close={close} disabled={locked} />
+          <MenuAction label="Title page…" keys="" run={() => (titlePageOpen.value = true)} close={close} disabled={locked} />
+          <MenuCheck label="Show title page" on={shown} run={() => setTitlePageShown(!shown)} close={close} />
+          <hr />
+          <MenuAction label="Print…" keys="Ctrl+P" run={printScript} close={close} />
+          <MenuAction label="Export as Final Draft…" keys="" run={() => exportScript("fdx")} close={close} />
+          <MenuAction label="Export as Fountain…" keys="" run={() => exportScript("fountain")} close={close} />
+          <MenuAction label="Export as Word…" keys="" run={() => exportScript("docx")} close={close} />
+        </>
+      )}
+    </TabMenu>
+  );
+}
+
+/**
+ * The title page, before page 1, as it prints: the title a third of the way
+ * down with who wrote it, the draft and contact details at the bottom. A
+ * click on it changes it.
+ */
+function ScreenTitlePage({ zoom }: { zoom: number }) {
+  const b = board.value;
+  const d = currentDraft(b);
+  const t = titlePageText(b.title, d.titlePage);
+  const rows = (lines: string[]) => lines.map((r, i) => <div key={i}>{r || "\u00a0"}</div>);
+  return (
+    <button
+      type="button"
+      class="screen-title-page"
+      aria-label="Title page"
+      title={d.locked ? "The title page (the draft is locked)" : "Change the title page"}
+      style={{ "--script-zoom": String(zoom) }}
+      onClick={() => (d.locked ? (notice.value = LOCKED) : (titlePageOpen.value = true))}
+    >
+      <div class="title-middle" style={{ top: `${TITLE_ROW}em` }}>
+        {rows(t.middle)}
+      </div>
+      {t.contact.length > 0 && <div class="title-contact">{rows(t.contact)}</div>}
+      {t.draft.length > 0 && <div class="title-draft">{rows(t.draft)}</div>}
+    </button>
   );
 }
 

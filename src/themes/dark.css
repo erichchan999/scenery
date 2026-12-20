@@ -76,6 +76,9 @@
   --note-line: rgb(165 142 230 / 0.6);
   --mark-note: rgb(165 142 230 / 0.16);
   --mark-note-active: rgb(165 142 230 / 0.34);
+  /* Text found (Ctrl+F): every place, and the one being looked at. */
+  --mark-find: rgb(255 160 70 / 0.26);
+  --mark-find-current: rgb(255 150 50 / 0.62);
   /* Comparing drafts: lines rewritten or new in the newer draft, and what they were in the older. */
   --ins-fg: #a5d68f;
   --ins-bg: rgb(140 194 122 / 0.16);

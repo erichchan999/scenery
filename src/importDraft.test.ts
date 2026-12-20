@@ -63,6 +63,17 @@ describe("importing a draft that's the same as one here", () => {
     expect(after.people).toEqual({ p_me: { name: "Guest" }, p_len: { name: "Guest" } });
   });
 
+  it("into a draft locked here: only the comments come in (none on its new notes), and its notes stay as they are", () => {
+    const ours = project(draft({ locked: true, notes: [note("n_mine")] }));
+    const theirs = project(draft({ notes: [note("n_mine", { body: textBody("Changed."), changed: T2 }), note("n_len")], comments: [comment("k_len"), comment("k_on_note", { note: "n_len" })] }));
+    const [plan] = planImport(ours, theirs, "Len");
+    expect(plan).toMatchObject({ kind: "same", notes: 0, comments: 1, changed: 0 });
+    const d = applyImport(ours, theirs, ["d1"], opts()).drafts[0];
+    expect(d.notes).toEqual(ours.drafts[0].notes);
+    expect(d.comments.map((c) => c.id)).toEqual(["k_len"]);
+    expect(d.locked).toBe(true);
+  });
+
   it("takes what was changed there since it was here: what a comment or note says, a comment resolved", () => {
     const ours = project(draft({ notes: [note("n")], comments: [comment("k"), comment("k_here_later", { changed: T2 })] }));
     const theirs = project(

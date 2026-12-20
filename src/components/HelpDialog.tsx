@@ -1,9 +1,9 @@
 import { helpOpen } from "../dialogs";
 import { Modal } from "./Modal";
 import { savesToDisk } from "../files";
-import { tab } from "../store";
+import type { Tab } from "../model";
 
-const close = () => (helpOpen.value = false);
+const close = () => (helpOpen.value = null);
 
 const MOUSE: [string, string][] = [
   ["Click a card", "Select it"],
@@ -62,15 +62,19 @@ const SCRIPT_TYPING: [string, string][] = [
 const SCRIPT_COMMENTS: [string, string][] = [
   ["Ctrl+Alt+M", "Comment on the selection (or the line)"],
   ["Ctrl+Alt+N", "A note on the selection (or the element)"],
-  ["Script · Image · Spotify", "Put some in what you're writing (or paste it)"],
+  ["Script · Image · Spotify", "Put one in what you're writing, where the caret is (or paste it)"],
+  ["Backspace beside one, twice", "Take it out again"],
   ["Ctrl+Enter · Esc", "Post it · leave it unwritten"],
   ["‹ ›  beside the draft", "The draft before · after"],
+  ["Lock draft", "Only comments can be added until it's unlocked"],
 ];
 
 const SCRIPT_KEYS: [string, string][] = [
   ["Ctrl+Z · Ctrl+Y", "Undo · redo (script only)"],
   ["Ctrl+C · Ctrl+X · Ctrl+V", "Copy · cut · paste"],
   ["Ctrl+A", "Select the whole script"],
+  ["Ctrl+B · Ctrl+I · Ctrl+U", "Bold · italic · underline"],
+  ["Ctrl+F", "Find in the script (Enter: next · Shift+Enter: back)"],
   ["Ctrl+wheel · Ctrl+0", "Zoom · back to 100%"],
   ...FILE_KEYS,
   ["Ctrl+P", "Print the script"],
@@ -90,9 +94,9 @@ const Table = ({ rows }: { rows: [string, string][] }) => (
   </table>
 );
 
-/** Every mouse action and keyboard shortcut of the tab showing, on one sheet. */
+/** Every mouse action and keyboard shortcut of a tab, on one sheet: its ? button's. */
 export function HelpDialog() {
-  const script = tab.value === "script";
+  const script = helpOpen.value === "script";
   return (
     <Modal title={script ? "Writing the script" : "Mouse and keyboard"} onClose={close} wide>
       <div class="help-columns">
@@ -120,9 +124,11 @@ export function HelpDialog() {
   );
 }
 
-export function HelpButton() {
+/** A tab's ?: its mouse and keyboard help. */
+export function HelpButton({ tab }: { tab: Tab }) {
+  const what = tab === "script" ? "Writing the script" : "Mouse and keyboard";
   return (
-    <button type="button" class="help-button" aria-label="Mouse and keyboard help" title="Mouse and keyboard (?)" onClick={() => (helpOpen.value = true)}>
+    <button type="button" class="help-button" aria-label={`${what}: help`} title={`${what} (?)`} onMouseDown={(e) => e.preventDefault()} onClick={() => (helpOpen.value = tab)}>
       ?
     </button>
   );

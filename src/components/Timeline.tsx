@@ -18,6 +18,19 @@ import { renameDivider } from "../ops";
 import { draggingIds, timelineIndexAt } from "../drag";
 import { CardView, boardUndoKey, useSelectable } from "./CardView";
 import { ZoomControls } from "./ZoomControls";
+import { TabMenu } from "./TabMenu";
+import { MenuAction } from "./Comments";
+import { HelpButton } from "./HelpDialog";
+import { printBeatSheet } from "../print";
+
+/** The Cards tab's own menu: the timeline as a beat sheet. */
+function CardsMenu() {
+  return (
+    <TabMenu label="Cards" title="Print the beat sheet">
+      {(close) => <MenuAction label="Print beat sheet…" keys="Ctrl+P" run={printBeatSheet} close={close} />}
+    </TabMenu>
+  );
+}
 import { composing, releaseButtonFocus } from "../dom";
 
 let timelineEl: HTMLElement | null = null;
@@ -314,6 +327,8 @@ export function Timeline() {
           <button type="button" onClick={() => newActBreak()}>
             Add Section
           </button>
+          <CardsMenu />
+          <HelpButton tab="cards" />
         </div>
       </div>
       <div class="flow">

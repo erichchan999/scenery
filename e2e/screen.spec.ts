@@ -15,7 +15,7 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   // Just the names: no count, no hints, no undo buttons, one action button.
   await expect(page.locator(".timeline .pane-label")).toHaveText("Timeline");
   await expect(page.locator(".scratch .pane-label")).toHaveText("Scratch");
-  await expect(page.locator(".timeline .pane-actions button")).toHaveText(["Add Section"]);
+  await expect(page.locator(".timeline .pane-actions button")).toHaveText(["Add Section", /^Cards/, "?"]);
   await expect(page.getByRole("button", { name: /undo|redo/i })).toHaveCount(0);
 
   // Each divider starts its own row, above the first scene of its act.
@@ -389,7 +389,7 @@ test("? opens the mouse and keyboard sheet; Esc closes it", async ({ app: page }
   await expect(help).toHaveCount(0);
   await expect(page.locator(".timeline .card")).toHaveCount(12);
 
-  await page.getByRole("button", { name: "Mouse and keyboard help" }).click();
+  await page.getByRole("button", { name: "Mouse and keyboard: help" }).click();
   await expect(help).toBeVisible();
   await help.getByRole("button", { name: "Close" }).click();
   await expect(help).toHaveCount(0);

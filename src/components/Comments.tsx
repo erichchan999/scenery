@@ -1,6 +1,6 @@
 // The Script tab's comments: marked on the text they're on (or on a note),
 // and written, answered and resolved on cards in the margin right of the
-// page, as in a shared document. A comment can say more than text: some
+// page (around the notes there), as in a shared document. A comment can say more than text: some
 // script (a change suggested, written as script, to copy into the script),
 // a picture, a song. See SCOPE.md, "Comments".
 
@@ -18,6 +18,7 @@ import {
   deleteReply,
   editComment,
   editReply,
+  isLocked,
   me,
   scriptSel,
   setCommentStatus,
@@ -29,13 +30,13 @@ import {
 } from "../store";
 import { byPlace, isDetached, isOpen, personName } from "../drafts";
 import { isEmptyBody, bodySummary } from "../blocks";
-import { caretAt, isCollapsed, ordered, type Script } from "../script";
+import { caretAt, isCollapsed, ordered, type Pos, type Script } from "../script";
 import type { ScriptEditor } from "../scriptEditor";
 import { scriptEditor } from "../scriptHandle";
 import type { Block, Comment, Draft, Reply } from "../model";
 import { BodyEditor, BodyView, keep, postKeys } from "./Body";
 import { CheckIcon, CommentIcon, MoreIcon, NoteIcon } from "./icons";
-import { NEW, afterLayout, backToScript, layOutCards, refreshMargins, setLayout, startComposing } from "./margins";
+import { NEW, afterLayout, backToScript, startComposing } from "./margins";
 
 /** The comments the margin shows, in the order of what they're on. */
 export const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.filter((c) => resolved || isOpen(c)).sort(byPlace(d));
@@ -324,78 +325,20 @@ function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }
   );
 }
 
-/** How far down the window what a comment's on is: its text, or its note's card. */
-function topOfComment(ed: ScriptEditor, c: { from: { line: number; offset: number }; note: string | null }): number | null {
-  if (c.note === null) return ed.topOf(c.from);
-  const card = document.querySelector<HTMLElement>(`.note-margin .note-card[data-id="${CSS.escape(c.note)}"]`);
-  // Where the note's card is going (cards slide to their places), not where it is.
-  return card?.parentElement ? card.parentElement.getBoundingClientRect().top + (parseFloat(card.style.top) || 0) : ed.topOf(c.from);
-}
-
-/** The margin right of the page: a card for each comment, level with what it's on. */
-export function CommentMargin() {
-  const d = currentDraft(board.value);
-  const comments = shownComments(d, showResolved.value);
-  const active = activeComment.value;
-  const pending = composer.value?.kind === "comment" ? composer.value : null;
-  const ref = useRef<HTMLElement>(null);
-  const watch = useRef<ResizeObserver | null>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    setLayout("comments", (ed) => {
-      const draft = currentDraft(board.peek());
-      const byId = new Map(draft.comments.map((c) => [c.id, c]));
-      const now = composer.peek();
-      const placed = Array.from(el.querySelectorAll<HTMLElement>(":scope > .comment-card"), (card) => {
-        const id = card.dataset.id ?? "";
-        const c = id === NEW ? (now?.kind === "comment" ? now : null) : byId.get(id);
-        return { card, id, y: c ? topOfComment(ed, c) : null };
-      });
-      layOutCards(el, placed, now?.kind === "comment" ? NEW : activeComment.peek());
-    });
-    // A card growing or shrinking (a reply being typed, a picture drawn) moves the ones below it.
-    watch.current = new ResizeObserver(() => refreshMargins());
-    return () => {
-      watch.current?.disconnect();
-      setLayout("comments", null);
-    };
-  }, []);
-
-  // After every change: anything could have moved.
-  useLayoutEffect(() => {
-    const ro = watch.current!;
-    ro.disconnect();
-    for (const card of ref.current!.children) ro.observe(card);
-    refreshMargins();
-  });
-
-  // The new card goes among the others in the order of what it's on.
-  const cards: JSX.Element[] = comments.map((c) => <CommentCard key={c.id} c={c} d={d} active={c.id === active} />);
-  if (pending) {
-    const sorted = byPlace(d);
-    const stand: Comment = { id: NEW, by: "", at: "\uffff", changed: "", note: pending.note, from: pending.from, to: pending.to, quote: "", body: [], status: "open", replies: [] };
-    const at = comments.findIndex((c) => sorted(c, stand) > 0);
-    cards.splice(at < 0 ? cards.length : at, 0, <NewCard key={`${NEW}:${pending.id}`} pending={pending} />);
-  }
-  return (
-    <aside
-      ref={ref}
-      class="comment-margin"
-      aria-label="Comments"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) activeComment.value = null;
-      }}
-    >
-      {cards}
-    </aside>
-  );
+/** The comments' cards for the margin, each with where what it's on starts (a comment on a note: where the note's on), a new one being written among them. */
+export function commentCards(d: Draft, resolved: boolean, active: string | null, pending: Composer | null): { at: Pos; card: JSX.Element }[] {
+  const notes = new Map(d.notes.map((n) => [n.id, n]));
+  const place = (c: { from: Pos; note: string | null }) => (c.note !== null ? (notes.get(c.note)?.from ?? c.from) : c.from);
+  const out = shownComments(d, resolved).map((c) => ({ at: place(c), card: <CommentCard key={c.id} c={c} d={d} active={c.id === active} /> }));
+  if (pending?.kind === "comment") out.push({ at: place(pending), card: <NewCard key={`${NEW}:${pending.id}`} pending={pending} /> });
+  return out;
 }
 
 /** Comment and Note, beside what's selected in the script. */
 export function SelectionActions() {
   const sel = scriptSel.value;
   const showing = !composer.value && tab.value === "script" && !!sel && !isCollapsed(sel);
+  const locked = isLocked(board.value);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -415,11 +358,14 @@ export function SelectionActions() {
   if (!showing) return null;
   return (
     <div ref={ref} class="selection-actions" role="toolbar" aria-label="The selection">
+      {/* A locked draft takes no more notes: only comments. */}
+      {!locked && (
+        <button type="button" title="Note (Ctrl+Alt+N)" aria-label="Note" onMouseDown={keep} onClick={() => startComposing("note")}>
+          <NoteIcon />
+        </button>
+      )}
       <button type="button" title="Comment (Ctrl+Alt+M)" aria-label="Comment" onMouseDown={keep} onClick={() => startComposing("comment")}>
         <CommentIcon />
-      </button>
-      <button type="button" title="Note (Ctrl+Alt+N)" aria-label="Note" onMouseDown={keep} onClick={() => startComposing("note")}>
-        <NoteIcon />
       </button>
     </div>
   );

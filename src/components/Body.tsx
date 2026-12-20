@@ -14,6 +14,7 @@ import { pictureFiles, pictureFromFile } from "../pictures";
 import { notice } from "../files";
 import { pictureOpen } from "../dialogs";
 import { CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
+import { Marked } from "./Marked";
 
 /** Keep the keyboard (and the selection) where it is when a button's pressed. */
 export const keep = (e: MouseEvent) => e.preventDefault();
@@ -52,6 +53,7 @@ export function GrowingText({
   onBlur,
   onPaste,
   dataKey,
+  extraClass,
 }: {
   value: string;
   set: (v: string) => void;
@@ -63,6 +65,7 @@ export function GrowingText({
   onBlur?: (e: FocusEvent) => void;
   onPaste?: (e: ClipboardEvent) => void;
   dataKey?: number;
+  extraClass?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -76,7 +79,7 @@ export function GrowingText({
   return (
     <textarea
       ref={ref}
-      class="comment-input"
+      class={extraClass ? `comment-input ${extraClass}` : "comment-input"}
       rows={1}
       value={value}
       placeholder={placeholder}
@@ -176,7 +179,7 @@ export function ScriptView({ lines }: { lines: Script }) {
       <div ref={ref} class="snippet read" onCopy={(e) => copyFrom(e, ref.current!, lines)}>
         {lines.map((l, i) => (
           <div key={i} class="ln" data-type={l.type}>
-            {l.text || "\u00a0"}
+            {l.text ? <Marked text={l.text} style={l.style} /> : "\u00a0"}
           </div>
         ))}
       </div>
@@ -308,6 +311,8 @@ export function BodyEditor({
   const where = useRef<{ key: number; at: number } | null>(null);
   /** What's just been put in, to give the keyboard to as it's drawn. */
   const [fresh, setFresh] = useState<number | null>(null);
+  /** What's put in that Backspace or Delete next to it picked out: pressed again, it's taken out. */
+  const [armed, setArmed] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
   const [link, setLink] = useState("");
   const [bad, setBad] = useState(false);
@@ -350,6 +355,70 @@ export function BodyEditor({
     });
 
   const remove = (key: number) => change((list) => normalize(list.filter((x) => x.key !== key)));
+
+  /** The text before or after one, to go on to with the arrow keys or take something out from. */
+  const textNext = (key: number, step: -1 | 1): Item | undefined => {
+    const list = current.current;
+    for (let i = list.findIndex((x) => x.key === key) + step; i >= 0 && i < list.length; i += step) if (list[i].block.type === "text") return list[i];
+    return undefined;
+  };
+  const focusText = (key: number, at: "start" | "end") => {
+    const el = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${key}"]`);
+    if (!el) return;
+    el.focus({ preventScroll: false });
+    const p = at === "start" ? 0 : el.value.length;
+    el.setSelectionRange(p, p);
+  };
+
+  /**
+   * Keys in the text, as in one box: ↑ on its first line and ↓ on its last
+   * go on to the text before or after what's put in between; Backspace at
+   * its start (Delete at its end) picks out what's put in just before (after)
+   * it, and again takes it out, the text either side joined.
+   */
+  const textKeys = (key: number) => (e: KeyboardEvent) => {
+    const el = e.currentTarget as HTMLTextAreaElement;
+    const list = current.current;
+    const i = list.findIndex((x) => x.key === key);
+    const collapsed = el.selectionStart === el.selectionEnd;
+    const atStart = collapsed && el.selectionStart === 0;
+    const atEnd = collapsed && el.selectionEnd === el.value.length;
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    if (plain && e.key === "ArrowUp" && collapsed && !el.value.slice(0, el.selectionStart).includes("\n")) {
+      const t = textNext(key, -1);
+      if (t) {
+        e.preventDefault();
+        focusText(t.key, "end");
+      }
+    } else if (plain && e.key === "ArrowDown" && collapsed && !el.value.slice(el.selectionEnd).includes("\n")) {
+      const t = textNext(key, 1);
+      if (t) {
+        e.preventDefault();
+        focusText(t.key, "start");
+      }
+    } else if (plain && ((e.key === "Backspace" && atStart) || (e.key === "Delete" && atEnd))) {
+      const embed = list[i + (e.key === "Backspace" ? -1 : 1)];
+      if (!embed || embed.block.type === "text") return;
+      e.preventDefault();
+      if (armed !== embed.key) return setArmed(embed.key);
+      setArmed(null);
+      // The text either side of it is joined (into the one before): the caret stays where it was in it.
+      const a = e.key === "Backspace" ? textNext(embed.key, -1) : list[i];
+      const b = e.key === "Backspace" ? list[i] : textNext(embed.key, 1);
+      const aText = a?.block.type === "text" ? a.block.text : "";
+      const bText = b?.block.type === "text" ? b.block.text : "";
+      const at = aText.length + (e.key === "Backspace" && aText && bText ? 1 : 0);
+      const into = a?.key ?? key;
+      remove(embed.key);
+      where.current = { key: into, at };
+      requestAnimationFrame(() => {
+        const t = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${into}"]`);
+        if (!t) return;
+        t.focus({ preventScroll: true });
+        t.setSelectionRange(Math.min(at, t.value.length), Math.min(at, t.value.length));
+      });
+    } else if (armed !== null && e.key !== "Shift") setArmed(null);
+  };
   const setBlock = (key: number, block: Block) => change((list) => list.map((x) => (x.key === key ? { key, block } : x)));
 
   const addScript = () => {
@@ -419,6 +488,12 @@ export function BodyEditor({
     <div
       class="body-editor"
       ref={root}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        const last = current.current[current.current.length - 1];
+        if (last) focusText(last.key, "end");
+      }}
       onDragOver={(e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
@@ -437,23 +512,31 @@ export function BodyEditor({
       {items.map((x, i) => {
         const b = x.block;
         if (b.type === "text") {
+          // Empty text between what's put in takes no room until it has the keyboard; the last is where writing goes on.
+          const gap = b.text === "" && items.length > 1 && i < items.length - 1;
           return (
             <GrowingText
               key={x.key}
               dataKey={x.key}
               value={b.text}
               set={(v) => setBlock(x.key, textBlock(v))}
-              placeholder={i === 0 ? placeholder : "More (optional)"}
+              placeholder={items.length === 1 ? placeholder : ""}
               label={i === 0 ? label : `${label}, more`}
               focus={i === 0 && focus}
+              extraClass={gap ? "gap" : undefined}
+              keys={textKeys(x.key)}
               onPaste={onPaste(x.key)}
-              onBlur={(e) => (where.current = { key: x.key, at: (e.currentTarget as HTMLTextAreaElement).selectionStart })}
+              onBlur={(e) => {
+                where.current = { key: x.key, at: (e.currentTarget as HTMLTextAreaElement).selectionStart };
+                setArmed(null);
+              }}
             />
           );
         }
+        const pick = armed === x.key ? " armed" : "";
         if (b.type === "script") {
           return (
-            <div key={x.key} class="block-script editing">
+            <div key={x.key} class={`body-embed block-script editing${pick}`}>
               <div class="block-head">
                 <ScriptIcon />
                 <span>Script</span>
@@ -464,7 +547,7 @@ export function BodyEditor({
           );
         }
         return (
-          <div key={x.key} class="block-removable">
+          <div key={x.key} class={`body-embed block-removable${pick}`}>
             {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame url={b.url} />}
             <Remove label={b.type === "image" ? "Take out this picture" : "Take out this song"} run={() => remove(x.key)} />
           </div>
@@ -472,17 +555,14 @@ export function BodyEditor({
       })}
       {asking && <SpotifyAsk link={link} bad={bad} set={(v) => (setLink(v), setBad(false))} add={addSpotify} close={() => setAsking(false)} />}
       <div class="block-add" role="group" aria-label="Put in">
-        <button type="button" title="Some script: a change you'd make, a scene, lines of dialogue" onMouseDown={keep} onClick={addScript}>
+        <button type="button" aria-label="Script" title="Some script, where the caret is: a change you'd make, a scene, lines of dialogue" onMouseDown={keep} onClick={addScript}>
           <ScriptIcon />
-          <span>Script</span>
         </button>
-        <button type="button" title="A picture (or paste one, or drop it here)" onMouseDown={keep} onClick={() => files.current?.click()}>
+        <button type="button" aria-label="Image" title="A picture, where the caret is (or paste one, or drop it here)" onMouseDown={keep} onClick={() => files.current?.click()}>
           <PictureIcon />
-          <span>Image</span>
         </button>
-        <button type="button" title="A song, album or playlist on Spotify" aria-pressed={asking} onMouseDown={keep} onClick={() => setAsking(!asking)}>
+        <button type="button" aria-label="Spotify" title="A song, album or playlist on Spotify, where the caret is" aria-pressed={asking} onMouseDown={keep} onClick={() => setAsking(!asking)}>
           <SpotifyIcon />
-          <span>Spotify</span>
         </button>
         <input
           ref={files}

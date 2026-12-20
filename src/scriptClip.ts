@@ -3,7 +3,7 @@
 // compared, and pasted into any of them as lines that keep their elements
 // (or into another program, as text that reads as it would on the page).
 
-import { comparePos, linesToText, readScript, slice, type Pos, type Script, type ScriptLine } from "./script";
+import { comparePos, lineOf, linesToText, readScript, slice, type Pos, type Script, type ScriptLine } from "./script";
 
 /** Lines copied from a script here: pasted back into one, they keep their elements. */
 export const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
@@ -11,7 +11,7 @@ export const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
 /** Put lines on the clipboard being copied to. */
 export function writeClip(data: DataTransfer, lines: Script) {
   data.setData("text/plain", linesToText(lines));
-  data.setData(SCRIPT_CLIP_TYPE, JSON.stringify(lines.map((l) => ({ type: l.type, text: l.text }))));
+  data.setData(SCRIPT_CLIP_TYPE, JSON.stringify(lines.map((l) => lineOf(l.type, l.text, l.style))));
 }
 
 /** The lines on the clipboard being pasted from, if they were copied from a script here. */

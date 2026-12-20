@@ -71,7 +71,7 @@ describe("Fountain", () => {
   it("reads its elements: by their place and capitals, or marked", () => {
     expect(parseFountain(fountain).lines).toEqual([
       L("scene", "EXT. BRICK'S PATIO - DAY"),
-      L("action", "A gorgeous day. The sun is shining."),
+      { type: "action", text: "A gorgeous day. The sun is shining.", style: "00000000000000000000000000022222220" },
       L("character", "STEEL"),
       L("dialogue", "Beer's ready!"),
       L("character", "BRICK"),
@@ -162,7 +162,7 @@ describe("Final Draft", () => {
   it("reads each paragraph as a line of its element, dual dialogue one speech after the other", () => {
     expect(parseFdx(fdx).lines).toEqual([
       L("scene", "INT. DINER - NIGHT"),
-      L("action", 'Tom & "Jerry" sit down.'),
+      { type: "action", text: 'Tom & "Jerry" sit down.', style: "11111111111111000000000" },
       L("character", "TOM"),
       L("dialogue", "Coffee."),
       L("character", "JERRY"),

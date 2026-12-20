@@ -16,9 +16,93 @@ export interface ScriptLine {
    * what was typed.
    */
   text: string;
+  /**
+   * How the text is marked, if any of it is: a digit for each character,
+   * bold 1 + italic 2 + underline 4 ("0" for plain). Left out where the
+   * whole line is plain.
+   */
+  style?: string;
 }
 
 export type Script = readonly ScriptLine[];
+
+// ---------- Bold, italic and underline ----------
+
+export const BOLD = 1;
+export const ITALIC = 2;
+export const UNDERLINE = 4;
+
+/** Marks fitted to a text's length: cut short, or made up with plain. */
+const fitted = (style: string | undefined, length: number) => {
+  const s = style ?? "";
+  return s.length === length ? s : (s + "0".repeat(Math.max(0, length - s.length))).slice(0, length);
+};
+
+/** A line's marks: a digit for each character of its text. */
+export const marksOf = (line: ScriptLine) => fitted(line.style, line.text.length);
+
+/** A line, its marks left out if there are none. */
+export function lineOf(type: ElementType, text: string, style?: string): ScriptLine {
+  const s = style === undefined ? "" : fitted(style, text.length);
+  return /[1-7]/.test(s) ? { type, text, style: s } : { type, text };
+}
+
+/** How text typed at `offset` in a line is marked: as the character before it (at its start, the first). */
+export function markAt(line: ScriptLine, offset: number): number {
+  const m = marksOf(line);
+  return Number(m[offset > 0 ? offset - 1 : 0] ?? 0);
+}
+
+/** A mark's class names, for the stylesheet: "mark-b mark-i"... */
+export const markClass = (mark: number) =>
+  [mark & BOLD ? "mark-b" : "", mark & ITALIC ? "mark-i" : "", mark & UNDERLINE ? "mark-u" : ""].filter(Boolean).join(" ");
+
+/** A text in runs marked the same way. */
+export function runsOf(text: string, style: string | undefined): { text: string; mark: number }[] {
+  const m = fitted(style, text.length);
+  const out: { text: string; mark: number }[] = [];
+  for (let i = 0; i < text.length; ) {
+    let j = i + 1;
+    while (j < text.length && m[j] === m[i]) j++;
+    out.push({ text: text.slice(i, j), mark: Number(m[i]) });
+    i = j;
+  }
+  return out;
+}
+
+/** Every character from `start` to `end` has the mark (and there's at least one). */
+export function allMarked(lines: Script, start: Pos, end: Pos, bit: number): boolean {
+  let any = false;
+  for (let i = start.line; i <= end.line; i++) {
+    const m = marksOf(lines[i]);
+    const from = i === start.line ? start.offset : 0;
+    const to = i === end.line ? end.offset : m.length;
+    for (let k = from; k < to; k++) {
+      if (!(Number(m[k]) & bit)) return false;
+      any = true;
+    }
+  }
+  return any;
+}
+
+/** Mark the text from `start` to `end` (or, `on` false, unmark it). The same lines if that changes nothing. */
+export function markText(lines: Script, start: Pos, end: Pos, bit: number, on: boolean): Script {
+  let changed = false;
+  const next = lines.map((line, i) => {
+    if (i < start.line || i > end.line) return line;
+    const from = i === start.line ? start.offset : 0;
+    const to = i === end.line ? end.offset : line.text.length;
+    if (from >= to) return line;
+    const m = marksOf(line);
+    let out = m.slice(0, from);
+    for (let k = from; k < to; k++) out += String(on ? Number(m[k]) | bit : Number(m[k]) & ~bit);
+    out += m.slice(to);
+    if (out === m) return line;
+    changed = true;
+    return lineOf(line.type, line.text, out);
+  });
+  return changed ? next : lines;
+}
 
 /** The US Letter page, in characters (tenths of an inch, Courier 12pt) and lines (sixths of an inch). */
 export const PAGE = {
@@ -108,6 +192,31 @@ export function atLeft(lines: Script): Set<number> {
 export const shown = (line: ScriptLine) => (ELEMENT[line.type].caps ? line.text.toUpperCase() : line.text);
 
 export const isBlank = (line: ScriptLine) => line.text.trim() === "";
+
+/** Text and how it's marked, a digit a character. */
+export interface MarkedText {
+  text: string;
+  style: string;
+}
+
+/** A line's text as it's printed (in capitals where the element calls for them, a parenthetical in its brackets), and how that's marked. */
+export function printed(line: ScriptLine): MarkedText {
+  const m = marksOf(line);
+  if (line.type === "parenthetical" && line.text.trim()) {
+    const t = line.text.trim();
+    const lead = line.text.length - line.text.trimStart().length;
+    return { text: inParens(line.text), style: (t.startsWith("(") ? "" : "0") + m.slice(lead, lead + t.length) + (t.endsWith(")") ? "" : "0") };
+  }
+  const text = shown(line);
+  return { text, style: fitted(m, text.length) };
+}
+
+/** Marked text without the spaces at its start (`start`) and end. */
+export function trimMarked(t: MarkedText, start = true): MarkedText {
+  const lead = start ? t.text.length - t.text.trimStart().length : 0;
+  const text = start ? t.text.trim() : t.text.trimEnd();
+  return { text, style: fitted(t.style.slice(lead), text.length) };
+}
 
 /** The script has nothing written in it. */
 export const isEmptyScript = (lines: Script) => lines.every(isBlank);
@@ -217,13 +326,15 @@ export interface Edited {
  * break of their own (copied the same way), take the break with them. Where
  * all of the first line goes, what's left of the last keeps its element.
  */
-export function replace(lines: Script, start: Pos, end: Pos, pieces: string | readonly ScriptLine[]): Edited {
+export function replace(lines: Script, start: Pos, end: Pos, pieces: string | readonly ScriptLine[], mark?: number): Edited {
   const inserted = typeof pieces === "string" ? pieces : (pieces[pieces.length - 1]?.text ?? "");
   if (end.offset === 0 && end.line > start.line && inserted !== "") end = { line: end.line - 1, offset: lines[end.line - 1].text.length };
   const first = lines[start.line];
   const last = lines[end.line];
   const before = first.text.slice(0, start.offset);
   const after = last.text.slice(end.offset);
+  const beforeMarks = marksOf(first).slice(0, start.offset);
+  const afterMarks = marksOf(last).slice(end.offset);
   const head = lines.slice(0, start.line);
   const tail = lines.slice(end.line + 1);
   const startsLine = before.trim() === "";
@@ -231,20 +342,22 @@ export function replace(lines: Script, start: Pos, end: Pos, pieces: string | re
 
   if (typeof pieces === "string" || pieces.length === 1) {
     const text = typeof pieces === "string" ? pieces : pieces[0].text;
+    // Text typed is marked as the text it's typed after, unless it's said how.
+    const marks = typeof pieces === "string" ? String(mark ?? markAt(first, start.offset)).repeat(text.length) : marksOf(pieces[0]);
     const type =
       text === "" && startsLine && end.line > start.line ? last.type : typeof pieces !== "string" && startsLine && endsLine ? pieces[0].type : first.type;
-    const line = { type, text: before + text + after };
+    const line = lineOf(type, before + text + after, beforeMarks + marks + afterMarks);
     const caret = { line: start.line, offset: before.length + text.length };
-    if (start.line === end.line && line.text === first.text && line.type === first.type) return { lines, caret };
+    if (start.line === end.line && line.text === first.text && line.type === first.type && marksOf(line) === marksOf(first)) return { lines, caret };
     return { lines: [...head, line, ...tail], caret };
   }
 
   // An empty first or last piece is only a line break: the line it's in is the one already there.
   const n = pieces.length;
-  const top = { type: startsLine && pieces[0].text !== "" ? pieces[0].type : first.type, text: before + pieces[0].text };
-  const bottom = { type: endsLine && pieces[n - 1].text !== "" ? pieces[n - 1].type : last.type, text: pieces[n - 1].text + after };
+  const top = lineOf(startsLine && pieces[0].text !== "" ? pieces[0].type : first.type, before + pieces[0].text, beforeMarks + marksOf(pieces[0]));
+  const bottom = lineOf(endsLine && pieces[n - 1].text !== "" ? pieces[n - 1].type : last.type, pieces[n - 1].text + after, marksOf(pieces[n - 1]) + afterMarks);
   return {
-    lines: [...head, top, ...pieces.slice(1, n - 1).map((p) => ({ type: p.type, text: p.text })), bottom, ...tail],
+    lines: [...head, top, ...pieces.slice(1, n - 1).map((p) => lineOf(p.type, p.text, p.style)), bottom, ...tail],
     caret: { line: start.line + n - 1, offset: pieces[n - 1].text.length },
   };
 }
@@ -253,10 +366,10 @@ export function replace(lines: Script, start: Pos, end: Pos, pieces: string | re
 export function slice(lines: Script, start: Pos, end: Pos): ScriptLine[] {
   const out: ScriptLine[] = [];
   for (let i = start.line; i <= end.line; i++) {
-    const { type, text } = lines[i];
+    const line = lines[i];
     const from = i === start.line ? start.offset : 0;
-    const to = i === end.line ? end.offset : text.length;
-    out.push({ type, text: text.slice(from, to) });
+    const to = i === end.line ? end.offset : line.text.length;
+    out.push(lineOf(line.type, line.text.slice(from, to), marksOf(line).slice(from, to)));
   }
   return out;
 }
@@ -273,12 +386,14 @@ export function splitLine(lines: Script, at: Pos, same = false): Edited {
   const head = lines.slice(0, at.line);
   const tail = lines.slice(at.line + 1);
   let text = line.text;
+  let marks = marksOf(line);
   let offset = at.offset;
   // In a parenthetical, Enter just before its closing bracket ends it.
   if (line.type === "parenthetical" && text.endsWith(")") && offset === text.length - 1) offset = text.length;
   // Ending a parenthetical typed without its closing bracket closes it.
   if (line.type === "parenthetical" && offset === text.length && text.startsWith("(") && !text.endsWith(")")) {
     text += ")";
+    marks += "0";
     offset = text.length;
   }
 
@@ -288,9 +403,9 @@ export function splitLine(lines: Script, at: Pos, same = false): Edited {
   const atEnd = text.slice(offset).trim() === "";
   const type = same || !atEnd ? line.type : ELEMENT[line.type].next;
   const keptText = atEnd ? text.slice(0, offset).trimEnd() : text.slice(0, offset);
-  const kept = keptText === line.text ? line : { type: line.type, text: keptText };
+  const kept = keptText === line.text ? line : lineOf(line.type, keptText, marks.slice(0, keptText.length));
   return {
-    lines: [...head, kept, { type, text: atEnd ? "" : text.slice(offset) }, ...tail],
+    lines: [...head, kept, atEnd ? { type, text: "" } : lineOf(type, text.slice(offset), marks.slice(offset)), ...tail],
     caret: { line: at.line + 1, offset: 0 },
   };
 }
@@ -310,7 +425,7 @@ export function joinWithPrevious(lines: Script, index: number): Edited | null {
     return { lines: [...lines.slice(0, index), ...lines.slice(index + 1)], caret: { line: index - 1, offset: prev.text.length } };
   }
   return {
-    lines: [...lines.slice(0, index - 1), { type: prev.type, text: prev.text + line.text }, ...lines.slice(index + 1)],
+    lines: [...lines.slice(0, index - 1), lineOf(prev.type, prev.text + line.text, marksOf(prev) + marksOf(line)), ...lines.slice(index + 1)],
     caret: { line: index - 1, offset: prev.text.length },
   };
 }
@@ -324,7 +439,7 @@ export function joinWithNext(lines: Script, index: number): Edited | null {
     return { lines: [...lines.slice(0, index), ...lines.slice(index + 1)], caret: { line: index, offset: 0 } };
   }
   return {
-    lines: [...lines.slice(0, index), { type: line.type, text: line.text + next.text }, ...lines.slice(index + 2)],
+    lines: [...lines.slice(0, index), lineOf(line.type, line.text + next.text, marksOf(line) + marksOf(next)), ...lines.slice(index + 2)],
     caret: { line: index, offset: line.text.length },
   };
 }
@@ -340,14 +455,17 @@ export function setElement(lines: Script, from: number, to: number, type: Elemen
   const next = lines.map((line, i) => {
     if (i < from || i > to || line.type === type) return line;
     let text = line.text;
+    let marks = marksOf(line);
     if (type === "parenthetical" && !text.trimStart().startsWith("(")) {
       text = `(${text})`;
+      marks = `0${marks}0`;
       shift.set(i, 1);
     } else if (line.type === "parenthetical" && /^\(.*\)$/s.test(text)) {
       text = text.slice(1, -1);
+      marks = marks.slice(1, -1);
       shift.set(i, -1);
     }
-    return { type, text };
+    return lineOf(type, text, marks);
   });
   return { lines: next, shift };
 }
@@ -373,7 +491,8 @@ export function readScript(data: unknown): ScriptLine[] {
     const type = ELEMENTS.includes(item.type as ElementType) ? (item.type as ElementType) : "action";
     // One element is one line of text: a line break inside one would make two.
     const text = typeof item.text === "string" ? item.text.replace(/\r\n?|\n/g, " ") : "";
-    lines.push({ type, text });
+    const style = typeof item.style === "string" && /^[0-7]*$/.test(item.style) ? item.style : undefined;
+    lines.push(lineOf(type, text, style));
   }
   return lines.length ? lines : emptyScript();
 }

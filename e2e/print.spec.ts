@@ -35,10 +35,10 @@ test("Ctrl+P goes straight to Chrome's print preview with the beat sheet", async
   await expect(page.locator(".card.selected")).toHaveCount(1);
 });
 
-test("File → Cards → Print beat sheet prints it", async ({ app: page }) => {
+test("the Cards tab's menu → Print beat sheet prints it", async ({ app: page }) => {
   await stubPrint(page);
-  await page.getByRole("button", { name: "File" }).click();
-  const item = page.getByRole("group", { name: "Cards" }).getByRole("menuitem", { name: /^Print beat sheet/ });
+  await page.getByRole("button", { name: "Cards menu" }).click();
+  const item = page.getByRole("menuitem", { name: /^Print beat sheet/ });
   await expect(item).toHaveText("Print beat sheet…Ctrl+P");
   await item.click();
   expect(await prints(page)).toBe(1);

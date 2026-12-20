@@ -3,7 +3,7 @@
 // on Spotify. See SCOPE.md, "Comments" and "Notes".
 
 import type { Block } from "./model";
-import { ELEMENTS, linesToText, type ElementType, type ScriptLine } from "./script";
+import { ELEMENTS, lineOf, linesToText, type ElementType, type ScriptLine } from "./script";
 
 export const textBlock = (text: string): Block => ({ type: "text", text });
 
@@ -31,7 +31,7 @@ export function cleanBody(body: readonly Block[]): Block[] {
       let to = b.lines.length;
       while (from < to && blank(b.lines[from])) from++;
       while (to > from && blank(b.lines[to - 1])) to--;
-      if (from < to) out.push({ type: "script", lines: b.lines.slice(from, to).map((l) => ({ type: l.type, text: l.text })) });
+      if (from < to) out.push({ type: "script", lines: b.lines.slice(from, to).map((l) => lineOf(l.type, l.text, l.style)) });
     } else {
       out.push(b);
     }
@@ -101,11 +101,14 @@ export const isPictureData = (src: string) => PICTURE.test(src);
 /** Lines of script as saved, forgivingly. */
 export function readLines(data: unknown): ScriptLine[] {
   if (!Array.isArray(data)) return [];
-  return data.filter(isObject).map((l) => ({
-    type: ELEMENTS.includes(l.type as ElementType) ? (l.type as ElementType) : "action",
-    // One element is one line of text: a line break inside one would make two.
-    text: str(l.text).replace(/\r\n?|\n/g, " "),
-  }));
+  return data.filter(isObject).map((l) =>
+    lineOf(
+      ELEMENTS.includes(l.type as ElementType) ? (l.type as ElementType) : "action",
+      // One element is one line of text: a line break inside one would make two.
+      str(l.text).replace(/\r\n?|\n/g, " "),
+      typeof l.style === "string" && /^[0-7]*$/.test(l.style) ? l.style : undefined,
+    ),
+  );
 }
 
 /** A body as saved, forgivingly: whatever isn't a block it knows is left out. */

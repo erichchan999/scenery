@@ -113,6 +113,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* File menu */
 .file-menu { position: relative; }
+/* A tab's own menu (Script, Cards), at the start of its toolbar. */
+.tab-menu { position: relative; }
+.script-toolbar .tab-menu { margin-right: -6px; }
+.tab-menu-button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; font-size: 13px; font-weight: 600; border-radius: 5px; }
+.tab-menu-button:hover, .tab-menu-button[aria-expanded="true"] { background: var(--hover-strong); }
+.pane-head .tab-menu-button { height: 22px; font-size: 12px; color: var(--muted); }
+.pane-head .tab-menu-button:hover, .pane-head .tab-menu-button[aria-expanded="true"] { color: var(--text); }
+.pane-head .tab-menu .menu { left: auto; right: 0; }
 .file-menu-button { height: 28px; padding: 0 10px; color: var(--muted); }
 .file-menu-button:hover, .file-menu-button[aria-expanded="true"] { color: var(--text); background: var(--hover-strong); }
 .menu {
@@ -244,16 +252,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ---------- Timeline ---------- */
 .timeline { overflow: auto; background: var(--panel); padding: 8px 16px 18px; }
 .pane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-.pane-actions { display: flex; gap: 6px; }
+.pane-actions { display: flex; align-items: center; gap: 6px; }
 .pane-actions button { white-space: nowrap; }
-.pane-actions button {
+.pane-actions > button:not(.help-button) {
   height: 26px;
   padding: 0 10px;
   font-size: 12px;
   color: var(--muted);
   border: 1px solid var(--line);
 }
-.pane-actions button:hover { color: var(--text); border-color: var(--line-hover); }
+.pane-actions > button:not(.help-button):hover { color: var(--text); border-color: var(--line-hover); }
 .flow { display: flex; flex-wrap: wrap; gap: var(--tl-gap); align-items: flex-start; }
 /* Zoom (--tl-zoom, set on the pane): each scene takes its zoomed size in the
    rows, and its card is laid out at full size and scaled to fill that,
@@ -753,6 +761,32 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* Its bold and italic, for text marked so (Latin only: anything else is drawn bold or slanted from the plain). */
+@font-face {
+  font-family: "Courier Prime";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Courier Prime";
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/courier-prime/files/courier-prime-latin-400-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Courier Prime";
+  font-style: italic;
+  font-weight: 700;
+  font-display: block;
+  src: url("@fontsource/courier-prime/files/courier-prime-latin-700-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 .script-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .script-toolbar {
   /* Narrow (side by side), its parts say less: see below. */
@@ -767,6 +801,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   border-bottom: 1px solid var(--line);
 }
 .script-toolbar .elements { display: flex; flex-wrap: wrap; gap: 2px; }
+.script-toolbar .elements button:disabled { opacity: 0.45; cursor: default; }
+/* The padlock on a locked draft's name. */
+.lock-icon { flex: none; color: var(--muted); }
 .script-toolbar .elements button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .el-icon { flex: none; }
 .script-toolbar .elements button:hover { color: var(--text); background: var(--hover); }
@@ -820,6 +857,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .script-holder { position: relative; }
 .script-text { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--page-text); }
 .script-text .ln { position: relative; min-height: 1em; }
+/* Bold, italic and underlined text in the script (Ctrl+B, Ctrl+I, Ctrl+U), wherever it's shown or printed. */
+.mark-b { font-weight: 700; }
+.mark-i { font-style: italic; }
+.mark-u { text-decoration: underline; text-decoration-skip-ink: none; }
 .script-text .ln + .ln { margin-top: 1em; }
 /* Two blank lines before a scene heading or a shot (see spaceBefore in script.ts). */
 .script-text .ln + .ln:is([data-type="scene"], [data-type="shot"]) { margin-top: 2em; }
@@ -885,15 +926,41 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 @container (max-width: 1200px) {
   .margin-button .long { display: none; }
   .draft-name { max-width: 120px; }
+  /* Room for the Script menu and the ?: a little less between things, and the page count without "Page". */
+  .script-view { gap: 8px; }
+  .script-toolbar .elements button { padding: 0 7px; }
+  .script-pages .long { display: none; }
 }
 
 /* The page, with the notes' margin left of it and the comments' right of it: together in the middle. */
 .script-spread { position: relative; display: flex; align-items: flex-start; justify-content: center; width: max-content; min-width: 100%; }
-.script-spread > .script-sheet { flex: none; margin: 0; }
-.note-margin { position: relative; flex: none; width: 280px; margin-right: 28px; }
-.comment-margin { position: relative; flex: none; width: 300px; margin-left: 20px; }
-.view.split .note-margin { width: 220px; margin-right: 16px; }
-.view.split .comment-margin { width: 240px; margin-left: 12px; }
+.script-spread > .script-column { flex: none; display: flex; flex-direction: column; }
+.script-column > .script-sheet { margin: 0; }
+/* The title page, before page 1: as it prints. A click changes it. */
+.screen-title-page {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 85ch;
+  height: 66em;
+  margin: 0 0 0.75em;
+  padding: 0;
+  font: calc(12pt * var(--script-zoom, 1)) / 1 var(--font-script);
+  color: var(--page-text);
+  text-align: left;
+  background: var(--page);
+  border-radius: 0;
+  box-shadow: var(--page-shadow);
+  cursor: pointer;
+}
+.screen-title-page:hover { box-shadow: var(--page-shadow), 0 0 0 2px var(--accent); }
+.screen-title-page > div { position: absolute; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screen-title-page .title-middle { left: 15ch; width: 60ch; text-align: center; }
+.screen-title-page .title-contact { left: 15ch; bottom: 6em; max-width: 35ch; }
+.screen-title-page .title-draft { right: 10ch; bottom: 6em; max-width: 25ch; text-align: right; }
+/* Right of the page: the notes, and the comments around them. */
+.side-margin { position: relative; flex: none; width: 300px; margin-left: 28px; }
+.view.split .side-margin { width: 240px; margin-left: 16px; }
 .comment-card, .note-card {
   position: absolute;
   top: 0;
@@ -912,6 +979,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   transition: top 0.12s ease-out;
 }
 :is(.comment-card, .note-card).active { z-index: 1; border-color: var(--line-stronger); box-shadow: var(--shadow-pop); }
+/* A card's ⋯ menu open: over the cards below it. */
+:is(.comment-card, .note-card):has(.more-menu) { z-index: 2; }
 /* Resolved: green, and said so, so it can't be taken for one still open. */
 .comment-card.resolved { background-image: linear-gradient(var(--resolved-tint), var(--resolved-tint)); border-color: var(--resolved-line); }
 .comment-card.resolved::before { content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 4px; border-radius: 8px 0 0 8px; background: var(--resolved); }
@@ -920,7 +989,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .note-card { border-top: 3px solid var(--note); }
 .note-card.active { border-top-color: var(--note); }
 .note-head { display: flex; align-items: center; gap: 6px; min-height: 26px; color: var(--note-text); font-size: 12px; }
-.note-on { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.note-gap { flex: 1; }
 .note-comments { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; color: var(--muted); font-size: 12px; border-radius: 11px; }
 .note-comments:hover { color: var(--text); background: var(--hover-strong); }
 .note-card.commented { border-color: var(--line-stronger); }
@@ -954,7 +1023,18 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* What a comment, reply or note says: text, script, pictures, a song. */
 .body-view { display: flex; flex-direction: column; gap: 6px; }
 .body-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.body-editor { display: flex; flex-direction: column; gap: 6px; }
+/* Being written: one box of text, with what's put in (script, a picture, a song) set in it where the caret was, and the buttons to put them in along its foot. */
+.body-editor { display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; cursor: text; }
+.body-editor:focus-within { border-color: var(--accent); }
+.body-editor > .comment-input { border: 0; border-radius: 6px; background: transparent; }
+.body-editor > .comment-input.gap:not(:focus) { height: 4px !important; padding: 0; }
+.body-editor > .body-embed { margin: 2px 8px; cursor: auto; }
+.body-editor > .body-embed:first-child { margin-top: 8px; }
+.body-embed.armed { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.body-editor > .block-add { gap: 0; padding: 2px 4px; border-top: 1px solid var(--line); cursor: default; }
+.body-editor > .block-add button { justify-content: center; width: 28px; height: 26px; padding: 0; }
+.body-editor .block-removable > .block-remove { opacity: 0; }
+.body-editor .block-removable:hover > .block-remove, .body-editor .block-removable:focus-within > .block-remove, .body-editor .armed > .block-remove { opacity: 1; }
 .block-script { position: relative; display: flex; flex-direction: column; gap: 3px; }
 .block-copy { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; color: var(--muted); font-size: 11.5px; background: var(--page); border: 1px solid var(--line); border-radius: 4px; opacity: 0; }
 .block-script:hover .block-copy, .block-copy:focus-visible, .block-copy:has(span) { opacity: 1; }
@@ -971,7 +1051,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .block-add { display: flex; flex-wrap: wrap; gap: 2px; }
 .block-add button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; color: var(--muted); font-size: 12px; border-radius: 5px; }
 .block-add button:hover, .block-add button[aria-pressed="true"] { color: var(--text); background: var(--hover-strong); }
-.spotify-ask { display: flex; flex-wrap: wrap; gap: 6px; }
+.spotify-ask { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px; cursor: auto; }
 .spotify-ask input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; outline: none; }
 .spotify-ask input:focus { border-color: var(--accent); }
 .spotify-ask input[aria-invalid="true"] { border-color: var(--red); }
@@ -985,10 +1065,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .selection-actions { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: var(--raised); border: 1px solid var(--raised-line); border-radius: 8px; box-shadow: var(--shadow-pop); }
 .selection-actions button { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); }
 .selection-actions button:hover { color: var(--text); background: var(--raised-hover); }
-/* A note on the element the pointer's over, just left of it. */
-.element-note { position: absolute; z-index: 4; display: grid; place-items: center; width: 22px; height: 22px; color: var(--page-muted); border-radius: 5px; }
-.element-note:hover { color: var(--note); background: var(--hover-strong); }
-.element-note[hidden] { display: none; }
 /* From what each note's on to its card. */
 .note-lines { position: absolute; top: 0; left: 0; z-index: 2; overflow: visible; pointer-events: none; }
 .note-line path { fill: none; stroke: var(--note-line); stroke-width: 2.2; stroke-dasharray: 0.01 5; stroke-linecap: round; }
@@ -1002,6 +1078,18 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 ::highlight(scenery-resolved) { background-color: var(--mark-resolved); }
 ::highlight(scenery-comment) { background-color: var(--mark); }
 ::highlight(scenery-comment-active) { background-color: var(--mark-active); }
+/* Text found (Ctrl+F): every place, and the one being looked at. Over the other marks. */
+::highlight(scenery-find) { background-color: var(--mark-find); }
+::highlight(scenery-find-current) { background-color: var(--mark-find-current); }
+
+/* Ctrl+F: under the toolbar, on the right. */
+.find-bar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.find-input { width: min(280px, 50%); height: 28px; padding: 0 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; }
+.find-input:focus { outline: none; border-color: var(--accent); }
+.find-count { min-width: 64px; padding: 0 4px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.find-bar button { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); border-radius: 6px; }
+.find-bar button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.find-bar button:disabled { opacity: 0.4; }
 
 /* A few lines of script in a card: being written, or read (and copied). */
 .snippet { max-height: 320px; overflow: auto; padding: 8px 10px; font: 12px / 1.3 var(--font-script); color: var(--page-text); background: var(--page); border: 1px solid var(--line-strong); border-radius: 6px; }

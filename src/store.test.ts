@@ -56,6 +56,7 @@ import {
   startEditing,
   stopEditing,
   tab,
+  toggleLock,
   toggleSideBySide,
   undo,
 } from "./store";
@@ -510,8 +511,8 @@ describe("comments", () => {
     expect(board.value.deleted).toEqual([]);
   });
 
-  it("are shown, resolved ones too, to begin with; hidden, none is picked out or being written", () => {
-    expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, true, true]);
+  it("are shown, but not resolved ones, to begin with; hidden, none is picked out or being written", () => {
+    expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, false, true]);
     const k = addComment({ from: at(1, 0), to: at(1, 4) }, textBody("Hm"));
     expect(activeComment.value).toBe(k);
     setShown({ comments: false });
@@ -520,7 +521,7 @@ describe("comments", () => {
     setShown({ notes: false });
     expect(composer.value).toBeNull();
     setShown({ comments: true, notes: true });
-    expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, true, true]);
+    expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, false, true]);
   });
 
   it("imported from another copy of the same draft, in one step that Ctrl+Z takes back", () => {
@@ -590,6 +591,29 @@ describe("notes", () => {
     ]);
     undo();
     expect(notes()[0]).toMatchObject({ from: at(1, 0), to: at(1, 20) });
+  });
+
+  it("a locked draft's script, title page and notes stay as they are; comments can still be added; unlocking, it can be changed again, and undo takes back the lock", () => {
+    const n = addNote(at(1, 0), at(1, 20), true, textBody("Hopper."))!;
+    toggleLock();
+    expect(currentDraft().locked).toBe(true);
+    const before = currentDraft();
+    editScript([line("Changed.")], caretAt(0, 0), caretAt(0, 8));
+    expect(currentDraft().script).toBe(before.script);
+    expect(addNote(at(1, 0), at(1, 4), false, textBody("No."))).toBeNull();
+    editNote(n, textBody("Changed."));
+    deleteNote(n);
+    expect(currentDraft().notes).toBe(before.notes);
+    expect(addComment({ from: at(1, 0), to: at(1, 4) }, textBody("Still fine."))).not.toBeNull();
+    expect(currentDraft().comments).toHaveLength(1);
+
+    toggleLock();
+    expect("locked" in currentDraft()).toBe(false);
+    editScript([line("Changed.")], caretAt(0, 0), caretAt(0, 8));
+    expect(currentDraft().script).toEqual([line("Changed.")]);
+    undo();
+    undo();
+    expect(currentDraft().locked).toBe(true);
   });
 
   it("deleted while a comment on it is being written: that comment's put away, with nothing left for it to be on", () => {

@@ -1,11 +1,11 @@
 import { signal } from "@preact/signals";
-import type { Board } from "./model";
+import type { Board, Tab } from "./model";
 import type { DraftImport } from "./importDraft";
 
-/** The mouse and keyboard help sheet. */
-export const helpOpen = signal(false);
+/** The mouse and keyboard help sheet: the help for which tab. */
+export const helpOpen = signal<Tab | null>(null);
 
-/** File → Script → Title page. */
+/** The Script tab's menu → Title page. */
 export const titlePageOpen = signal(false);
 
 /** The Script tab's drafts menu → Rename draft. */
@@ -29,7 +29,7 @@ export const pictureOpen = signal<{ src: string; alt: string } | null>(null);
 
 /** While a dialog is open, the board's own keys and clipboard are off. */
 export const dialogOpen = () =>
-  helpOpen.value || titlePageOpen.value || renameDraftOpen.value || importOffer.value !== null || compareOpen.value !== null || pictureOpen.value !== null;
+  helpOpen.value !== null || titlePageOpen.value || renameDraftOpen.value || importOffer.value !== null || compareOpen.value !== null || pictureOpen.value !== null;
 
 /** The board's title is being retyped in the top bar (after a click on it, or straight after New board). */
 export const titleEditing = signal(false);

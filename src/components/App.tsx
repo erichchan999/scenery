@@ -43,9 +43,10 @@ import { ImportDraftDialog } from "./ImportDraftDialog";
 import { CompareDrafts } from "./Compare";
 import { PictureViewer } from "./Body";
 import { startComposing } from "./margins";
-import { HelpButton, HelpDialog } from "./HelpDialog";
+import { HelpDialog } from "./HelpDialog";
 import { ThemeToggle } from "./ThemeToggle";
 import { TitlePageDialog } from "./TitlePageDialog";
+import { openFind } from "./FindBar";
 import { commentKey, elementKey, isTextField, shortcutKey } from "../dom";
 
 /** Rename the board to what's typed in its title field, if that's open. */
@@ -105,6 +106,13 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
 
+  // Finding text in the script, from anywhere on its tab (even in the script, or a field).
+  if (mod && !e.altKey && !e.shiftKey && key === "f" && tab.value === "script") {
+    e.preventDefault();
+    openFind();
+    return;
+  }
+
   if (isTextField(e.target)) return; // text fields (and the script) have their own undo, Delete, Enter
   if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return; // pressing a focused button
 
@@ -137,7 +145,7 @@ function onKeyDown(e: KeyboardEvent) {
       openAddMenu(at, area);
     }
   } else if (e.key === "?") {
-    helpOpen.value = true;
+    helpOpen.value = "cards";
   } else if (e.key === "Escape") {
     clearSelection();
   } else if (e.key === "Enter" && selection.value.size === 1) {
@@ -167,7 +175,7 @@ function scriptKey(e: KeyboardEvent) {
     e.preventDefault();
     startComposing(commentKey(e)!);
   } else if (e.key === "?") {
-    helpOpen.value = true;
+    helpOpen.value = "script";
   }
 }
 
@@ -221,7 +229,6 @@ export function App() {
         <SaveStatus />
         <AutoSaveToggle />
         <ThemeToggle />
-        <HelpButton />
       </header>
       <FileBanner />
       {/* A tab bar over each side. The pages are always in the same order here, whichever side
@@ -254,7 +261,7 @@ export function App() {
           <AddMenu />
         </>
       )}
-      {helpOpen.value && <HelpDialog />}
+      {helpOpen.value !== null && <HelpDialog />}
       {titlePageOpen.value && <TitlePageDialog />}
       {renameDraftOpen.value && <RenameDraftDialog />}
       {importOffer.value && <ImportDraftDialog />}

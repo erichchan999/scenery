@@ -3,7 +3,7 @@
 // that back). Or drop the file onto the script's page.
 
 import { batch } from "@preact/signals";
-import { board, changeDraft, currentDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
+import { LOCKED, board, changeDraft, currentDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";
 import { UNTITLED, hasTitlePage } from "./model";
 import { caretAt, isEmptyScript } from "./script";
@@ -64,6 +64,10 @@ const baseName = (name: string) => name.replace(/\.[^.]+$/, "").trim();
 function putInScript(imported: Imported, name: string) {
   const b = board.value;
   const draft = currentDraft(b);
+  if (draft.locked) {
+    notice.value = LOCKED;
+    return;
+  }
   const others = b.drafts.length > 1;
   if (!isEmptyScript(draft.script) && !confirm(`Replace ${others ? `“${draft.name}”` : "the script"} with “${name}”? Ctrl+Z undoes it.`)) return;
   // The file's own name, where it's the same title, for its capitals ("Big Fish" rather than "BIG FISH").

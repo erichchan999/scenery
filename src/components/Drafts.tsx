@@ -2,7 +2,7 @@
 // to the next, and making, renaming and deleting them. See SCOPE.md, "Drafts".
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, currentDraft, deleteDraft, draftId, newDraft, renameDraft, showDraft, stepDraft } from "../store";
+import { board, currentDraft, deleteDraft, draftId, newDraft, renameDraft, showDraft, stepDraft, toggleLock } from "../store";
 import { draftIndex } from "../drafts";
 import { compareOpen, renameDraftOpen } from "../dialogs";
 import { importDraft } from "../importDraftFile";
@@ -70,6 +70,7 @@ export function DraftSwitcher() {
         ‹
       </button>
       <button type="button" class="draft-name" aria-haspopup="menu" aria-expanded={open} title="Drafts" onMouseDown={keep} onClick={() => setOpen(!open)}>
+        {d.locked && <LockIcon />}
         <span class="draft-label">{d.name}</span>
         <span class="draft-caret" aria-hidden="true">
           ▾
@@ -101,6 +102,9 @@ export function DraftSwitcher() {
           <button type="button" role="menuitem" onClick={run(importDraft)} title="Drafts from another copy of this project: one that's the same as a draft here brings only its new notes and comments">
             <span>Import draft…</span>
           </button>
+          <button type="button" role="menuitem" onClick={run(() => (renameDraftOpen.value = true))}>
+            <span>Rename draft…</span>
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -110,8 +114,20 @@ export function DraftSwitcher() {
           >
             <span>Compare drafts…</span>
           </button>
-          <button type="button" role="menuitem" onClick={run(() => (renameDraftOpen.value = true))}>
-            <span>Rename draft…</span>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!!d.locked}
+            title={d.locked ? "Let its script, title page and notes be changed again" : "Keep its script, title page and notes as they are: it can still be commented on"}
+            onMouseDown={keep}
+            onClick={run(toggleLock)}
+          >
+            <span>
+              <span class="check" aria-hidden="true">
+                {d.locked ? "✓" : ""}
+              </span>
+              Lock draft
+            </span>
           </button>
           <button type="button" role="menuitem" disabled={b.drafts.length <= 1} onClick={run(deleteCurrentDraft)}>
             <span>Delete draft…</span>
@@ -119,6 +135,17 @@ export function DraftSwitcher() {
         </div>
       )}
     </div>
+  );
+}
+
+/** A padlock: the draft is locked. */
+export function LockIcon() {
+  return (
+    <svg class="lock-icon" viewBox="0 0 16 16" width="13" height="13" aria-label="Locked" role="img">
+      <title>Locked: only comments can be added</title>
+      <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.6" />
+    </svg>
   );
 }
 

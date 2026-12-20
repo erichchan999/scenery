@@ -2,7 +2,23 @@
 // open: Final Draft (.fdx), the industry's own, and Fountain (.fountain),
 // the open plain-text one. See SCOPE.md, "Print and export".
 
-import { CONTINUED, PAGE, atLeft, continuedLines, inParens, isBlank, shown, type ScriptLine, type Script } from "./script";
+import {
+  BOLD,
+  CONTINUED,
+  ITALIC,
+  PAGE,
+  UNDERLINE,
+  atLeft,
+  continuedLines,
+  isBlank,
+  printed,
+  runsOf,
+  shown,
+  trimMarked,
+  type MarkedText,
+  type ScriptLine,
+  type Script,
+} from "./script";
 import { DEFAULT_CREDIT, hasTitlePage, type TitlePage } from "./model";
 import { TITLE_ROW, fieldLines, titlePageText } from "./titlePage";
 
@@ -10,7 +26,12 @@ import { TITLE_ROW, fieldLines, titlePageText } from "./titlePage";
 export interface Front {
   title: string;
   page: TitlePage;
+  /** Put in even with nothing on it but the title (as the Script tab shows it). */
+  always?: boolean;
 }
+
+/** There's a title page to write. */
+export const withFront = (front: Front | undefined): front is Front => !!front && (!!front.always || hasTitlePage(front.page));
 
 // ---------- Final Draft ----------
 
@@ -32,6 +53,9 @@ const xml = (text: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+
+/** How Final Draft names a mark: "Bold+Underline". */
+const fdxStyle = (mark: number) => [mark & BOLD ? "Bold" : "", mark & ITALIC ? "Italic" : "", mark & UNDERLINE ? "Underline" : ""].filter(Boolean).join("+");
 
 /** The rows of the page above the text: its 1in top margin. */
 const TOP_MARGIN = 6;
@@ -76,9 +100,11 @@ export function toFdx(lines: Script, front?: Front): string {
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => !isBlank(l))
     .map(({ l, i }) => {
-      const text = l.type === "parenthetical" ? inParens(l.text) : shown(l).trim();
+      const t = trimMarked(printed(l));
+      // Bold, italic and underlined runs, each a Text of its own.
+      const runs = runsOf(t.text, t.style).map((r) => `      <Text${r.mark ? ` Style="${fdxStyle(r.mark)}"` : ""}>${xml(r.text)}</Text>`);
       // A transition at the left margin as a General paragraph, which Final Draft puts there.
-      return `    <Paragraph Type="${left.has(i) ? "General" : FDX_TYPE[l.type]}">\n      <Text>${xml(text)}</Text>\n    </Paragraph>`;
+      return `    <Paragraph Type="${left.has(i) ? "General" : FDX_TYPE[l.type]}">\n${runs.join("\n")}\n    </Paragraph>`;
     });
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>',
@@ -86,7 +112,7 @@ export function toFdx(lines: Script, front?: Front): string {
     "  <Content>",
     ...paragraphs,
     "  </Content>",
-    ...(front && hasTitlePage(front.page) ? fdxTitlePage(front) : []),
+    ...(withFront(front) ? fdxTitlePage(front) : []),
     "</FinalDraft>",
     "",
   ].join("\n");
@@ -102,6 +128,21 @@ const TITLE_KEY = /^(?:title|credit|authors?|source|notes|draft date|date|contac
 
 /** `*` and `_` mark emphasis in Fountain: written as themselves. */
 const escapeMarkup = (text: string) => text.replace(/([*_\\])/g, "\\$1");
+
+/** Text with its bold (**), italic (*) and underlined (_) runs marked as Fountain marks them, and everything else escaped. */
+function fountainMarked(t: MarkedText): string {
+  return runsOf(t.text, t.style)
+    .map((r) => {
+      const core = r.text.trim();
+      if (!r.mark || !core) return escapeMarkup(r.text);
+      const lead = r.text.slice(0, r.text.length - r.text.trimStart().length);
+      const trail = r.text.slice(r.text.trimEnd().length);
+      const stars = "*".repeat((r.mark & BOLD ? 2 : 0) + (r.mark & ITALIC ? 1 : 0));
+      const under = r.mark & UNDERLINE ? "_" : "";
+      return `${lead}${under}${stars}${escapeMarkup(core)}${stars}${under}${trail}`;
+    })
+    .join("");
+}
 
 const hasLetters = (t: string) => /\p{L}/u.test(t);
 const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
@@ -140,7 +181,7 @@ function fountainTitlePage({ title, page }: Front): string {
  * in, as they print.
  */
 export function toFountain(lines: Script, front?: Front): string {
-  const titled = !!front && hasTitlePage(front.page);
+  const titled = withFront(front);
   const continued = continuedLines(lines);
   const left = atLeft(lines);
   const blocks: string[] = [];
@@ -152,9 +193,9 @@ export function toFountain(lines: Script, front?: Front): string {
     speech = null;
     lastInSpeech = null;
   };
-  const action = (text: string) => {
+  const action = (t: MarkedText) => {
     end();
-    blocks.push(needsActionMark(text, blocks.length === 0 && !titled) ? `!${escapeMarkup(text)}` : escapeMarkup(text));
+    blocks.push(needsActionMark(t.text, blocks.length === 0 && !titled) ? `!${fountainMarked(t)}` : fountainMarked(t));
   };
 
   lines.forEach((line, i) => {
@@ -168,15 +209,15 @@ export function toFountain(lines: Script, front?: Front): string {
         break;
       }
       case "action":
-        action(shown(line).trimEnd());
+        action(trimMarked(printed(line), false));
         break;
       case "shot":
-        action(text);
+        action(trimMarked(printed(line)));
         break;
       case "transition":
         // At the left margin as action (Fountain's transitions are at the right).
         if (left.has(i)) {
-          action(text);
+          action(trimMarked(printed(line)));
           break;
         }
         end();
@@ -196,15 +237,15 @@ export function toFountain(lines: Script, front?: Front): string {
       case "dialogue": {
         if (!speech) {
           // No one to say it: it's written as action.
-          action(line.type === "parenthetical" ? inParens(line.text) : text);
+          action(trimMarked(printed(line)));
           break;
         }
         const s: string[] = speech;
-        if (line.type === "parenthetical") s.push(inParens(line.text));
+        if (line.type === "parenthetical") s.push(fountainMarked(printed(line)));
         else {
           // A second paragraph of dialogue: Fountain keeps it in the speech with a line of two spaces.
           if (lastInSpeech === "dialogue") s.push("  ");
-          s.push(escapeMarkup(text));
+          s.push(fountainMarked(trimMarked(printed(line))));
         }
         lastInSpeech = line.type;
         break;

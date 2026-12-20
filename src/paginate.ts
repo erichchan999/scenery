@@ -18,9 +18,9 @@ import {
   PAGE,
   atLeft,
   continuedLines,
-  inParens,
   isBlank,
-  shown,
+  printed,
+  trimMarked,
   spaceBefore,
   type ElementType,
   type Script,
@@ -71,6 +71,8 @@ export interface PrintRow {
   kind: RowKind;
   text: string;
   line: number;
+  /** How its text is marked (bold, italic, underline: see ScriptLine.style), if any of it is. */
+  style?: string;
 }
 
 export interface Page {
@@ -88,6 +90,8 @@ interface Block {
   place: ElementType;
   /** As printed. */
   text: string;
+  /** How that's marked, a digit a character. */
+  marks: string;
   rows: WrappedRow[];
   before: number;
 }
@@ -101,8 +105,13 @@ interface Part {
 
 const whole = (block: Block): Part => ({ block, offset: 0, rows: block.rows });
 
-/** The block's rows as printed lines. */
-const asPrinted = (b: Block, rows: WrappedRow[], kind: RowKind = b.place): PrintRow[] => rows.map((r) => ({ kind, text: r.text, line: b.line }));
+/** The block's rows as printed lines; `offset`: where in its text the part they're wrapped from starts. */
+const asPrinted = (b: Block, rows: WrappedRow[], offset = 0, kind: RowKind = b.place): PrintRow[] =>
+  rows.map((r) => {
+    const style = b.marks.slice(offset + r.at, offset + r.at + r.text.length);
+    return /[1-7]/.test(style) ? { kind, text: r.text, line: b.line, style } : { kind, text: r.text, line: b.line };
+  });
+
 
 /** Where in the line as typed a character of the block's text is (a parenthetical gains its bracket, and loses spaces before it). */
 function typedAt(b: Block, offset: number): number {
@@ -139,10 +148,11 @@ export function paginate(lines: Script): Page[] {
   let previous: ElementType | null = null;
   lines.forEach((line, i) => {
     if (isBlank(line)) return;
-    let text = line.type === "parenthetical" ? inParens(line.text) : shown(line).trimEnd();
+    const p = line.type === "parenthetical" ? printed(line) : trimMarked(printed(line), false);
+    let text = p.text;
     if (line.type === "character" && continued.has(i)) text += ` ${CONTINUED}`;
     const place = left.has(i) ? "action" : line.type;
-    blocks.push({ line: i, source: line.text, type: line.type, place, text, rows: wrap(text, ELEMENT[place].width), before: spaceBefore(line.type, previous) });
+    blocks.push({ line: i, source: line.text, type: line.type, place, text, marks: p.style, rows: wrap(text, ELEMENT[place].width), before: spaceBefore(line.type, previous) });
     previous = line.type;
   });
 
@@ -164,7 +174,7 @@ export function paginate(lines: Script): Page[] {
     page.rows.push(...rows);
   }
   const putPart = (p: Part, before = p.block.before, rows = p.rows) =>
-    put(p.block, asPrinted(p.block, rows), { line: p.block.line, at: typedAt(p.block, p.offset) }, before);
+    put(p.block, asPrinted(p.block, rows, p.offset), { line: p.block.line, at: typedAt(p.block, p.offset) }, before);
 
   /** Rows the next thing needs on this page to start here. */
   function startOf(index: number): number {
@@ -257,7 +267,7 @@ export function paginate(lines: Script): Page[] {
               newPage();
               page.start = { line: p.block.line, at: typedAt(p.block, p.offset + r.at) };
             }
-            page.rows.push(...asPrinted(p.block, p.rows.slice(n, n + 1)));
+            page.rows.push(...asPrinted(p.block, p.rows.slice(n, n + 1), p.offset));
           });
         }
         return;
@@ -277,7 +287,7 @@ export function paginate(lines: Script): Page[] {
       else page.rows.push(...name);
       parts.slice(0, best.index).forEach((p) => putPart(p, 0));
       const split = parts[best.index];
-      page.rows.push(...asPrinted(split.block, best.here), { kind: "more", text: "(MORE)", line: split.block.line });
+      page.rows.push(...asPrinted(split.block, best.here, split.offset), { kind: "more", text: "(MORE)", line: split.block.line });
       newPage();
       const resume = best.next[0];
       page.start = { line: resume.block.line, at: typedAt(resume.block, resume.offset) };

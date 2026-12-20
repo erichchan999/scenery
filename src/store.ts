@@ -270,7 +270,7 @@ function applyList<T extends { id: string }>(current: readonly T[], from: readon
 /** A draft as it is now, with what changed in it from `from` to `to`. A change to its text counts as one made here. */
 function applyDraft(current: Draft, from: Draft, to: Draft): Draft {
   let d = current;
-  for (const k of ["name", "script", "titlePage"] as const) if (from[k] !== to[k] && d[k] !== to[k]) d = { ...d, [k]: to[k] };
+  for (const k of ["name", "script", "titlePage", "locked"] as const) if (from[k] !== to[k] && d[k] !== to[k]) d = { ...d, [k]: to[k] };
   const notes = applyList(d.notes, from.notes, to.notes, (_now, _from, t) => t);
   if (notes !== d.notes) d = { ...d, notes };
   const comments = applyList(d.comments, from.comments, to.comments, (_now, _from, t) => t);
@@ -425,7 +425,7 @@ function edited(old: Draft, next: Draft): Draft {
 export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel | null, key?: string) {
   const previous = board.value;
   const d = currentDraft(previous);
-  if (lines === d.script) return;
+  if (lines === d.script || d.locked) return;
   const near = selBefore ? flatOffset(d.script, ordered(selBefore)[0]) : undefined;
   const c = changeBetween(d.script, lines, near);
   const next = updateDraft(previous, d.id, (x) =>
@@ -453,6 +453,7 @@ export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel |
  * changes the rest of the project in the same step (the title, say).
  */
 export function changeDraft(fn: (d: Draft) => Draft, also?: (b: Board) => Board) {
+  if (isLocked()) return;
   change((b) => {
     const next = updateDraft(b, currentDraft(b).id, (d) => edited(d, fn(d)));
     return also ? also(next) : next;
@@ -460,6 +461,24 @@ export function changeDraft(fn: (d: Draft) => Draft, also?: (b: Board) => Board)
 }
 
 // ---------- Drafts ----------
+
+/** The draft being worked on is locked: its script, title page and notes can't be changed (see Draft.locked). */
+export const isLocked = (b: Board = board.value) => currentDraft(b).locked === true;
+
+/** What's said when something would change a locked draft. */
+export const LOCKED = "This draft is locked. Unlock it in the drafts menu to change it.";
+
+/** Lock the draft being worked on, or unlock it: a step in its history. */
+export function toggleLock() {
+  const flip = (d: Draft): Draft => {
+    if (!d.locked) return { ...d, locked: true };
+    const { locked: _, ...rest } = d;
+    return rest;
+  };
+  change((b) => updateDraft(b, currentDraft(b).id, flip), "script");
+  // Locked, nothing's being picked for a line or typed into a note.
+  if (isLocked() && composer.peek()?.kind === "note") composer.value = null;
+}
 
 /** Where the caret was left in each draft, to put it back there. */
 const draftSels = new Map<string, Sel | null>();
@@ -649,7 +668,7 @@ export function deleteReply(id: string, rid: string) {
 /** Write a note on part of the draft being worked on (`element`: on the whole element `from` is in); it's picked out. Null if it says nothing. */
 export function addNote(from: Pos, to: Pos, element: boolean, body: readonly Block[]): string | null {
   const said = cleanBody(body);
-  if (said.length === 0) return null;
+  if (said.length === 0 || isLocked()) return null;
   const id = randomId("n_");
   const at = now();
   const by = me();
@@ -667,12 +686,13 @@ export function addNote(from: Pos, to: Pos, element: boolean, body: readonly Blo
 /** Change what a note says (it can't say nothing). */
 export function editNote(id: string, body: readonly Block[]) {
   const said = cleanBody(body);
-  if (said.length === 0) return;
+  if (said.length === 0 || isLocked()) return;
   changeDraftNotes((d) => updateNote(d, id, (n) => (sameBody(n.body, said) ? n : { ...n, body: said, changed: now() })));
 }
 
 /** Delete a note, and the comments on it; remembered as deleted, so importing a draft doesn't bring them back. */
 export function deleteNote(id: string) {
+  if (isLocked()) return;
   change((b) => {
     const d = currentDraft(b);
     if (!d.notes.some((n) => n.id === id)) return b;
@@ -691,21 +711,24 @@ export function deleteNote(id: string) {
 
 /**
  * What's shown beside the page: the comments (and their marks on the text),
- * those resolved too, and the notes. All on to begin with; remembered in
- * this browser.
+ * those resolved too, and the notes. All but the resolved ones on to begin
+ * with; remembered in this browser.
  */
 export interface Shown {
   comments: boolean;
   resolved: boolean;
   notes: boolean;
 }
-const SHOW_KEY = "scenery.margins";
+const SHOW_KEY = "scenery.margins.2";
+/** Kept from when Show resolved was on to begin with (and saved so with the rest): read for the rest. */
+const OLD_SHOW_KEY = "scenery.margins";
 function readShow(): Shown {
   try {
-    const v = JSON.parse(localStorage.getItem(SHOW_KEY) ?? "null") as Partial<Record<keyof Shown, unknown>> | null;
-    return { comments: v?.comments !== false, resolved: v?.resolved !== false, notes: v?.notes !== false };
+    const now = localStorage.getItem(SHOW_KEY);
+    const v = JSON.parse(now ?? localStorage.getItem(OLD_SHOW_KEY) ?? "null") as Partial<Record<keyof Shown, unknown>> | null;
+    return { comments: v?.comments !== false, resolved: now !== null && v?.resolved === true, notes: v?.notes !== false };
   } catch {
-    return { comments: true, resolved: true, notes: true };
+    return { comments: true, resolved: false, notes: true };
   }
 }
 const shown = readShow();
@@ -725,6 +748,25 @@ export function setShown(patch: Partial<Shown>) {
   });
   try {
     localStorage.setItem(SHOW_KEY, JSON.stringify(next));
+  } catch {
+    // Not remembered next time; it still applies now.
+  }
+}
+
+/** The Script tab shows the title page before page 1 (and prints and exports it): on to begin with; remembered in this browser. */
+const TITLE_PAGE_KEY = "scenery.titlePage";
+export const showTitlePage = signal(readTitlePageShown());
+function readTitlePageShown(): boolean {
+  try {
+    return localStorage.getItem(TITLE_PAGE_KEY) !== "hidden";
+  } catch {
+    return true;
+  }
+}
+export function setTitlePageShown(on: boolean) {
+  showTitlePage.value = on;
+  try {
+    localStorage.setItem(TITLE_PAGE_KEY, on ? "shown" : "hidden");
   } catch {
     // Not remembered next time; it still applies now.
   }

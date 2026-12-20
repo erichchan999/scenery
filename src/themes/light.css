@@ -67,6 +67,8 @@
   --note-line: rgb(124 92 214 / 0.55);
   --mark-note: rgb(124 92 214 / 0.14);
   --mark-note-active: rgb(124 92 214 / 0.24);
+  --mark-find: rgb(255 150 50 / 0.3);
+  --mark-find-current: rgb(255 130 20 / 0.7);
   --ins-fg: #18794e;
   --ins-bg: rgb(48 164 108 / 0.13);
   --del-fg: #ce2c31;

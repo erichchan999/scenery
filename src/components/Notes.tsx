@@ -1,29 +1,29 @@
-// The Script tab's notes: the writer's own, in the margin left of the page,
-// each with a dotted line from what it's on (some of the text, or a whole
-// element) to its card. A note can say anything a comment can (text, some
-// script, pictures, a song on Spotify), and can be commented on. See
-// SCOPE.md, "Notes".
+// The Script tab's notes: the writer's own, in the margin right of the page
+// (where they come before the comments), each with a dotted line from what
+// it's on (some of the text, or a whole element) to its card. A note can say
+// anything a comment can (text with some script, pictures, a song on
+// Spotify in it), and can be commented on. See SCOPE.md, "Notes".
 
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, setShown, showComments, showNotes, type Composer } from "../store";
+import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, isLocked, setShown, showComments, showNotes, type Composer } from "../store";
 import { isDetached, isOpen, notesByPlace } from "../drafts";
 import { isEmptyBody } from "../blocks";
-import { ELEMENT, caretAt, type Pos } from "../script";
+import { caretAt, type Pos } from "../script";
 import type { ScriptEditor } from "../scriptEditor";
 import { scriptEditor } from "../scriptHandle";
 import type { Block, Draft, Note } from "../model";
-import { BodyEditor, BodyView, keep, postKeys } from "./Body";
+import { BodyEditor, BodyView, postKeys } from "./Body";
 import { CommentIcon, NoteIcon } from "./icons";
 import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Comments";
-import { NEW, afterLayout, backToScript, layOutCards, onWhat, refreshMargins, setLayout, startCommentOn, startComposing, startNoteOn } from "./margins";
+import { NEW, afterLayout, backToScript, startCommentOn, startComposing } from "./margins";
 
-/** What a note's card says it's on: "On the scene heading", "On “vault door”". */
-function NoteHead({ n, children }: { n: { element: boolean; from: Pos; quote: string }; children?: JSX.Element | (JSX.Element | false | null)[] | false | null }) {
+/** A note's card's head: the mark of a note (and what can be done to it). */
+function NoteHead({ children }: { children?: JSX.Element | (JSX.Element | false | null)[] | false | null }) {
   return (
     <header class="note-head">
       <NoteIcon />
-      <span class="note-on">On {onWhat(n)}</span>
+      <span class="note-gap" />
       {children}
     </header>
   );
@@ -44,8 +44,8 @@ function NewNote({ pending }: { pending: Composer }) {
   };
   return (
     <article class="note-card active composing" data-id={NEW} aria-label="New note" onKeyDownCapture={postKeys(post, cancel)}>
-      <NoteHead n={{ element: pending.element, from: pending.from, quote: currentDraft().script[pending.from.line] ? textOf(pending) : "" }} />
-      <BodyEditor initial={[]} set={setBody} placeholder="Note: a picture, a song, an idea…" label="Note" focus />
+      <NoteHead />
+      <BodyEditor initial={[]} set={setBody} placeholder="Note" label="Note" focus />
       <div class="comment-actions">
         <button type="button" class="primary" disabled={!ready} title="Ctrl+Enter" onClick={post}>
           Add note
@@ -58,14 +58,8 @@ function NewNote({ pending }: { pending: Composer }) {
   );
 }
 
-/** The text a note being written is on. */
-function textOf(p: { from: Pos; to: Pos }): string {
-  const lines = currentDraft().script;
-  if (p.from.line === p.to.line) return lines[p.from.line]?.text.slice(p.from.offset, p.to.offset) ?? "";
-  return [lines[p.from.line]?.text.slice(p.from.offset) ?? "", lines[p.to.line]?.text.slice(0, p.to.offset) ?? ""].join(" … ");
-}
-
 function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
+  const locked = !!d.locked;
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState<Block[]>([]);
   const comments = d.comments.filter((c) => c.note === n.id);
@@ -92,7 +86,7 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
         if (activeNote.peek() !== n.id) activeNote.value = n.id;
       }}
     >
-      <NoteHead n={n}>
+      <NoteHead>
         {comments.length > 0 && (
           <button
             type="button"
@@ -111,7 +105,8 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
         <MoreMenu
           label="More for this note"
           items={[
-            [
+            // A locked draft's notes stay as they are: they can only be commented on.
+            !locked && [
               "Edit",
               () => {
                 setBody(n.body.slice());
@@ -119,11 +114,11 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
               },
             ],
             ["Comment", () => startCommentOn(n.id)],
-            ["Delete", remove],
+            !locked && ["Delete", remove],
           ]}
         />
       </NoteHead>
-      {editing ? (
+      {editing && !locked ? (
         <div class="comment-edit" onKeyDownCapture={postKeys(save, () => setEditing(false))}>
           <BodyEditor initial={n.body} set={setBody} placeholder="Note" label="Note" focus />
           <div class="comment-actions">
@@ -143,74 +138,31 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
   );
 }
 
-/** Where a note's line starts on the page, in window coordinates: the left of what it's on, halfway down its first line. Null if it's on nothing, or that isn't drawn. */
+/**
+ * Where a note's line starts, in window coordinates: just right of the
+ * text, level with the middle of the first line of what it's on (which is
+ * marked). Null if it's on nothing, or that isn't drawn.
+ */
 function anchorPoint(ed: ScriptEditor, n: { from: Pos; to: Pos; element: boolean }): { x: number; y: number } | null {
   if (isDetached(n)) return null;
   const r = ed.rangeOf(n.from, n.element ? n.from : n.to);
   const rect = r && Array.from(r.getClientRects()).find((x) => x.height > 0);
   const line = ed.root.children[n.from.line] as HTMLElement | undefined;
   const box = line?.getBoundingClientRect();
-  if (n.element || !rect) {
-    if (!box) return null;
-    const h = rect?.height || parseFloat(getComputedStyle(ed.root).lineHeight) || 16;
-    return { x: box.left, y: (rect?.top ?? box.top) + h / 2 };
-  }
-  return { x: rect.left, y: rect.top + rect.height / 2 };
+  const right = ed.root.getBoundingClientRect().right;
+  if (!rect && !box) return null;
+  const h = rect?.height || parseFloat(getComputedStyle(ed.root).lineHeight) || 16;
+  return { x: right, y: (rect?.top ?? box!.top) + h / 2 };
 }
 
-/** The margin left of the page: a card for each note, level with what it's on. */
-export function NoteMargin() {
-  const d = currentDraft(board.value);
-  const notes = d.notes.slice().sort(notesByPlace);
-  const active = activeNote.value;
-  const pending = composer.value?.kind === "note" ? composer.value : null;
-  const ref = useRef<HTMLElement>(null);
-  const watch = useRef<ResizeObserver | null>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    setLayout("notes", (ed) => {
-      const draft = currentDraft(board.peek());
-      const byId = new Map(draft.notes.map((x) => [x.id, x]));
-      const now = composer.peek();
-      const placed = Array.from(el.querySelectorAll<HTMLElement>(":scope > .note-card"), (card) => {
-        const id = card.dataset.id ?? "";
-        const n = id === NEW ? (now?.kind === "note" ? now : null) : byId.get(id);
-        return { card, id, y: n ? ed.topOf(n.from) : null };
-      });
-      layOutCards(el, placed, now?.kind === "note" ? NEW : activeNote.peek());
-    });
-    watch.current = new ResizeObserver(() => refreshMargins());
-    return () => {
-      watch.current?.disconnect();
-      setLayout("notes", null);
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const ro = watch.current!;
-    ro.disconnect();
-    for (const card of ref.current!.children) ro.observe(card);
-    refreshMargins();
-  });
-
-  const cards: JSX.Element[] = notes.map((n) => <NoteCard key={n.id} n={n} d={d} active={n.id === active} />);
-  if (pending) {
-    const at = notes.findIndex((n) => notesByPlace(n, { ...n, from: pending.from, to: pending.to, at: "\uffff" }) > 0);
-    cards.splice(at < 0 ? cards.length : at, 0, <NewNote key={`${NEW}:${pending.id}`} pending={pending} />);
-  }
-  return (
-    <aside
-      ref={ref}
-      class="note-margin"
-      aria-label="Notes"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) activeNote.value = null;
-      }}
-    >
-      {cards}
-    </aside>
-  );
+/** The notes' cards for the margin, each with where what it's on starts (a new one being written among them). */
+export function noteCards(d: Draft, active: string | null, pending: Composer | null): { at: Pos; card: JSX.Element }[] {
+  const out = d.notes
+    .slice()
+    .sort(notesByPlace)
+    .map((n) => ({ at: n.from, card: <NoteCard key={n.id} n={n} d={d} active={n.id === active} /> }));
+  if (pending?.kind === "note") out.push({ at: pending.from, card: <NewNote key={`${NEW}:${pending.id}`} pending={pending} /> });
+  return out;
 }
 
 /** A line from what each note's on to its card: dotted, and stronger for the one picked out. */
@@ -220,8 +172,8 @@ export function NoteLines() {
     const svg = ref.current!;
     const draw = (ed: ScriptEditor) => {
       const spread = svg.parentElement;
-      const margin = spread?.querySelector<HTMLElement>(".note-margin");
-      if (!spread || !margin) return svg.replaceChildren();
+      const margin = spread?.querySelector<HTMLElement>(".side-margin");
+      if (!spread || !margin || !showNotes.peek()) return svg.replaceChildren();
       const origin = spread.getBoundingClientRect();
       svg.setAttribute("width", String(spread.scrollWidth));
       svg.setAttribute("height", String(spread.scrollHeight));
@@ -236,18 +188,18 @@ export function NoteLines() {
       for (const card of margin.querySelectorAll<HTMLElement>(":scope > .note-card")) {
         const id = card.dataset.id ?? "";
         const n = id === NEW ? (now?.kind === "note" ? now : null) : byId.get(id);
-        const to = n && anchorPoint(ed, n);
-        if (!to) continue;
-        const x1 = m.left + card.offsetLeft + card.offsetWidth - origin.left;
-        const y1 = m.top + (parseFloat(card.style.top) || 0) - origin.top + 17;
-        const x2 = to.x - origin.left - 5;
-        const y2 = to.y - origin.top;
+        const from = n && anchorPoint(ed, n);
+        if (!from) continue;
+        const x1 = from.x - origin.left + 6;
+        const y1 = from.y - origin.top;
+        const x2 = m.left + card.offsetLeft - origin.left;
+        const y2 = m.top + (parseFloat(card.style.top) || 0) - origin.top + 17;
         const bend = Math.max(12, (x2 - x1) / 2);
         const path = document.createElementNS(ns, "path");
         path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
         const dot = document.createElementNS(ns, "circle");
-        dot.setAttribute("cx", String(x2));
-        dot.setAttribute("cy", String(y2));
+        dot.setAttribute("cx", String(x1));
+        dot.setAttribute("cy", String(y1));
         dot.setAttribute("r", "2.5");
         const g = document.createElementNS(ns, "g");
         g.setAttribute("class", id === picked ? "note-line active" : "note-line");
@@ -263,95 +215,17 @@ export function NoteLines() {
   return <svg ref={ref} class="note-lines" aria-hidden="true" />;
 }
 
-/** The note button's size, in pixels. */
-const BUTTON = 22;
-
-/**
- * Beside the element the pointer's over, in the page's left margin: a button
- * to write a note on it. Gone while typing, until the pointer moves again.
- */
-export function ElementNoteButton() {
-  const [at, setAt] = useState<{ line: number; top: number; left: number } | null>(null);
-  const ref = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const spread = ref.current?.parentElement ?? document.querySelector<HTMLElement>(".script-spread");
-    if (!spread) return;
-    let frame = 0;
-    const move = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const ed = scriptEditor;
-        const sheet = spread.querySelector<HTMLElement>(".script-sheet");
-        if (!ed || !sheet || composer.peek()) return setAt(null);
-        const s = sheet.getBoundingClientRect();
-        if (e.clientX < s.left || e.clientX > s.right) return setAt(null);
-        const text = ed.root.getBoundingClientRect();
-        // Halfway across the widest elements, and inside every element's column.
-        const x = text.left + text.width * 0.55;
-        const el = document.elementsFromPoint(x, e.clientY).find((n) => n.parentElement === ed.root && n.classList.contains("ln")) as HTMLElement | undefined;
-        if (!el) return;
-        const line = Array.prototype.indexOf.call(ed.root.children, el);
-        const o = spread.getBoundingClientRect();
-        const top = ed.topOf({ line, offset: 0 }) ?? el.getBoundingClientRect().top;
-        const row = parseFloat(getComputedStyle(el).lineHeight) || 16;
-        // Level with the element's first line, just left of where the text starts.
-        setAt({ line, top: Math.round(top - o.top + row / 2 - BUTTON / 2), left: Math.round(text.left - o.left - BUTTON - 8) });
-      });
-    };
-    const leave = () => {
-      cancelAnimationFrame(frame);
-      setAt(null);
-    };
-    const typed = () => setAt(null);
-    // The page moved (a margin came or went, it was zoomed, typed in): gone, until the pointer moves again.
-    const moved = afterLayout(() => setAt(null));
-    spread.addEventListener("pointermove", move);
-    spread.addEventListener("pointerleave", leave);
-    window.addEventListener("keydown", typed, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      moved();
-      spread.removeEventListener("pointermove", move);
-      spread.removeEventListener("pointerleave", leave);
-      window.removeEventListener("keydown", typed, true);
-    };
-  }, []);
-  // Not on an empty line: there's nothing there yet for a note to be on.
-  const ln = at && !composer.value ? currentDraft().script[at.line] : undefined;
-  const type = ln?.text ? ln.type : undefined;
-  const name = type ? ELEMENT[type].name.toLowerCase() : "";
-  return (
-    <button
-      ref={ref}
-      type="button"
-      class="element-note"
-      hidden={!at || !type}
-      style={at ? { top: `${at.top}px`, left: `${at.left}px` } : undefined}
-      title={`A note on this ${name}`}
-      aria-label={`A note on this ${name}`}
-      onMouseDown={keep}
-      onClick={() => {
-        if (!at) return;
-        setAt(null);
-        startNoteOn(at.line);
-      }}
-    >
-      <NoteIcon />
-    </button>
-  );
-}
-
 /** The toolbar's Notes menu: how many there are, and what can be done. */
 export function NotesMenu() {
   const d = currentDraft(board.value);
   const count = d.notes.length;
   const shown = showNotes.value;
+  const locked = isLocked(board.value);
   return (
     <MarginMenu label="Notes" icon={<NoteIcon />} count={count} countLabel={`${count} note${count === 1 ? "" : "s"}`}>
       {(close) => (
         <>
-          <MenuAction label="Note" keys="Ctrl+Alt+N" run={() => startComposing("note")} close={close} />
+          <MenuAction label="Note" keys="Ctrl+Alt+N" run={() => startComposing("note")} close={close} disabled={locked} />
           <hr />
           <MenuCheck label="Show notes" on={shown} run={() => setShown({ notes: !shown })} close={close} />
         </>

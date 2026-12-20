@@ -1,14 +1,15 @@
-// The Script tab's margins: notes on the left of the page, comments on the
-// right, each card level with what it's on. What they're on is marked on
-// the text, and a note has a dotted line from it to its card. This is what
-// they share: starting a comment or a note, picking out the one the caret's
-// in, the marks, and laying the cards out. See SCOPE.md, "Notes" and "Comments".
+// The Script tab's margin, right of the page: notes and comments, each card
+// level with what it's on (the notes first: the comments go where they
+// leave room). What they're on is marked on the text, and a note has a
+// dotted line from it to its card. This is what they share: starting a
+// comment or a note, picking out the one the caret's in, the marks, and
+// laying the cards out. See SCOPE.md, "Notes" and "Comments".
 
 import { batch } from "@preact/signals";
-import { activeComment, activeNote, board, composer, currentDraft, scriptSel, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
-import { elementAt, isOnNothing, rangeAt } from "../anchors";
+import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isLocked, scriptSel, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
+import { isOnNothing, rangeAt } from "../anchors";
 import { isOpen } from "../drafts";
-import { ELEMENT, caretAt, clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
+import { caretAt, clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
 import { scriptEditor } from "../scriptHandle";
 import { notice } from "../files";
 import type { ScriptEditor } from "../scriptEditor";
@@ -17,7 +18,7 @@ import type { ScriptEditor } from "../scriptEditor";
 export const NEW = "new";
 
 /** The space between cards in a margin, in pixels. */
-const GAP = 8;
+export const GAP = 8;
 
 // ---------- What's shown ----------
 
@@ -66,6 +67,11 @@ function compose(c: Omit<Composer, "id">) {
  * nothing selected, on the whole element the caret's in).
  */
 export function startComposing(kind: Composer["kind"]) {
+  // A locked draft can be commented on, but takes no more notes.
+  if (kind === "note" && isLocked()) {
+    notice.value = LOCKED;
+    return;
+  }
   const d = currentDraft();
   const sel = selectionNow();
   const { from, to } = rangeAt(d.script, sel);
@@ -76,24 +82,10 @@ export function startComposing(kind: Composer["kind"]) {
   compose({ kind, from, to, element: kind === "note" && isCollapsed(sel), note: null });
 }
 
-/** Start writing a note on a whole element of the script (its line). */
-export function startNoteOn(line: number) {
-  const d = currentDraft();
-  if (!d.script[line]?.text) return;
-  compose({ kind: "note", ...elementAt(d.script, line), element: true, note: null });
-}
-
 /** Start writing a comment on a note. */
 export function startCommentOn(note: string) {
   const n = currentDraft().notes.find((x) => x.id === note);
   if (n) compose({ kind: "comment", from: n.from, to: n.from, element: false, note });
-}
-
-/** What a note is on, as its card says: "the scene heading", "“vault door”". */
-export function onWhat(n: { element: boolean; from: Pos; quote: string }, lines = currentDraft().script): string {
-  if (n.element) return `the ${ELEMENT[lines[n.from.line]?.type ?? "action"].name.toLowerCase()}`;
-  const q = n.quote.replace(/\s+/g, " ").trim();
-  return `“${q.length > 40 ? `${q.slice(0, 39)}…` : q}”`;
 }
 
 /** The caret's moved in the script: the comment and the note it's in are picked out (or none, if it's in none). */
@@ -188,15 +180,14 @@ function markText(ed: ScriptEditor) {
 
 // ---------- Laying the cards out ----------
 
-/** Each margin's own: put its cards beside what they're on (notes first: comments on a note go level with it). */
-const layouts: { notes: ((ed: ScriptEditor) => void) | null; comments: ((ed: ScriptEditor) => void) | null; after: ((ed: ScriptEditor) => void)[] } = {
-  notes: null,
-  comments: null,
+/** The margin's own: put its cards beside what they're on (notes first: a comment on a note goes under it). */
+const layouts: { cards: ((ed: ScriptEditor) => void) | null; after: ((ed: ScriptEditor) => void)[] } = {
+  cards: null,
   after: [],
 };
 
-export function setLayout(which: "notes" | "comments", fn: ((ed: ScriptEditor) => void) | null) {
-  layouts[which] = fn;
+export function setLayout(fn: ((ed: ScriptEditor) => void) | null) {
+  layouts.cards = fn;
 }
 
 /** Something else to put in place once the cards are (the lines to the notes, the buttons beside a selection). */
@@ -212,8 +203,7 @@ export function refreshMargins() {
   const ed = scriptEditor;
   if (!ed) return;
   markText(ed);
-  layouts.notes?.(ed);
-  layouts.comments?.(ed);
+  layouts.cards?.(ed);
   for (const fn of layouts.after) fn(ed);
 }
 
@@ -224,19 +214,37 @@ export interface Placed {
   y: number | null;
 }
 
+/** Where a card is in the margin: from its top to its bottom, in pixels from the margin's top. */
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
 /**
  * Each card level with what it's on, as near as it can be without covering
- * another. The one picked out (or being written) is exactly level with it;
- * the cards before it go up out of its way, those after it down.
+ * another, or any of the cards already in place (`taken`). The one picked
+ * out (or being written) is as level with it as those let it be; the cards
+ * before it go up out of its way, those after it down. Where each went.
  */
-export function layOutCards(el: HTMLElement, placed: Placed[], focus: string | null) {
+export function layOutCards(el: HTMLElement, placed: Placed[], focus: string | null, taken: readonly Span[] = []): (Span & { id: string })[] {
   const origin = el.getBoundingClientRect().top;
   const items = placed.map((p) => ({ ...p, want: p.y === null ? 0 : Math.max(0, Math.round(p.y - origin)), height: p.card.offsetHeight }));
   items.sort((a, b) => a.want - b.want); // stable: cards on one line stay in the order of their text
   const tops = items.map((i) => i.want);
+  const hit = (y: number, h: number) => taken.find((t) => y < t.bottom + GAP && y + h + GAP > t.top);
+  /** The first place at or below `y` with room for it. */
+  const below = (y: number, h: number) => {
+    for (let t = hit(y, h); t; t = hit(y, h)) y = t.bottom + GAP;
+    return y;
+  };
+  /** The first place at or above `y` with room for it. */
+  const above = (y: number, h: number) => {
+    for (let t = hit(y, h); t; t = hit(y, h)) y = t.top - GAP - h;
+    return y;
+  };
   const down = (from: number, y: number) => {
     for (let k = from; k < items.length; k++) {
-      tops[k] = Math.max(items[k].want, y);
+      tops[k] = below(Math.max(items[k].want, y), items[k].height);
       y = tops[k] + items[k].height + GAP;
     }
   };
@@ -246,15 +254,13 @@ export function layOutCards(el: HTMLElement, placed: Placed[], focus: string | n
     down(at, items[at].want);
     let limit = tops[at] - GAP;
     for (let k = at - 1; k >= 0; k--) {
-      tops[k] = Math.min(items[k].want, limit - items[k].height);
+      tops[k] = above(Math.min(items[k].want, limit - items[k].height), items[k].height);
       limit = tops[k] - GAP;
     }
     if (items.length && tops[0] < 0) down(0, 0); // no room above it: as if none were picked out
   }
-  let bottom = 0;
-  items.forEach((item, k) => {
+  return items.map((item, k) => {
     item.card.style.top = `${tops[k]}px`;
-    bottom = Math.max(bottom, tops[k] + item.height);
+    return { id: item.id, top: tops[k], bottom: tops[k] + item.height };
   });
-  el.style.minHeight = `${bottom}px`;
 }

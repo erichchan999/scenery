@@ -157,9 +157,9 @@ export function chooseFile(): Promise<File | null> {
 }
 
 /** Save `text` as a file, the browser's usual way: into Downloads, or wherever it asks. */
-export function download(name: string, text: string) {
+export function download(name: string, data: string | Uint8Array) {
   // Not "application/json": a browser could add ".json" to the name to match.
-  const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+  const url = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/octet-stream" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

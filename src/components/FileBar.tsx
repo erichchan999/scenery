@@ -2,7 +2,7 @@
 // under it for anything that stops saving.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { board, renameBoard, tab } from "../store";
+import { board, renameBoard } from "../store";
 import {
   allowSaving,
   autoSave,
@@ -24,11 +24,7 @@ import {
   saveState,
   setAutoSave,
 } from "../files";
-import { printBeatSheet, printScript } from "../print";
-import { exportScript } from "../exportScript";
-import { importScript } from "../importScript";
-import { importDraft } from "../importDraftFile";
-import { titleEditing, titlePageOpen } from "../dialogs";
+import { titleEditing } from "../dialogs";
 import { composing } from "../dom";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
@@ -94,26 +90,6 @@ export function FileMenu() {
               {item("Revert to saved", "", loadFileVersion, !fileName.value || !changedSinceSave.value)}
             </>
           )}
-          <hr />
-          {/* The script's and the cards' own, both always there: Ctrl+P prints whichever tab is being worked in. */}
-          <div role="group" aria-labelledby="file-menu-script">
-            <div id="file-menu-script" class="menu-heading">
-              Script
-            </div>
-            {item("Import…", "", importScript)}
-            {item("Import draft…", "", importDraft)}
-            {item("Title page…", "", () => (titlePageOpen.value = true))}
-            {item("Print…", tab.value === "script" ? "Ctrl+P" : "", printScript)}
-            {item("Export as Final Draft…", "", () => exportScript("fdx"))}
-            {item("Export as Fountain…", "", () => exportScript("fountain"))}
-          </div>
-          <hr />
-          <div role="group" aria-labelledby="file-menu-cards">
-            <div id="file-menu-cards" class="menu-heading">
-              Cards
-            </div>
-            {item("Print beat sheet…", tab.value === "cards" ? "Ctrl+P" : "", printBeatSheet)}
-          </div>
         </div>
       )}
     </div>

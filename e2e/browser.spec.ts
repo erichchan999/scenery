@@ -233,13 +233,6 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
     /^New project$/,
     /^Open project…Ctrl\+O$/,
     /^Download a copyCtrl\+S$/,
-    /^Import…$/,
-    /^Import draft…$/,
-    /^Title page…$/,
-    /^Print…$/,
-    /^Export as Final Draft…$/,
-    /^Export as Fountain…$/,
-    /^Print beat sheet…Ctrl\+P$/,
   ]);
   const viaMenu = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /Download a copy/ }).click();

@@ -31,7 +31,7 @@ switch that off).
 | Drafts | The script has drafts, all in the one project and file: a new one copies the draft you're on (its notes and open comments too), and every draft stays editable. ‹ › and a menu in the Script tab's toolbar go from one to another. Two drafts compare side by side, scene by scene. Save As copies the whole project, drafts and all |
 | Comments | On the script only, Google Docs style: select some text, comment, reply, resolve. A comment can have some script in it (a change you'd make, in the script's own format, to copy into the script), pictures and songs on Spotify. Each comment belongs to its draft. Everyone is **Guest** until there are accounts; the file keeps who wrote what for when there are. A copy of the project sent out to be read and sent back comes in with **Import draft**: only what's new, if its drafts are the same |
 | Notes | The writer's own, beside the script: pictures, songs on Spotify, script, words, on some of the text or a whole element, with a dotted line from it to the note. Notes can be commented on |
-| Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`) and Fountain (`.fountain`) files, title page and all |
+| Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all |
 | Import | Script: Final Draft (`.fdx`), Fountain, or text laid out as a screenplay, in place of the draft you're on (plain text also pastes into either tab) |
 | Look | Dark (to begin with) or Light, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
 
@@ -78,9 +78,10 @@ switch that off).
   Switching finishes any edit of a card. Only two sides, left and right:
   not one above the other.
 - Each tab has its own undo (see Undo). Ctrl+P prints the tab showing
-  (side by side, the side being worked in), and the **?** sheet is that
-  tab's. The File menu has both tabs' own printing and exports whichever is
-  showing.
+  (side by side, the side being worked in). Each tab has its own menu for
+  its own printing and exports (**Script ▾** at the start of the Script
+  tab's toolbar, **Cards ▾** at the right of the timeline's header) and
+  its own **?** for its help; the File menu is the project's.
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
@@ -106,8 +107,8 @@ switch that off).
   in view. Left-drag on empty space draws a selection box.
 - Empty areas say what to do: an empty timeline says to double-click or
   drag cards up; an empty scratch area says to double-click.
-- The **?** button in the top bar (or the ? key) lists every mouse action
-  and shortcut. The browser tab shows the project's name and a card icon.
+- The **?** at the right of the timeline's header (or the ? key) lists
+  every mouse action and shortcut. The browser tab shows the project's name and a card icon.
 - If something unexpected goes wrong inside the app, a banner says so
   rather than failing silently; saving carries on.
 - A divider bar between them sets how much room each gets; the split is
@@ -208,18 +209,25 @@ switch that off).
   width of US Letter, in Courier 12pt (Courier Prime, built in), with the
   usual margins and each element in its place. Dark shows a dark page,
   Light a white one; it prints the same whatever the theme.
-- Above it, a toolbar: the draft you're on (see Drafts); the seven elements as buttons, each with its icon
+- Above it, a toolbar: the **Script** menu (Import…, Title page…, Show
+  title page, Print…, Export as Final Draft…, Fountain… and Word…); the
+  draft you're on (see Drafts); the seven elements as buttons, each with its icon
   (a clapperboard for a scene, lines of text for action, a person for a
   character, brackets for a parenthetical, a speech bubble for dialogue, an
   arrow to a line for a transition, a camera for a shot), the one the caret
   is in lit up (a click makes the line, or every line selected, that
-  element); **Comments**, with how many are open on the draft (see
-  Comments); **Page 3 of 34**, the page the caret is on; and the zoom
-  buttons. Where it's narrower, Comments is its icon alone and a long
-  draft name is cut short; narrower still (side by side), the elements are
-  shortened (Char., Paren., Dial., Trans.) and the toolbar takes two rows;
-  narrower again, the page count is **3 of 34** and the elements are their
-  icons alone, each naming itself when pointed at.
+  element); **Notes** and **Comments**, with how many there are on the
+  draft (see Notes, Comments); **Page 3 of 34**, the page the caret is on;
+  the zoom buttons; and **?**, the Script tab's help. Where it's narrower,
+  Notes and Comments are their icons alone, a long draft name is cut short
+  and the page count is **3 of 34**; narrower still (side by side), the
+  elements are shortened (Char., Paren., Dial., Trans.) and the toolbar
+  takes two rows; narrower again, the elements are their icons alone, each
+  naming itself when pointed at.
+- The title page shows before page 1, as it prints (see Title page), to
+  begin with; a click on it changes it. Script → **Show title page** hides
+  it (and leaves it out of printing and exports); remembered in this
+  browser.
 - Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
   **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
   100%; **Fit** makes the page as wide as the room it has, and keeps it so
@@ -307,6 +315,27 @@ dialogue under it. Nothing above whatever starts a page.
 - The browser's spell check underlines words in action, dialogue and
   parentheticals; not in scenes, names, transitions or shots.
 
+### Bold, italic and underline
+- **Ctrl+B**, **Ctrl+I** and **Ctrl+U** make what's selected bold, italic
+  or underlined, or plain again if all of it already is; with nothing
+  selected, they turn it on or off for what's typed next, there. Text
+  typed goes on as the letter before it (the first letter, at the start
+  of a line).
+- They're kept on the letters: through copying and pasting (into a
+  comment's script too), printing, and exporting to Final Draft, Fountain
+  and Word; and read from Final Draft and Fountain files imported.
+- Ctrl+Z takes them back like any other change.
+
+### Finding text
+- **Ctrl+F** on the Script tab opens a bar under the toolbar: what's typed
+  in it is found in the draft's script, capitals or not, each place marked
+  on the page and the one looked at more strongly, with **2 of 7** (or
+  **Not found**) beside it. It starts from the caret; Enter (or the ↓
+  button) goes to the next, Shift+Enter (or ↑) the one before, going round,
+  scrolling it into sight.
+- Opened with some of one line selected, it looks for that.
+- Esc (or ×) closes it and selects the place looked at, ready to type over.
+
 ### Pages
 - The script is laid out on pages as it prints: US Letter (8.5" × 11"),
   Courier 12pt at 6 lines an inch, 54 lines of text a page between 1"
@@ -388,7 +417,8 @@ marks the app's own choice.
 - The toolbar shows the draft you're on, **‹ Draft 2 ▾ ›**: ‹ and › go to
   the draft before and after it; the name opens a menu of every draft
   (with the day each was made), and **New draft**, **Import draft…**,
-  **Compare drafts…**, **Rename draft…** and **Delete draft…**.
+  **Rename draft…**, **Compare drafts…**, **Lock draft** and **Delete
+  draft…**.
 - **New draft** copies the draft you're on, its title page, its notes and
   its comments still open (copies of them: dealing with one in the new
   draft leaves the old draft's as it was). It goes at the end, named **Draft 3**
@@ -397,6 +427,15 @@ marks the app's own choice.
 - Every draft stays editable, older ones too: a draft isn't frozen when a
   newer one is made, and an older one changed stays that draft. You can go
   back and forth between them freely.
+- **Lock draft** sets a draft in stone until it's unlocked (the same menu
+  item, ticked while it's locked, and a padlock by its name): its script,
+  title page and notes can't be changed, and no script can be imported
+  into it (a draft imported into it brings only comments), but it can
+  still be read, selected, copied, printed, exported and
+  commented on (comments can be replied to, resolved and deleted as
+  usual). Trying to type in it says it's locked. Locking and unlocking is
+  a change that Ctrl+Z on the Script tab takes back; it's saved with the
+  project.
 - **Rename draft…** names it as you like ("Producer's pass"); Ctrl+Z on
   the Script tab takes a rename back. **Delete draft…** asks first ("Delete
   “Draft 2” and its 2 notes and 3 comments? This can't be undone."), then
@@ -413,8 +452,10 @@ marks the app's own choice.
   Comments → Comment), write, and **Comment** or Ctrl+Enter posts it; Esc
   or Cancel leaves it unwritten. With nothing selected, it's on the line
   the caret is in.
-- There's one kind of comment, and it can say more than words. Under what
-  you're writing, **Script**, **Image** and **Spotify** put in:
+- There's one kind of comment, and it can say more than words: it's text,
+  with things put in it. The buttons along the foot of what you're
+  writing, **Script**, **Image** and **Spotify**, put one in where the
+  caret is (the text after it carries on below it):
   - **Script**: some script, in the script's own format, starting as the
     lines the comment is on, to change as you'd have them (a line
     rewritten, a scene, some dialogue). Type, Enter, Tab and Ctrl+1 … 7
@@ -428,9 +469,14 @@ marks the app's own choice.
   - **Spotify**: a song, album, playlist, artist, episode or show, from its
     link (Share → Copy link in Spotify); a Spotify link pasted into a
     comment comes in this way too. It shows as Spotify's player.
-  As many as you like, in any order, with words between; × takes one out.
-- Each comment is a card in a margin to the right of the page, level with
-  the text it's on, which is marked in yellow; the card picked out (a click
+  As many as you like, in any order, with words between. × (as the pointer's
+  over one) takes it out; so does Backspace at the start of the text after
+  it (or Delete at the end of the text before it), which picks it out the
+  first time and takes it out the second. ↑ and ↓ go from the text above
+  one to the text below it.
+- Each comment is a card in the margin right of the page (with the notes,
+  which come first: see Notes), level with the text it's on, which is
+  marked in yellow; the card picked out (a click
   on it, or the caret in its text) is marked more strongly, and the cards
   around it move up and down out of its way. Cards show who wrote them,
   when, the comment and its replies.
@@ -450,12 +496,12 @@ marks the app's own choice.
   (**Reopen**s it once resolved) or deletes it; replies can be edited and
   deleted from their own ⋯. Each of these is a change to the draft that
   Ctrl+Z on the Script tab takes back.
-- Resolved comments are shown to begin with, in green: a green bar down
-  the card's side, a green tint and a ✓ Resolved badge, and the text
-  they're on marked in green. Comments → **Show resolved** hides them, and
-  their marks. Comments → **Show comments** hides the margin and the marks
-  altogether, giving the page its room. Both are on to begin with, and
-  remembered in this browser.
+- Resolved comments are hidden to begin with. Comments → **Show resolved**
+  shows them in green: a green bar down the card's side, a green tint and
+  a ✓ Resolved badge, and the text they're on marked in green. Comments →
+  **Show comments** hides the margin and the marks altogether, giving the
+  page its room. Show comments is on to begin with and Show resolved off;
+  both are remembered in this browser.
 - The Comments button counts the draft's open comments.
 - Everyone is **Guest**, and nobody is asked for a name: each browser is a
   guest of its own, so the project knows which guest wrote what, ready for
@@ -468,21 +514,24 @@ marks the app's own choice.
   in the same way).
 - A note is on some of the text, or on a whole element (a scene heading,
   a line of action, a character's speech...): select some text and press
-  **Ctrl+Alt+N** (or the note button beside the selection, or Notes →
-  Note); with nothing selected, it's on the whole element the caret is in.
-  The pointer over a line shows a note button just left of it, for a note
-  on that element. **Add note** or Ctrl+Enter posts it; Esc or Cancel
-  leaves it unwritten. An empty line can't have a note.
-- Notes are cards in a margin to the left of the page, level with what
-  they're on, each with a dotted line from what it's on to its card; the
-  note picked out (a click on it, or the caret in what it's on) has a
-  stronger line, and its text is marked. Text a note is on is marked in
-  violet; a note on a whole element is marked only while it's picked out.
+  **Ctrl+Alt+N** (or the note button beside the selection, the first of
+  the two there, or Notes → Note); with nothing selected, it's on the whole
+  element the caret is in. **Add note** or Ctrl+Enter posts it; Esc or
+  Cancel leaves it unwritten. An empty line can't have a note. What you're
+  writing just says **Note** until you start; a note's card has no title,
+  only the note's mark and its ⋯.
+- Notes are cards in the margin right of the page, with the comments:
+  the notes are put level with what they're on first, and the comments go
+  where they leave room. Each has a dotted line from just right of the
+  text, level with what it's on, to its card; the note picked out (a click
+  on it, or the caret in what it's on) has a stronger line, and its text is
+  marked. Text a note is on is marked in violet; a note on a whole element
+  is marked only while it's picked out.
 - A note on a whole element stays on all of it as it's written; one on
   some text goes with it as a comment does, and says so if it's gone.
 - ⋯ on a note edits it, **Comment**s on it, or deletes it. A comment on a
-  note is a comment like any other, level with the note in the comments'
-  margin, saying it's on a note; the note shows how many comments are on
+  note is a comment like any other, just under the note, saying it's on a
+  note; the note shows how many comments are on
   it. Deleting a note deletes its comments too (it asks first, if it has
   any); Ctrl+Z on the Script tab puts them back.
 - Notes → **Show notes** hides the margin, the lines and the marks; it's on
@@ -493,8 +542,7 @@ marks the app's own choice.
 ### Importing a draft
 - For sending the project out to be read: someone opens a copy of the
   `.scenery` file in Scenery, adds notes and comments, and sends it back.
-  **Import draft…** in the drafts menu (or File → Script → **Import
-  draft…**) asks for that copy and lists its drafts, each with what
+  **Import draft…** in the drafts menu asks for that copy and lists its drafts, each with what
   importing it would do, ticked to import (all but one deleted here):
   - a draft that's **the same** as one here (its text unchanged there)
     brings only what's new on it: notes, comments and replies new here,
@@ -512,6 +560,8 @@ marks the app's own choice.
   Nothing here is taken out or written over, and nothing deleted here comes
   back (unless a whole draft deleted here is ticked: it comes in anew).
 - A copy with nothing new says so, and changes nothing.
+- Into a locked draft only comments (and replies) come in: its notes stay
+  as they are, and comments on notes that didn't come in are left out too.
 
 ### Comparing drafts
 - **Compare drafts…** in the drafts menu shows two drafts side by side,
@@ -602,11 +652,9 @@ marks the app's own choice.
   there's nothing to revert.
 - **Open project…** (Ctrl+O): the chosen file becomes the project's file.
   Opening a file that's already in the list opens that project.
-- The **File** menu, in three parts, all of them there whichever tab is
-  showing: **Project** (New project, Open project…, Save, Save As…, Revert
-  to saved); **Script** (Import…, Title page…, Print…, Export as Final
-  Draft…, Export as Fountain…); **Cards** (Print beat sheet…). Ctrl+P is
-  shown beside the one the tab being worked in prints.
+- The **File** menu is the project's: New project, Open project…, Save,
+  Save As…, Revert to saved. Each tab's own printing and exports are in
+  its own menu (see Print and export).
 - Clicking the app's name, **Scenery**, at the top left closes the project
   and goes straight back to the start screen; what's waiting is saved
   behind it, without holding the click up. With a banner showing (saving
@@ -685,8 +733,8 @@ showing prints. The browser's own headers and footers (date, file path) are
 left off: the page sets its own margins.
 
 For the **cards**:
-- **Print beat sheet…** (File → Cards, or Ctrl+P on the
-  Cards tab) goes straight to the browser's
+- **Print beat sheet…** (Cards ▾ at the right of the timeline's header,
+  or Ctrl+P on the Cards tab) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
   **beat sheet**: the title, date and scene count, then each section with
   its numbered scenes: colour dot, then the card's text, line by line. Only
@@ -694,10 +742,11 @@ For the **cards**:
   page; a long story runs on, with margins on every page.
 - With no scenes in the timeline it says there's nothing to print.
 
-For the **script**, File → Script has:
+For the **script**, the Script tab's own menu (Script ▾) has:
 - **Print…** (Ctrl+P on the Script tab): the browser's print
-  dialog, showing the title page (if it has one) and the script's pages as
-  laid out above, on US Letter; choose "Save as PDF" there for a PDF.
+  dialog, showing the title page (while it's shown on the Script tab) and
+  the script's pages as laid out above, on US Letter; choose "Save as PDF"
+  there for a PDF. Bold, italic and underline print as they show.
 - **Export as Final Draft…** (`.fdx`): Final Draft's own file format, which
   most screenwriting programs open too. Each line goes in as a paragraph of
   its element (the opening transition as General, which Final Draft puts at
@@ -711,7 +760,16 @@ For the **script**, File → Script has:
   doesn't end in TO:; the opening transition goes as action, at the left),
   and the automatic (CONT'D)s are written in, since
   Fountain doesn't add them. The title page goes at the top as Fountain's
-  keys (Title, Credit, Author, Source, Draft date, Contact).
+  keys (Title, Credit, Author, Source, Draft date, Contact). Bold, italic
+  and underline go as Fountain's `**`, `*` and `_`; Final Draft keeps them
+  as its own.
+- **Export as Word…** (`.docx`): a Word document laid out as the printed
+  script, each element a paragraph style of its own (Scene Heading,
+  Action, Character, Parenthetical, Dialogue, Transition, Shot) in Courier
+  New 12pt on US Letter, with the same margins and spacing, a scene
+  heading or a name kept with what follows it, the page number at the top
+  right from page 2, and the title page as its own first page. Word lays
+  out its own pages, so (MORE) isn't written; the automatic (CONT'D)s are.
 - Chrome shows its Save dialog, suggesting the project's title
   (`Heist.fdx`); the project carries on in its own file. Firefox and Safari
   download the file.
@@ -719,22 +777,23 @@ For the **script**, File → Script has:
 - No scene numbers or revision marks (see Out of scope).
 
 ### Title page
-- File → Script → **Title page…**: the title (the project's own, so
+- Script → **Title page…** (or a click on the title page, before page 1):
+  the title (the project's own, so
   changing it here renames the project), the credit (**Written by** unless
   you put another, such as Screenplay by), who wrote it (a name to a
   line), what it's based on, the draft, and contact details. Save (or
   Ctrl+Enter) keeps it as one change to the script, which Ctrl+Z on the
   Script tab takes back; Cancel or Esc leaves it as it was.
-- With any of who wrote it, what it's based on, the draft or the contact
-  details filled in, the script prints and exports with a title page in
-  front of it; left empty, it has none. It's laid out as a screenplay's is:
+- While it's shown on the Script tab (as it is to begin with: Script →
+  **Show title page**), the script prints and exports with the title page
+  in front of it, even with only the title on it; hidden, it has none. It's laid out as a screenplay's is:
   the title in capitals a third of the way down, centred, with the credit
   and the names under it and the source four lines under them; contact details at the
   bottom left and the draft at the bottom right, both ending 1" from the
   bottom. No page number, and the script's pages count from 1 after it.
 
 ### Importing a script
-- File → Script → **Import…**, or a file dropped onto the
+- Script → **Import…**, or a file dropped onto the
   script's page, reads a screenplay written in another program into the
   draft you're on, in place of what's there (make a new draft first to keep
   it). If the draft has anything in it, it asks first, naming it when
@@ -801,6 +860,8 @@ On the Script tab:
 | Ctrl+Z / Ctrl+Y | Undo / redo the script's changes |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste lines, keeping their elements |
 | Ctrl+A | Select the whole script |
+| Ctrl+B / Ctrl+I / Ctrl+U | Bold / italic / underline what's selected (with nothing selected, what's typed next) |
+| Ctrl+F | Find in the script: Enter the next, Shift+Enter the one before, Esc closes it |
 | Ctrl+wheel / Ctrl+0 | Zoom the page / back to 100% |
 | Ctrl+Alt+M | Comment on the selection (or the caret's line) |
 | Ctrl+Alt+N | A note on the selection (or the whole element the caret's in) |
@@ -909,7 +970,10 @@ this one has changes this one hasn't seen.
 
 `script` is the screenplay, a line of the file for each of its lines: the
 element (`scene`, `action`, `character`, `parenthetical`, `dialogue`,
-`transition` or `shot`) and the text as typed. Capitals, a
+`transition` or `shot`), the text as typed, and, if any of it is bold,
+italic or underlined, its `style`: a digit for each character of the
+text, adding 1 for bold, 2 for italic and 4 for underline (`"3300"`: the
+first two bold and italic). A draft that's locked has `"locked": true`. Capitals, a
 parenthetical's brackets and the automatic (CONT'D)s are added when it's
 shown, so they're only in the text if you typed them. A line of an element
 the app doesn't know opens as action; a file without `script` (version 2

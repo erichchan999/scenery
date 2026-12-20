@@ -150,7 +150,7 @@ test("side by side, the page fits its half, and the toolbar says less", async ({
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await expect(zoom).toHaveText("100%");
   // Room for the drafts, every element's name and the comments in one row: the names in full.
-  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowLeft");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await expect(zoom).toHaveText("100%");
   await expect(page.locator(".script-toolbar .elements .long").nth(2)).toBeVisible();
   expect((await box(page, ".script-toolbar")).height).toBeLessThan(48); // one row

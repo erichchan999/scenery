@@ -158,6 +158,11 @@ export interface Draft {
   titlePage: TitlePage;
   notes: readonly Note[];
   comments: readonly Comment[];
+  /**
+   * Locked in stone: its script, title page and notes can't be changed
+   * until it's unlocked; it can still be commented on.
+   */
+  locked?: boolean;
 }
 
 /** A project. The code calls it a board, from when there were only cards. */

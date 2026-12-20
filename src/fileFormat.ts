@@ -110,7 +110,7 @@ const GROUPS = "(groups)";
 
 const quoted = (v: string) => JSON.stringify(v);
 /** A line of the script as a line of the file, so a script reads (and compares) like one. */
-const lineText = (l: ScriptLine) => `{ "type": ${quoted(l.type)}, "text": ${quoted(l.text)} }`;
+const lineText = (l: ScriptLine) => `{ "type": ${quoted(l.type)}, "text": ${quoted(l.text)}${l.style ? `, "style": ${quoted(l.style)}` : ""} }`;
 /** Items over several lines of the file, one to a line, indented to sit where they go. */
 const items = (rows: string[], indent: string) => (rows.length ? `[\n${rows.map((r) => `${indent}  ${r}`).join(",\n")}\n${indent}]` : "[]");
 const linesText = (lines: readonly ScriptLine[], indent: string) => items(lines.map(lineText), indent);
@@ -192,6 +192,7 @@ function draftText(d: Draft, indent: string): string {
       `"made": ${quoted(d.made)}`,
       `"from": ${d.from === null ? "null" : quoted(d.from)}`,
       `"by": ${quoted(d.by)}`,
+      ...(d.locked ? [`"locked": true`] : []),
       `"edits": ${oneLine(d.edits)}`,
       `"titlePage": ${block(d.titlePage, inner)}`,
       `"script": ${linesText(d.script, inner)}`,
@@ -381,6 +382,7 @@ function readDrafts(data: Record<string, unknown>): Draft[] {
       titlePage: readTitlePage(d.titlePage),
       notes,
       comments: readComments(d.comments, script, notes),
+      ...(d.locked === true ? { locked: true } : {}),
     };
   });
   return drafts.length ? drafts : [firstDraft(readScript(data.script), readTitlePage(data.titlePage))];

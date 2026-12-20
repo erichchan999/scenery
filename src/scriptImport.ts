@@ -7,7 +7,7 @@
 // onto join back into one, as the Script tab wraps them itself.
 
 import { emptyTitlePage, type TitlePage } from "./model";
-import { looksLikeSceneHeading, speakerName, type ElementType, type ScriptLine } from "./script";
+import { BOLD, ITALIC, UNDERLINE, lineOf, looksLikeSceneHeading, marksOf, speakerName, type ElementType, type MarkedText, type ScriptLine } from "./script";
 
 export interface Imported {
   lines: ScriptLine[];
@@ -29,12 +29,26 @@ const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
 const tidy = (t: string) => t.replace(/[\s\u00a0]+/g, " ").trim();
 
 /** Add text to the script: onto the line before if it's the same element and `join`, else as a line of its own. */
-function push(lines: ScriptLine[], type: ElementType, text: string, join = false) {
-  const t = tidy(text);
-  if (!t) return;
+function push(lines: ScriptLine[], type: ElementType, text: string, join = false, style = "") {
+  const t = tidyMarked({ text, style });
+  if (!t.text) return;
   const last = lines[lines.length - 1];
-  if (join && last?.type === type) last.text = `${last.text} ${t}`;
-  else lines.push({ type, text: t });
+  if (join && last?.type === type) lines[lines.length - 1] = lineOf(type, `${last.text} ${t.text}`, `${marksOf(last)}0${t.style}`);
+  else lines.push(lineOf(type, t.text, t.style));
+}
+
+/** As tidy, keeping each character's mark. */
+function tidyMarked({ text, style }: MarkedText): MarkedText {
+  let t = "";
+  let s = "";
+  for (let i = 0; i < text.length; i++) {
+    if (/[\s\u00a0]/.test(text[i])) {
+      if (t === "" || t.endsWith(" ")) continue;
+      t += " ";
+    } else t += text[i];
+    s += style[i] ?? "0";
+  }
+  return t.endsWith(" ") ? { text: t.slice(0, -1), style: s.slice(0, -1) } : { text: t, style: s };
 }
 
 /** A character's name, perhaps with an extension in brackets, (V.O.), (cont'd)... */
@@ -53,7 +67,39 @@ function finish(lines: ScriptLine[], title = "", titlePage = emptyTitlePage()): 
 
 // ---------- Fountain ----------
 
-/** Fountain's emphasis (*italic*, **bold**, _underline_) taken off, as the script has none; escaped characters as themselves. */
+/** Fountain's emphasis (*italic*, **bold**, ***both***, _underline_) as marks on the text; escaped characters as themselves. */
+function emphasis(raw: string): MarkedText {
+  let text = raw;
+  let marks: number[] = Array.from(raw, () => 0);
+  const take = (re: RegExp, bits: (marker: string) => number) => {
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      const k = m[1].length;
+      const from = m.index + k;
+      const to = m.index + m[0].length - k;
+      for (let i = from; i < to; i++) marks[i] |= bits(m[1]);
+      text = text.slice(0, m.index) + text.slice(from, to) + text.slice(to + k);
+      marks = [...marks.slice(0, m.index), ...marks.slice(from, to), ...marks.slice(to + k)];
+    }
+  };
+  take(/(?<!\\)(\*{1,3})(?=\S)(.+?)(?<=\S)(?<!\\)\1/, (s) => (s.length === 3 ? BOLD | ITALIC : s.length === 2 ? BOLD : ITALIC));
+  take(/(?<!\\)(_)(?=\S)(.+?)(?<=\S)(?<!\\)_/, () => UNDERLINE);
+  let out = "";
+  let style = "";
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\" && /[*_\\]/.test(text[i + 1] ?? "")) i++;
+    out += text[i];
+    style += String(marks[i]);
+  }
+  return { text: out, style };
+}
+
+/** Push text marked up as Fountain marks it. */
+const pushMarked = (lines: ScriptLine[], type: ElementType, raw: string, join = false) => {
+  const e = emphasis(raw);
+  push(lines, type, e.text, join, e.style);
+};
+
+/** Fountain's emphasis taken off (where the element has none); escaped characters as themselves. */
 function plain(t: string) {
   return t
     .replace(/(?<!\\)(\*{1,3})(?=\S)(.+?)(?<=\S)(?<!\\)\1/g, "$2")
@@ -130,9 +176,12 @@ export function parseFountain(text: string): Imported {
     const beforeBlank = blank(i + 1);
 
     if (speech) {
-      const s = plain(t);
-      if (/^\(.*\)$/.test(s)) push(lines, "parenthetical", s);
-      else push(lines, "dialogue", s.replace(/^~\s*/, ""), !newParagraph);
+      const s = emphasis(t);
+      if (/^\(.*\)$/.test(s.text)) push(lines, "parenthetical", s.text, false, s.style);
+      else {
+        const lyric = /^~\s*/.exec(s.text)?.[0].length ?? 0;
+        push(lines, "dialogue", s.text.slice(lyric), !newParagraph, s.style.slice(lyric));
+      }
       newParagraph = false;
       continue;
     }
@@ -140,7 +189,7 @@ export function parseFountain(text: string): Imported {
     // Marked by its first character.
     if (/^===+$/.test(t) || t.startsWith("#") || (t.startsWith("=") && !t.startsWith("=="))) continue; // page breaks, sections, synopses
     if (t.startsWith("!")) {
-      push(lines, "action", plain(t.slice(1)), !after);
+      pushMarked(lines, "action", t.slice(1), !after);
       continue;
     }
     if (t.startsWith("@")) {
@@ -153,7 +202,7 @@ export function parseFountain(text: string): Imported {
       continue;
     }
     if (t.startsWith(">") && t.endsWith("<")) {
-      push(lines, "action", plain(t.slice(1, -1)));
+      pushMarked(lines, "action", t.slice(1, -1));
       continue;
     }
     if (t.startsWith(">")) {
@@ -161,7 +210,7 @@ export function parseFountain(text: string): Imported {
       continue;
     }
     if (t.startsWith("~")) {
-      push(lines, "action", plain(t.slice(1)), !after);
+      pushMarked(lines, "action", t.slice(1), !after);
       continue;
     }
 
@@ -180,7 +229,7 @@ export function parseFountain(text: string): Imported {
       newParagraph = false;
       continue;
     }
-    push(lines, "action", plain(t), !after);
+    pushMarked(lines, "action", t, !after);
   }
   return finish(lines, front.title, front.page);
 }
@@ -244,16 +293,27 @@ function find(n: XNode, name: string): XNode | undefined {
 
 /** A paragraph's text: its <Text> runs, one after another. */
 function textOf(p: XNode): string {
-  let out = "";
+  return markedTextOf(p).text;
+}
+
+/** A paragraph's text and how it's marked: each <Text> run's Style ("Bold+Underline"). */
+function markedTextOf(p: XNode): MarkedText {
+  let text = "";
+  let style = "";
   const walk = (n: XNode) => {
     for (const c of n.children) {
       if (typeof c === "string") continue;
-      if (c.name === "Text") out += c.children.filter((x): x is string => typeof x === "string").join("");
-      else if (c.name !== "Paragraph") walk(c);
+      if (c.name === "Text") {
+        const t = c.children.filter((x): x is string => typeof x === "string").join("");
+        const s = (c.attrs.Style ?? "").toLowerCase().split("+");
+        const mark = (s.includes("bold") ? BOLD : 0) | (s.includes("italic") ? ITALIC : 0) | (s.includes("underline") ? UNDERLINE : 0);
+        text += t;
+        style += String(mark).repeat(t.length);
+      } else if (c.name !== "Paragraph") walk(c);
     }
   };
   walk(p);
-  return out;
+  return { text, style };
 }
 
 const FDX_TYPES: Record<string, ElementType> = {
@@ -353,7 +413,8 @@ export function parseFdx(text: string): Imported {
   const lines: ScriptLine[] = [];
   for (const p of paragraphs(content)) {
     const type = FDX_TYPES[(p.attrs.Type ?? "").toLowerCase()] ?? "action";
-    push(lines, type, textOf(p));
+    const t = markedTextOf(p);
+    push(lines, type, t.text, false, t.style);
   }
   const front = fdxTitlePage(fd);
   return finish(lines, front.title, front.page);

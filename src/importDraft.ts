@@ -38,7 +38,7 @@ export interface DraftImport {
   deleted: boolean;
 }
 
-const sameLines = (a: readonly ScriptLine[], b: readonly ScriptLine[]) => a === b || (a.length === b.length && a.every((l, i) => l.type === b[i].type && l.text === b[i].text));
+const sameLines = (a: readonly ScriptLine[], b: readonly ScriptLine[]) => a === b || (a.length === b.length && a.every((l, i) => l.type === b[i].type && l.text === b[i].text && (l.style ?? "") === (b[i].style ?? "")));
 
 /** The same script, title page and all. */
 export const sameText = (a: Draft, b: Draft) => sameLines(a.script, b.script) && TITLE_PAGE_FIELDS.every((k) => a.titlePage[k] === b.titlePage[k]);
@@ -102,7 +102,8 @@ function mergeDraft(ours: Draft, theirs: Draft, deleted: ReadonlySet<string>) {
 
   let notes: Note[] | null = null;
   const freshNotes: Note[] = [];
-  for (const t of theirs.notes) {
+  // A locked draft takes only comments: its notes stay as they are.
+  for (const t of ours.locked ? [] : theirs.notes) {
     const i = ours.notes.findIndex((n) => n.id === t.id);
     if (i >= 0) {
       const o = ours.notes[i];
