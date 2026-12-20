@@ -91,6 +91,7 @@ export function DraftSwitcher() {
                   {x.id === d.id ? "✓" : ""}
                 </span>
                 {x.name}
+                {x.locked && <LockIcon />}
               </span>
               <kbd>{made(x.made)}</kbd>
             </button>

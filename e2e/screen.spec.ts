@@ -15,7 +15,10 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   // Just the names: no count, no hints, no undo buttons, one action button.
   await expect(page.locator(".timeline .pane-label")).toHaveText("Timeline");
   await expect(page.locator(".scratch .pane-label")).toHaveText("Scratch");
-  await expect(page.locator(".timeline .pane-actions button")).toHaveText(["Add Section", /^Cards/, "?"]);
+  await expect(page.locator(".timeline .pane-actions button")).toHaveText(["Add Section", "?"]);
+  // The Cards tab's menu at its top left, where the Script tab has its own.
+  const menu = await box(page, ".timeline .tab-menu-button");
+  expect(menu.x).toBeLessThan((await box(page, ".timeline .pane-label")).x);
   await expect(page.getByRole("button", { name: /undo|redo/i })).toHaveCount(0);
 
   // Each divider starts its own row, above the first scene of its act.

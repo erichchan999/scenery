@@ -255,7 +255,7 @@ test.describe("comments", () => {
     ]);
   });
 
-  test("can have pictures and songs: Image puts one in from a file, Spotify one from its link; posted, a picture opens bigger and a song plays in Spotify's player", async ({ app: page }) => {
+  test("can have pictures and songs: Image puts one in from a file, Spotify a song at once (× takes it out) to paste its link in; posted, a picture opens bigger and a song plays in Spotify's player", async ({ app: page }) => {
     // Spotify's player, stood in for: nothing goes to Spotify from a test.
     await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
     await openScript(page);
@@ -265,6 +265,15 @@ test.describe("comments", () => {
     await page.keyboard.type("Like this?");
     await writing.locator('input[type="file"]').setInputFiles({ name: "Wet street.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
     await expect(writing.locator("img")).toHaveAttribute("alt", "Wet street");
+
+    // Put in at once, its × there before it has a link.
+    await writing.getByRole("button", { name: "Spotify" }).click();
+    const waiting = writing.locator(".spotify-waiting");
+    const out = waiting.getByRole("button", { name: "Take out this song" });
+    await expect(out).toBeVisible();
+    await expect(out).toHaveCSS("opacity", "1");
+    await out.click();
+    await expect(waiting).toHaveCount(0);
 
     await writing.getByRole("button", { name: "Spotify" }).click();
     const link = writing.getByRole("textbox", { name: "Spotify link" });
@@ -276,6 +285,7 @@ test.describe("comments", () => {
     await page.keyboard.press("Enter");
     await expect(writing.locator("iframe")).toHaveAttribute("src", PLAYER);
     await expect(link).toHaveCount(0);
+    await expect(waiting).toHaveCount(0);
     await writing.getByRole("button", { name: "Comment", exact: true }).click();
 
     const posted = card(page);
@@ -292,6 +302,23 @@ test.describe("comments", () => {
     await expect(big.locator("img")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(big).toHaveCount(0);
+  });
+
+  test("a song's link typed in, not yet added, goes with the comment all the same; Esc takes a waiting song out", async ({ app: page }) => {
+    await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await writing.getByRole("button", { name: "Spotify" }).click();
+    await page.keyboard.press("Escape");
+    await expect(writing.locator(".spotify-waiting")).toHaveCount(0);
+    await expect(writing).toBeVisible(); // Esc there is the song's, not the comment's
+
+    await writing.getByRole("button", { name: "Spotify" }).click();
+    await page.keyboard.type(SONG);
+    await writing.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]?.body).toEqual([{ type: "spotify", url: SONG }]);
   });
 
   test("replies; Resolve from ⋯ hides it (Show resolved is off to begin with); shown, it's green, its text still marked; Reopen; Delete, which Ctrl+Z takes back", async ({ app: page }) => {
@@ -858,6 +885,10 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await page.locator(".draft-name").click();
     await page.getByRole("menuitemcheckbox", { name: "Lock draft" }).click();
     await expect(page.locator(".draft-name .lock-icon")).toBeVisible();
+    // And in the list of drafts.
+    await page.locator(".draft-name").click();
+    await expect(page.getByRole("menuitemradio").first().locator(".lock-icon")).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect.poll(async () => (await fileOf(page)).drafts[0].locked).toBe(true);
     await expect(editor(page)).toHaveAttribute("aria-readonly", "true");
     await expect(page.getByRole("toolbar", { name: "Elements" }).getByRole("button").first()).toBeDisabled();

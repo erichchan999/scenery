@@ -80,7 +80,8 @@ switch that off).
 - Each tab has its own undo (see Undo). Ctrl+P prints the tab showing
   (side by side, the side being worked in). Each tab has its own menu for
   its own printing and exports (**Script ▾** at the start of the Script
-  tab's toolbar, **Cards ▾** at the right of the timeline's header) and
+  tab's toolbar, **Cards ▾** at the start of the timeline's header: both at
+  the top left) and
   its own **?** for its help; the File menu is the project's.
 
 ### The Cards tab
@@ -428,7 +429,8 @@ marks the app's own choice.
   newer one is made, and an older one changed stays that draft. You can go
   back and forth between them freely.
 - **Lock draft** sets a draft in stone until it's unlocked (the same menu
-  item, ticked while it's locked, and a padlock by its name): its script,
+  item, ticked while it's locked, and a padlock by its name, and by its
+  name in the list of drafts): its script,
   title page and notes can't be changed, and no script can be imported
   into it (a draft imported into it brings only comments), but it can
   still be read, selected, copied, printed, exported and
@@ -467,8 +469,12 @@ marks the app's own choice.
     shows offline), shrunk to 1600 pixels on its longest side if it's
     bigger.
   - **Spotify**: a song, album, playlist, artist, episode or show, from its
-    link (Share → Copy link in Spotify); a Spotify link pasted into a
-    comment comes in this way too. It shows as Spotify's player.
+    link (Share → Copy link in Spotify). The button puts it in at once, a
+    box to paste its link in, with its × to take it out again (as does Esc
+    in it); pasted, the link is the player straight away (typed, Enter or
+    Add). Until it has a link it's nothing: posted like that, it's left out.
+    A Spotify link pasted into the text comes in as a song too. It shows as
+    Spotify's player.
   As many as you like, in any order, with words between. × (as the pointer's
   over one) takes it out; so does Backspace at the start of the text after
   it (or Delete at the end of the text before it), which picks it out the
@@ -733,7 +739,7 @@ showing prints. The browser's own headers and footers (date, file path) are
 left off: the page sets its own margins.
 
 For the **cards**:
-- **Print beat sheet…** (Cards ▾ at the right of the timeline's header,
+- **Print beat sheet…** (Cards ▾ at the start of the timeline's header,
   or Ctrl+P on the Cards tab) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
   **beat sheet**: the title, date and scene count, then each section with

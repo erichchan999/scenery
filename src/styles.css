@@ -118,9 +118,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .script-toolbar .tab-menu { margin-right: -6px; }
 .tab-menu-button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; font-size: 13px; font-weight: 600; border-radius: 5px; }
 .tab-menu-button:hover, .tab-menu-button[aria-expanded="true"] { background: var(--hover-strong); }
-.pane-head .tab-menu-button { height: 22px; font-size: 12px; color: var(--muted); }
-.pane-head .tab-menu-button:hover, .pane-head .tab-menu-button[aria-expanded="true"] { color: var(--text); }
-.pane-head .tab-menu .menu { left: auto; right: 0; }
+/* The Cards tab's, before the timeline's label: where the Script tab has its own. */
+.pane-head .tab-menu { margin-right: 4px; }
 .file-menu-button { height: 28px; padding: 0 10px; color: var(--muted); }
 .file-menu-button:hover, .file-menu-button[aria-expanded="true"] { color: var(--text); background: var(--hover-strong); }
 .menu {
@@ -913,6 +912,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .draft-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .draft-caret { color: var(--muted); font-size: 10px; }
 .draft-menu { min-width: 260px; max-height: 60vh; overflow-y: auto; }
+.draft-menu .lock-icon { margin-left: 6px; vertical-align: -1px; }
 .menu .check { display: inline-block; width: 1.3em; color: var(--accent); }
 @container (max-width: 640px) { .draft-name { max-width: 96px; } }
 
@@ -1058,6 +1058,11 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .spotify-ask button { height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--line-strong); border-radius: 6px; }
 .spotify-ask button:hover { background: var(--hover-strong); }
 .spotify-ask .comment-hint { flex-basis: 100%; }
+/* A song put in, its link still to paste: a box in the text with its × always there. */
+.spotify-waiting { display: flex; align-items: flex-start; gap: 2px; padding: 6px 4px 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.spotify-waiting > .spotify-ask { flex: 1; align-items: center; padding: 0; }
+.spotify-waiting > .spotify-ask > svg { flex: none; color: var(--muted); }
+.body-editor .spotify-waiting > .block-remove { position: static; flex: none; margin-top: 3px; opacity: 1; background: none; box-shadow: none; }
 .picture-viewer { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 32px; background: var(--backdrop); cursor: zoom-out; }
 .picture-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: var(--shadow-pop); }
 

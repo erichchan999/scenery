@@ -32,6 +32,9 @@ export function cleanBody(body: readonly Block[]): Block[] {
       while (from < to && blank(b.lines[from])) from++;
       while (to > from && blank(b.lines[to - 1])) to--;
       if (from < to) out.push({ type: "script", lines: b.lines.slice(from, to).map((l) => lineOf(l.type, l.text, l.style)) });
+    } else if (b.type === "spotify" && !b.url) {
+      // A song not yet put in (its link still to paste): nothing.
+      continue;
     } else {
       out.push(b);
     }

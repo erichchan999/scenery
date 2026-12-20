@@ -313,16 +313,23 @@ export function BodyEditor({
   const [fresh, setFresh] = useState<number | null>(null);
   /** What's put in that Backspace or Delete next to it picked out: pressed again, it's taken out. */
   const [armed, setArmed] = useState<number | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [link, setLink] = useState("");
-  const [bad, setBad] = useState(false);
+  /** What's typed in each song still waiting for its link (it isn't its link until Enter or Add). */
+  const typed = useRef(new Map<number, string>());
+
+  /** What it says: a song waiting with a good link typed in it is that song, posted as it is. */
+  const blocksOf = (list: readonly Item[]): Block[] =>
+    list.map((x) => {
+      if (x.block.type !== "spotify" || x.block.url) return x.block;
+      const l = spotifyLink(typed.current.get(x.key) ?? "");
+      return l ? { type: "spotify", url: l.url } : x.block;
+    });
 
   const change = (fn: (list: Item[]) => Item[]) => {
     const next = fn(current.current);
     if (next === current.current) return;
     current.current = next;
     setItems(next);
-    report.current(next.map((x) => x.block));
+    report.current(blocksOf(next));
   };
 
   /** The text with the keyboard, and where its caret is; or, if none has it, the one last written in. */
@@ -350,7 +357,8 @@ export function BodyEditor({
         next = [...list.slice(0, i), before, ...added, tail, ...list.slice(i + 1)];
       }
       where.current = { key: tail.key, at: 0 };
-      setFresh((added.find((x) => x.block.type === "script") ?? tail).key);
+      // The keyboard to what's put in, if it takes typing (some script, a song's link); otherwise to the text after it.
+      setFresh((added.find((x) => x.block.type === "script" || (x.block.type === "spotify" && !x.block.url)) ?? tail).key);
       return normalize(next);
     });
 
@@ -438,13 +446,34 @@ export function BodyEditor({
     }
   };
 
-  const addSpotify = () => {
-    const l = spotifyLink(link);
-    if (!l) return setBad(true);
-    insert([{ type: "spotify", url: l.url }], where.current);
-    setAsking(false);
-    setLink("");
-    setBad(false);
+  /** A song put in where the caret is: its link to paste in it, or it to take out again (×). */
+  const addSpotify = () => insert([{ type: "spotify", url: "" }]);
+
+  /** The song waiting for its link has one: its player. The keyboard goes on to the text after it. */
+  const setSong = (key: number, url: string) => {
+    setBlock(key, { type: "spotify", url });
+    const next = textNext(key, 1);
+    if (next) requestAnimationFrame(() => focusText(next.key, "start"));
+  };
+
+  /** The song waiting for its link taken out (Esc): back to the text before it, where the song was. */
+  const dropSong = (key: number) => {
+    const back = textNext(key, -1);
+    const at = back?.block.type === "text" ? back.block.text.length : 0;
+    remove(key);
+    if (!back) return;
+    requestAnimationFrame(() => {
+      const t = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${back.key}"]`);
+      if (!t) return;
+      t.focus({ preventScroll: true });
+      t.setSelectionRange(at, at);
+    });
+  };
+
+  /** A link typed in a song waiting for one: if it's good, what's posted has the song. */
+  const typeSong = (key: number, text: string) => {
+    typed.current.set(key, text);
+    report.current(blocksOf(current.current));
   };
 
   /** Pasted into text: a picture, lines of script or a Spotify link each come in as what they are. */
@@ -546,6 +575,14 @@ export function BodyEditor({
             </div>
           );
         }
+        if (b.type === "spotify" && !b.url) {
+          return (
+            <div key={x.key} class={`body-embed block-removable spotify-waiting${pick}`}>
+              <SpotifyAsk add={(url) => setSong(x.key, url)} close={() => dropSong(x.key)} typed={(text) => typeSong(x.key, text)} />
+              <Remove label="Take out this song" run={() => remove(x.key)} />
+            </div>
+          );
+        }
         return (
           <div key={x.key} class={`body-embed block-removable${pick}`}>
             {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame url={b.url} />}
@@ -553,7 +590,6 @@ export function BodyEditor({
           </div>
         );
       })}
-      {asking && <SpotifyAsk link={link} bad={bad} set={(v) => (setLink(v), setBad(false))} add={addSpotify} close={() => setAsking(false)} />}
       <div class="block-add" role="group" aria-label="Put in">
         <button type="button" aria-label="Script" title="Some script, where the caret is: a change you'd make, a scene, lines of dialogue" onMouseDown={keep} onClick={addScript}>
           <ScriptIcon />
@@ -561,7 +597,7 @@ export function BodyEditor({
         <button type="button" aria-label="Image" title="A picture, where the caret is (or paste one, or drop it here)" onMouseDown={keep} onClick={() => files.current?.click()}>
           <PictureIcon />
         </button>
-        <button type="button" aria-label="Spotify" title="A song, album or playlist on Spotify, where the caret is" aria-pressed={asking} onMouseDown={keep} onClick={() => setAsking(!asking)}>
+        <button type="button" aria-label="Spotify" title="A song, album or playlist on Spotify, where the caret is" onMouseDown={keep} onClick={addSpotify}>
           <SpotifyIcon />
         </button>
         <input
@@ -582,12 +618,23 @@ export function BodyEditor({
   );
 }
 
-/** The box for a Spotify link, under what's being written. */
-function SpotifyAsk({ link, bad, set, add, close }: { link: string; bad: boolean; set: (v: string) => void; add: () => void; close: () => void }) {
+/**
+ * A song put in, waiting for its link: a box to paste it in (pasted, it's
+ * the player at once; typed, Enter or Add). Esc takes it out again.
+ */
+function SpotifyAsk({ add, close, typed }: { add: (url: string) => void; close: () => void; typed: (text: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState("");
+  const [bad, setBad] = useState(false);
   useLayoutEffect(() => input.current?.focus({ preventScroll: true }), []);
+  const take = (text: string) => {
+    const l = spotifyLink(text);
+    if (l) add(l.url);
+    else setBad(true);
+  };
   return (
     <div class="spotify-ask">
+      <SpotifyIcon />
       <input
         ref={input}
         type="url"
@@ -595,18 +642,28 @@ function SpotifyAsk({ link, bad, set, add, close }: { link: string; bad: boolean
         placeholder="Paste a Spotify link"
         aria-label="Spotify link"
         aria-invalid={bad}
-        onInput={(e) => set(e.currentTarget.value)}
+        onInput={(e) => {
+          setLink(e.currentTarget.value);
+          setBad(false);
+          typed(e.currentTarget.value);
+        }}
+        onPaste={(e) => {
+          const l = spotifyLink(e.clipboardData?.getData("text/plain") ?? "");
+          if (!l) return;
+          e.preventDefault();
+          add(l.url);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            add();
+            take(link);
           } else if (e.key === "Escape") {
             e.preventDefault();
             close();
           }
         }}
       />
-      <button type="button" onClick={add}>
+      <button type="button" onClick={() => take(link)}>
         Add
       </button>
       {bad && <p class="comment-hint">That isn't a link to Spotify: in Spotify, Share → Copy link.</p>}

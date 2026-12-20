@@ -313,6 +313,7 @@ export function Timeline() {
       onDblClick={onDblClick}
     >
       <div class="pane-head">
+        <CardsMenu />
         <div class="pane-label">Timeline</div>
         <ZoomControls
           label="Timeline zoom"
@@ -327,7 +328,6 @@ export function Timeline() {
           <button type="button" onClick={() => newActBreak()}>
             Add Section
           </button>
-          <CardsMenu />
           <HelpButton tab="cards" />
         </div>
       </div>
