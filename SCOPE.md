@@ -80,15 +80,16 @@ switch that off).
 - Each tab has its own undo (see Undo). Ctrl+P prints the tab showing
   (side by side, the side being worked in). Each tab has its own menu for
   its own printing and exports (**Script ▾** at the start of the Script
-  tab's toolbar, **Cards ▾** at the start of the timeline's header: both at
-  the top left) and
+  tab's toolbar, **Cards ▾** at the start of the Cards tab's: both at the
+  top left) and
   its own **?** for its help; the File menu is the project's.
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
   Sections (act breaks) sit between cards as a labelled break and start a
-  new row. Its header is just the word "Timeline", its zoom buttons and an
-  **Add Section** button; the scratch area's is just "Scratch". No undo/redo
+  new row. Its header is just the word "Timeline" and its zoom buttons
+  (**Add Section** is in the bar above it); the scratch area's is just
+  "Scratch". No undo/redo
   buttons: use Ctrl+Z / Ctrl+Y.
 - The timeline zooms too, to see more of the story at once or read the
   cards bigger: Ctrl+wheel over it, or **−** / **+** in its header (20%–200%;
@@ -108,8 +109,10 @@ switch that off).
   in view. Left-drag on empty space draws a selection box.
 - Empty areas say what to do: an empty timeline says to double-click or
   drag cards up; an empty scratch area says to double-click.
-- The **?** at the right of the timeline's header (or the ? key) lists
-  every mouse action and shortcut. The browser tab shows the project's name and a card icon.
+- A bar along the top, as the Script tab has, over the timeline: **Cards ▾**
+  (Print beat sheet…) at its start, then **Add Section**, and **?** at its
+  end, which (as the ?
+  key does) lists every mouse action and shortcut. The browser tab shows the project's name and a card icon.
 - If something unexpected goes wrong inside the app, a banner says so
   rather than failing silently; saving carries on.
 - A divider bar between them sets how much room each gets; the split is
@@ -192,8 +195,8 @@ switch that off).
   order, then scratch cards top to bottom. Into the scratch area, scratch
   cards keep their arrangement and timeline cards fan out from the one you
   grabbed.
-- Sections live only in the timeline. **Add Section** in the timeline
-  header adds one before the selected scene (else at the end), named
+- Sections live only in the timeline. **Add Section**, in the Cards tab's
+  bar just after Cards ▾, adds one before the selected scene (else at the end), named
   "New section" and ready to retype. Select it like a card; click its label
   again or double-click to rename; drag to move (within the timeline only);
   Delete to remove.
@@ -739,7 +742,7 @@ showing prints. The browser's own headers and footers (date, file path) are
 left off: the page sets its own margins.
 
 For the **cards**:
-- **Print beat sheet…** (Cards ▾ at the start of the timeline's header,
+- **Print beat sheet…** (Cards ▾ at the start of the Cards tab's bar,
   or Ctrl+P on the Cards tab) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
   **beat sheet**: the title, date and scene count, then each section with

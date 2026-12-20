@@ -118,8 +118,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .script-toolbar .tab-menu { margin-right: -6px; }
 .tab-menu-button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; font-size: 13px; font-weight: 600; border-radius: 5px; }
 .tab-menu-button:hover, .tab-menu-button[aria-expanded="true"] { background: var(--hover-strong); }
-/* The Cards tab's, before the timeline's label: where the Script tab has its own. */
-.pane-head .tab-menu { margin-right: 4px; }
 .file-menu-button { height: 28px; padding: 0 10px; color: var(--muted); }
 .file-menu-button:hover, .file-menu-button[aria-expanded="true"] { color: var(--text); background: var(--hover-strong); }
 .menu {
@@ -251,16 +249,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ---------- Timeline ---------- */
 .timeline { overflow: auto; background: var(--panel); padding: 8px 16px 18px; }
 .pane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-.pane-actions { display: flex; align-items: center; gap: 6px; }
-.pane-actions button { white-space: nowrap; }
-.pane-actions > button:not(.help-button) {
+.cards-toolbar .toolbar-action {
+  white-space: nowrap;
   height: 26px;
   padding: 0 10px;
   font-size: 12px;
   color: var(--muted);
   border: 1px solid var(--line);
 }
-.pane-actions > button:not(.help-button):hover { color: var(--text); border-color: var(--line-hover); }
+.cards-toolbar .toolbar-action:hover { color: var(--text); border-color: var(--line-hover); }
 .flow { display: flex; flex-wrap: wrap; gap: var(--tl-gap); align-items: flex-start; }
 /* Zoom (--tl-zoom, set on the pane): each scene takes its zoomed size in the
    rows, and its card is laid out at full size and scaled to fill that,
@@ -787,6 +784,18 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 }
 
 .script-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The Cards tab's bar, as the Script tab's below: its menu at the start, its help at the end. */
+.cards-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.cards-toolbar .help-button { margin-left: auto; }
 .script-toolbar {
   /* Narrow (side by side), its parts say less: see below. */
   container-type: inline-size;

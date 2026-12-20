@@ -44,6 +44,7 @@ import { CompareDrafts } from "./Compare";
 import { PictureViewer } from "./Body";
 import { startComposing } from "./margins";
 import { HelpDialog } from "./HelpDialog";
+import { CardsToolbar } from "./CardsToolbar";
 import { ThemeToggle } from "./ThemeToggle";
 import { TitlePageDialog } from "./TitlePageDialog";
 import { openFind } from "./FindBar";
@@ -241,6 +242,7 @@ export function App() {
         {TABS.map((t) =>
           !showing(t) ? null : t === "cards" ? (
             <section key={t} {...sideProps("cards")} aria-label="Cards">
+              <CardsToolbar />
               <div ref={panes} class="panes" style={{ gridTemplateRows: `minmax(0, ${s}fr) 7px minmax(0, ${1 - s}fr)` }}>
                 <Timeline />
                 <SplitBar container={panes} />

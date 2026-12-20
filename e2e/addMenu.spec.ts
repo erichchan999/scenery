@@ -108,13 +108,13 @@ test("away from the board, or while typing, Tab does what it always does", async
   await expect(menu(page)).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
 
-  // Over the timeline's header and its buttons, where a double-click adds nothing either.
+  // Over the timeline's header, and Add Section in the bar above it, where a double-click adds nothing either.
   await page.locator("body").click({ position: { x: 700, y: 15 } }); // the focus off that button
   const head = await box(page, ".timeline .pane-head");
   await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
   await page.keyboard.press("Tab");
   await expect(menu(page)).toHaveCount(0);
-  const addSection = await box(page, '.timeline .pane-actions button');
+  const addSection = await box(page, ".cards-toolbar .toolbar-action");
   await page.mouse.move(addSection.x + addSection.width / 2, addSection.y + addSection.height / 2);
   await page.keyboard.press("Tab");
   await expect(menu(page)).toHaveCount(0);

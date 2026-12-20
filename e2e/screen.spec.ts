@@ -15,10 +15,17 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   // Just the names: no count, no hints, no undo buttons, one action button.
   await expect(page.locator(".timeline .pane-label")).toHaveText("Timeline");
   await expect(page.locator(".scratch .pane-label")).toHaveText("Scratch");
-  await expect(page.locator(".timeline .pane-actions button")).toHaveText(["Add Section", "?"]);
-  // The Cards tab's menu at its top left, where the Script tab has its own.
-  const menu = await box(page, ".timeline .tab-menu-button");
-  expect(menu.x).toBeLessThan((await box(page, ".timeline .pane-label")).x);
+  // A bar along the top of the tab, as the Script tab has: its menu at the start, then Add Section; its help at the end; the timeline under it.
+  await expect(page.locator(".cards-toolbar button")).toHaveText([/^Cards/, "Add Section", "?"]);
+  await expect(page.locator(".timeline .pane-head button", { hasText: "Add Section" })).toHaveCount(0);
+  const bar = await box(page, ".cards-toolbar");
+  const menu = await box(page, ".cards-toolbar .tab-menu-button");
+  const help = await box(page, ".cards-toolbar .help-button");
+  const timeline = await box(page, ".timeline");
+  expect(menu.x - bar.x).toBeLessThan(24);
+  expect(bar.x + bar.width - (help.x + help.width)).toBeLessThan(24);
+  expect(timeline.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  await expect(page.locator(".cards-toolbar")).toHaveCSS("border-bottom-style", "solid");
   await expect(page.getByRole("button", { name: /undo|redo/i })).toHaveCount(0);
 
   // Each divider starts its own row, above the first scene of its act.

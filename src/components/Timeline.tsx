@@ -4,7 +4,6 @@ import {
   clearSelection,
   editChange,
   editing,
-  newActBreak,
   newTimelineCard,
   selection,
   startEditing,
@@ -18,19 +17,6 @@ import { renameDivider } from "../ops";
 import { draggingIds, timelineIndexAt } from "../drag";
 import { CardView, boardUndoKey, useSelectable } from "./CardView";
 import { ZoomControls } from "./ZoomControls";
-import { TabMenu } from "./TabMenu";
-import { MenuAction } from "./Comments";
-import { HelpButton } from "./HelpDialog";
-import { printBeatSheet } from "../print";
-
-/** The Cards tab's own menu: the timeline as a beat sheet. */
-function CardsMenu() {
-  return (
-    <TabMenu label="Cards" title="Print the beat sheet">
-      {(close) => <MenuAction label="Print beat sheet…" keys="Ctrl+P" run={printBeatSheet} close={close} />}
-    </TabMenu>
-  );
-}
 import { composing, releaseButtonFocus } from "../dom";
 
 let timelineEl: HTMLElement | null = null;
@@ -313,7 +299,6 @@ export function Timeline() {
       onDblClick={onDblClick}
     >
       <div class="pane-head">
-        <CardsMenu />
         <div class="pane-label">Timeline</div>
         <ZoomControls
           label="Timeline zoom"
@@ -324,12 +309,6 @@ export function Timeline() {
           inLabel="Zoom the timeline in"
           fitTitle="Fit every scene in view (Ctrl+0)"
         />
-        <div class="pane-actions">
-          <button type="button" onClick={() => newActBreak()}>
-            Add Section
-          </button>
-          <HelpButton tab="cards" />
-        </div>
       </div>
       <div class="flow">
         {timeline.map((item) =>
