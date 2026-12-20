@@ -1,0 +1,761 @@
+// The script's drafts; comments and notes on them, which can say more than
+// text (some script, a picture, a song); importing drafts from another
+// copy of the project; and comparing two drafts. See SCOPE.md, "Drafts",
+// "Comments", "Notes", "Importing a draft" and "Comparing drafts".
+
+import type { Locator, Page } from "@playwright/test";
+import { test, expect, box } from "./fixtures";
+import { SAMPLE_FILE, controls, readBoard, writeFile } from "./fakeFiles";
+import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
+import { sampleBoard, sampleScript } from "../src/sample";
+import type { Board, Comment, Draft, Note } from "../src/model";
+import type { ScriptLine } from "../src/script";
+
+const editor = (page: Page) => page.locator(".script-text");
+const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
+/** Each line's element and text, in a script drawn on the page. */
+const linesIn = (where: Locator) => where.locator(".ln").evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.type, e.textContent ?? ""]));
+const lines = (page: Page) => linesIn(editor(page));
+const draftName = (page: Page) => page.locator(".script-toolbar .draft-label");
+const commentsButton = (page: Page) => page.getByRole("button", { name: /^Comments(: |$)/ });
+const notesButton = (page: Page) => page.getByRole("button", { name: /^Notes(: |$)/ });
+const card = (page: Page, name = "Comment") => page.getByRole("complementary", { name: "Comments" }).getByRole("article", { name, exact: true });
+const noteCard = (page: Page) => page.getByRole("complementary", { name: "Notes" }).getByRole("article", { name: "Note", exact: true });
+/** What a comment or note says, in words. */
+const said = (where: Locator) => where.locator(":scope > .body-view > .body-text");
+
+async function openScript(page: Page) {
+  await page.getByRole("tab", { name: "Script" }).click();
+  await expect(editor(page)).toBeFocused();
+}
+
+/**
+ * Select from character `from` of line `i` to character `to` of line `j`
+ * (of line `i`, if not given), as dragging over them would; the lines of
+ * the script, or of another drawn in `within`.
+ */
+async function select(page: Page, i: number, from: number, to: number, j = i, within = ".script-text") {
+  await page.evaluate(
+    ([within, i, from, j, to]) => {
+      const lns = document.querySelectorAll(`${within} .ln`);
+      const textOf = (n: number) => document.createTreeWalker(lns[n], NodeFilter.SHOW_TEXT).nextNode() as Text;
+      const r = document.createRange();
+      r.setStart(textOf(i), from);
+      r.setEnd(textOf(j), to);
+      const s = getSelection()!;
+      s.removeAllRanges();
+      s.addRange(r);
+    },
+    [within, i, from, j, to] as const,
+  );
+}
+
+/** Comment on characters `from` to `to` of line `i`. */
+async function comment(page: Page, i: number, from: number, to: number, text: string) {
+  await select(page, i, from, to);
+  await page.keyboard.press("Control+Alt+m");
+  await expect(page.getByRole("article", { name: "New comment" }).getByRole("textbox", { name: "Comment" })).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("article", { name: "New comment" })).toHaveCount(0);
+}
+
+/** A note on characters `from` to `to` of line `i`. */
+async function note(page: Page, i: number, from: number, to: number, text: string) {
+  await select(page, i, from, to);
+  await page.keyboard.press("Control+Alt+n");
+  await expect(page.getByRole("article", { name: "New note" }).getByRole("textbox", { name: "Note" })).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("article", { name: "New note" })).toHaveCount(0);
+}
+
+/** The project as saved in its file. */
+const fileOf = (page: Page) => readBoard(page, SAMPLE_FILE);
+
+const MARKS = ["scenery-comment", "scenery-resolved", "scenery-comment-active", "scenery-note", "scenery-note-active"];
+/** How many pieces of the script each kind of mark is on. */
+const highlights = (page: Page) => page.evaluate((names) => Object.fromEntries(names.map((n) => [n, CSS.highlights.get(n)?.size ?? 0])), MARKS);
+const marks = (some: Record<string, number> = {}) => ({ ...Object.fromEntries(MARKS.map((n) => [n, 0])), ...some });
+
+/** A colour of the theme's, as the browser draws it. */
+const themeColour = (page: Page, name: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    return c;
+  }, name);
+
+const text = (t: string) => ({ type: "text", text: t });
+const SONG = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC";
+const PLAYER = "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC";
+/** A picture, one pixel. */
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+test.describe("comments", () => {
+  test("select some text, Ctrl+Alt+M, write: a comment beside the page, level with its text, which is marked; saved with the project", async ({ app: page }) => {
+    await openScript(page);
+    await select(page, 2, 0, 22); // "Rain on the windscreen"
+    // Beside the selection: a comment, or a note.
+    const actions = page.getByRole("toolbar", { name: "The selection" });
+    await expect(actions.getByRole("button")).toHaveCount(2);
+    await expect(actions.getByRole("button", { name: "Comment" })).toBeVisible();
+    await expect(actions.getByRole("button", { name: "Note" })).toBeVisible();
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await expect(writing.getByRole("button", { name: "Comment", exact: true })).toBeDisabled();
+    await page.keyboard.type("Which city?");
+    await page.keyboard.press("Control+Enter");
+
+    const posted = card(page);
+    await expect(said(posted)).toHaveText("Which city?");
+    await expect(posted.locator(".comment-name")).toHaveText("Guest");
+    await expect(commentsButton(page)).toHaveAccessibleName("Comments: 1 open");
+    await expect(editor(page)).toBeFocused(); // back to writing
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-comment-active": 1 }));
+
+    const sheet = await box(page, ".script-sheet");
+    const margin = await box(page, ".comment-margin");
+    expect(margin.x).toBeGreaterThanOrEqual(sheet.x + sheet.width);
+    await expect
+      .poll(async () => {
+        const textTop = await line(page, 2).evaluate((el) => el.getBoundingClientRect().top);
+        return Math.abs((await posted.boundingBox())!.y - textTop);
+      })
+      .toBeLessThan(2);
+
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments).toEqual([
+      expect.objectContaining({ body: [text("Which city?")], quote: "Rain on the windscreen", from: [2, 0], to: [2, 22], status: "open", note: null, replies: [] }),
+    ]);
+    const saved = await fileOf(page);
+    expect(saved.people).toEqual({ [saved.drafts[0].comments[0].by]: { name: "Guest" } });
+
+    // Picked out no more (the caret's somewhere else), it's marked more lightly.
+    await line(page, 5).click();
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-comment": 1 }));
+  });
+
+  test("a comment half written stays as it was while the script above it is typed in, and goes on the same text", async ({ app: page }) => {
+    await openScript(page);
+    await select(page, 2, 0, 22); // "Rain on the windscreen"
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" }).getByRole("textbox", { name: "Comment" });
+    await expect(writing).toBeFocused();
+    await page.keyboard.type("Which city?");
+
+    // A line put in above it: the text it's on moves down one, and the comment with it.
+    await line(page, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(editor(page)).toBeFocused();
+    await expect(writing).toHaveValue("Which city?");
+
+    await page.getByRole("article", { name: "New comment" }).getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(said(card(page))).toHaveText("Which city?");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments).toEqual([
+      expect.objectContaining({ body: [text("Which city?")], quote: "Rain on the windscreen", from: [3, 0], to: [3, 22] }),
+    ]);
+  });
+
+  test("with nothing selected, it's on the caret's line; Esc leaves it unwritten", async ({ app: page }) => {
+    await openScript(page);
+    await line(page, 5).click();
+    await page.keyboard.press("Control+Alt+m");
+    await expect(page.getByRole("article", { name: "New comment" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("article", { name: "New comment" })).toHaveCount(0);
+    await expect(editor(page)).toBeFocused();
+    await comment(page, 5, 7, 7, "The whole line.");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]).toMatchObject({ from: [5, 0], to: [5, 43], quote: "Ruth smiles at nothing. She plays it again." });
+  });
+
+  test("moves with its text as the script's written, and is gone with it", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 5, 0, 4, "Who?"); // "Ruth"
+    await line(page, 5).click({ position: { x: 2, y: 4 } });
+    await page.keyboard.press("Home");
+    await page.keyboard.type("Old ");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]).toMatchObject({ from: [5, 4], to: [5, 8] });
+    // Its text deleted, it says so.
+    await select(page, 5, 4, 8);
+    await page.keyboard.press("Backspace");
+    await expect(card(page).locator(".comment-gone")).toHaveText("The text it was on is gone: “Ruth”");
+  });
+
+  test("can have some script in it: Script puts in the lines it's on, to write as you'd have them, elements and all; posted, it reads as script and copies into the script", async ({ app: page }) => {
+    await openScript(page);
+    await select(page, 5, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("Let it build?");
+    await writing.getByRole("button", { name: "Script" }).click();
+    const snippet = writing.locator(".snippet-text");
+    await expect(snippet).toBeFocused();
+    await expect(snippet.locator(".ln")).toHaveText(["Ruth smiles at nothing. She plays it again."]);
+    await page.keyboard.press("Control+a"); // the snippet's lines, not the script's
+    await page.keyboard.type("Ruth smiles. She plays it again, louder.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+3");
+    // The toolbar's elements are the snippet's, while it's being written.
+    await expect(page.getByRole("toolbar", { name: "Elements" }).getByRole("button", { name: "Character" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.type("Frank");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Again?");
+    const written = [
+      ["action", "Ruth smiles. She plays it again, louder."],
+      ["character", "Frank"],
+      ["dialogue", "Again?"],
+    ];
+    expect(await linesIn(snippet)).toEqual(written);
+    await page.keyboard.press("Control+Enter");
+
+    const posted = card(page);
+    await expect(said(posted)).toHaveText("Let it build?");
+    expect(await linesIn(posted.locator(".block-script"))).toEqual(written);
+    await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again."); // only suggested
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]?.body).toEqual([text("Let it build?"), { type: "script", lines: written.map(([type, text]) => ({ type, text })) }]);
+
+    // Its Copy button, then Ctrl+V in the script: the lines, elements and all.
+    await posted.getByRole("button", { name: "Copy the script" }).click();
+    await expect(posted.locator(".block-copy")).toHaveText("Copied");
+    await line(page, 49).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    expect((await lines(page)).slice(49)).toEqual([["action", "She starts the engine anyway."], ...written, ["transition", "CUT TO:"]]);
+
+    // Or some of it selected, and Ctrl+C.
+    await posted.locator(".block-script .snippet").click();
+    await select(page, 1, 0, 6, 2, ".comment-card .block-script");
+    await page.keyboard.press("Control+c");
+    await line(page, 1).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    expect((await lines(page)).slice(1, 4)).toEqual([
+      ["scene", "INT. TAXI - NIGHT"],
+      ["character", "Frank"],
+      ["dialogue", "Again?"],
+    ]);
+  });
+
+  test("can have pictures and songs: Image puts one in from a file, Spotify one from its link; posted, a picture opens bigger and a song plays in Spotify's player", async ({ app: page }) => {
+    // Spotify's player, stood in for: nothing goes to Spotify from a test.
+    await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("Like this?");
+    await writing.locator('input[type="file"]').setInputFiles({ name: "Wet street.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await expect(writing.locator("img")).toHaveAttribute("alt", "Wet street");
+
+    await writing.getByRole("button", { name: "Spotify" }).click();
+    const link = writing.getByRole("textbox", { name: "Spotify link" });
+    await expect(link).toBeFocused();
+    await page.keyboard.type("https://example.com/a-song");
+    await page.keyboard.press("Enter");
+    await expect(link).toHaveAttribute("aria-invalid", "true");
+    await link.fill(`${SONG}?si=0123456789abcdef`);
+    await page.keyboard.press("Enter");
+    await expect(writing.locator("iframe")).toHaveAttribute("src", PLAYER);
+    await expect(link).toHaveCount(0);
+    await writing.getByRole("button", { name: "Comment", exact: true }).click();
+
+    const posted = card(page);
+    await expect(posted.locator(".block-picture img")).toHaveAttribute("src", `data:image/png;base64,${PNG}`);
+    await expect(posted.locator("iframe.block-spotify")).toHaveAttribute("src", PLAYER);
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]?.body).toEqual([
+      text("Like this?"),
+      { type: "image", src: `data:image/png;base64,${PNG}`, alt: "Wet street", width: 1, height: 1 },
+      { type: "spotify", url: SONG },
+    ]);
+
+    await posted.locator(".block-picture").click();
+    const big = page.getByRole("dialog", { name: "Wet street" });
+    await expect(big.locator("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(big).toHaveCount(0);
+  });
+
+  test("replies; Resolve from ⋯ makes it green, its text still marked; Show resolved off hides it; Reopen; Delete, which Ctrl+Z takes back", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 2, 0, 4, "How hard?");
+    const c = card(page);
+    await c.getByRole("textbox", { name: "Reply" }).click();
+    await page.keyboard.type("Pouring.");
+    await page.keyboard.press("Control+Enter");
+    await expect(c.locator(".comment-reply .body-text")).toHaveText("Pouring.");
+
+    await expect(c.getByRole("button", { name: "Resolve" })).toHaveCount(0);
+    await c.getByRole("button", { name: "More for this comment" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Edit", "Resolve", "Delete"]);
+    await page.getByRole("menuitem", { name: "Resolve" }).click();
+    const resolved = card(page, "Resolved comment");
+    await expect(resolved.locator(".resolved-badge")).toHaveText("Resolved");
+    await expect(commentsButton(page)).toHaveAccessibleName("Comments");
+    // Green: the bar down its side, and its badge.
+    const bar = await resolved.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
+    expect(bar).toBe(await themeColour(page, "--resolved"));
+    const [r, g, b] = bar.match(/\d+/g)!.map(Number);
+    expect(g).toBeGreaterThan(Math.max(r, b));
+    await expect(resolved.locator(".resolved-badge")).toHaveCSS("color", await themeColour(page, "--resolved-text"));
+    await line(page, 7).click();
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-resolved": 1 }));
+
+    await commentsButton(page).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show resolved" }).click();
+    await expect(resolved).toHaveCount(0);
+    await expect.poll(() => highlights(page)).toEqual(marks());
+    await commentsButton(page).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show resolved" }).click();
+    await resolved.getByRole("button", { name: "More for this comment" }).click();
+    await page.getByRole("menuitem", { name: "Reopen" }).click();
+    await expect(commentsButton(page)).toHaveAccessibleName("Comments: 1 open");
+
+    await c.getByRole("button", { name: "More for this comment" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(c).toHaveCount(0);
+    // Remembered as deleted, so importing a copy of this draft won't bring it back.
+    await expect.poll(async () => (await fileOf(page)).deleted).toHaveLength(1);
+    expect((await fileOf(page)).drafts[0].comments).toEqual([]);
+
+    await line(page, 0).click();
+    await page.keyboard.press("Control+z");
+    await expect(said(c)).toHaveText("How hard?");
+    await expect(c.locator(".comment-reply .body-text")).toHaveText("Pouring.");
+  });
+
+  test("Show comments and Show resolved are on to begin with; Show comments off hides the margin and the marks, and the page has the room again", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 2, 0, 4, "How hard?");
+    const zoom = page.locator(".script-toolbar .pct");
+    const withMargin = await zoom.textContent();
+    await commentsButton(page).click();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Show comments" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("menuitemcheckbox", { name: "Show resolved" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemcheckbox", { name: "Show comments" }).click();
+    await expect(page.locator(".comment-margin")).toHaveCount(0);
+    await expect.poll(() => highlights(page)).toEqual(marks());
+    await expect(zoom).toHaveText("100%");
+    expect(withMargin).toBe("100%"); // 1440 across: room for both
+    await expect(commentsButton(page)).toHaveAccessibleName("Comments: 1 open");
+  });
+});
+
+test.describe("notes", () => {
+  /** Where the dotted line to the first note starts and ends, on the page. */
+  const lineEnds = (page: Page) =>
+    page.evaluate(() => {
+      const path = document.querySelector<SVGPathElement>(".note-lines .note-line path");
+      if (!path) return null;
+      const m = path.getScreenCTM()!;
+      const a = path.getPointAtLength(0).matrixTransform(m);
+      const b = path.getPointAtLength(path.getTotalLength()).matrixTransform(m);
+      return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    });
+
+  test("select some text, Ctrl+Alt+N, write: a note left of the page, a dotted line from what it's on to it; saved with the project", async ({ app: page }) => {
+    await openScript(page);
+    await select(page, 2, 0, 22); // "Rain on the windscreen"
+    await page.keyboard.press("Control+Alt+n");
+    const writing = page.getByRole("article", { name: "New note" });
+    await expect(writing.getByRole("textbox", { name: "Note" })).toBeFocused();
+    await expect(writing.locator(".note-on")).toHaveText("On “Rain on the windscreen”");
+    await page.keyboard.type("Shoot it through the glass.");
+    await page.keyboard.press("Control+Enter");
+
+    const n = noteCard(page);
+    await expect(said(n)).toHaveText("Shoot it through the glass.");
+    await expect(notesButton(page)).toHaveAccessibleName("Notes: 1 note");
+    await expect(editor(page)).toBeFocused();
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-note-active": 1 }));
+
+    const sheet = await box(page, ".script-sheet");
+    const margin = await box(page, ".note-margin");
+    expect(margin.x + margin.width).toBeLessThanOrEqual(sheet.x);
+    // From the card's right edge, near its top, to just left of the text it's on.
+    await expect
+      .poll(async () => {
+        const ends = await lineEnds(page);
+        if (!ends) return null;
+        const c = (await n.boundingBox())!;
+        const t = await line(page, 2).evaluate((el) => {
+          const first = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+          const r = document.createRange();
+          r.setStart(first, 0);
+          r.setEnd(first, 1);
+          const b = r.getClientRects()[0];
+          return { left: b.left, top: b.top, height: b.height };
+        });
+        return [ends.x1 - (c.x + c.width), ends.y1 - (c.y + 17), ends.x2 - (t.left - 5), ends.y2 - (t.top + t.height / 2)].every((d) => Math.abs(d) <= 2);
+      })
+      .toBe(true);
+
+    await expect.poll(async () => (await fileOf(page)).drafts[0].notes).toEqual([
+      expect.objectContaining({ element: false, from: [2, 0], to: [2, 22], quote: "Rain on the windscreen", body: [text("Shoot it through the glass.")] }),
+    ]);
+
+    await line(page, 7).click();
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-note": 1 }));
+    await expect(page.locator(".note-lines .note-line")).not.toHaveClass(/active/);
+  });
+
+  test("on a whole element: from the button left of a line as the pointer's over it, or Ctrl+Alt+N with nothing selected; it stays on all of it as it's written", async ({ app: page }) => {
+    await openScript(page);
+    const long = sampleScript()[7].text.length;
+    await line(page, 7).hover();
+    const button = page.getByRole("button", { name: "A note on this action" });
+    await expect(button).toBeVisible();
+    const b = (await button.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual((await line(page, 7).boundingBox())!.x);
+    await button.click();
+    const writing = page.getByRole("article", { name: "New note" });
+    await expect(writing.locator(".note-on")).toHaveText("On the action");
+    await page.keyboard.type("A laundromat in Margate.");
+    await page.keyboard.press("Control+Enter");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].notes[0]).toMatchObject({ element: true, from: [7, 0], to: [7, long] });
+
+    await line(page, 7).click({ position: { x: 2, y: 4 } });
+    await page.keyboard.press("Home");
+    await page.keyboard.type("Wet. ");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].notes[0]).toMatchObject({ from: [7, 0], to: [7, long + 5] });
+
+    await line(page, 6).click();
+    await page.keyboard.press("Control+Alt+n");
+    await expect(page.getByRole("article", { name: "New note" }).locator(".note-on")).toHaveText("On the scene");
+    await page.keyboard.type("Wet the street down.");
+    await page.keyboard.press("Control+Enter");
+    await expect(noteCard(page)).toHaveCount(2);
+    await expect(page.locator(".note-lines .note-line")).toHaveCount(2);
+    await expect.poll(async () => (await fileOf(page)).drafts[0].notes.map((x: Note) => [x.element, x.from, x.to])).toEqual([
+      [true, [7, 0], [7, long + 5]],
+      [true, [6, 0], [6, sampleScript()[6].text.length]],
+    ]);
+  });
+
+  test("can be commented on, from its ⋯: the comment beside it; deleting the note, once you say so, deletes both, which Ctrl+Z takes back", async ({ app: page }) => {
+    await openScript(page);
+    await note(page, 2, 0, 22, "Shoot it through the glass.");
+    const n = noteCard(page);
+    await n.getByRole("button", { name: "More for this note" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Edit", "Comment", "Delete"]);
+    await page.getByRole("menuitem", { name: "Comment" }).click();
+    const writing = page.getByRole("article", { name: "New comment" });
+    await expect(writing.locator(".comment-on-note")).toHaveText("On a note: Shoot it through the glass.");
+    await expect(writing.getByRole("textbox", { name: "Comment" })).toBeFocused();
+    await page.keyboard.type("Love it.");
+    await page.keyboard.press("Control+Enter");
+
+    const c = card(page);
+    await expect(said(c)).toHaveText("Love it.");
+    await expect(n.getByRole("button", { name: "Comments on this note: 1" })).toBeVisible();
+    await expect.poll(async () => Math.abs((await c.boundingBox())!.y - (await n.boundingBox())!.y)).toBeLessThan(2);
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-note-active": 1 }));
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments).toHaveLength(1);
+    const saved = await fileOf(page);
+    expect(saved.drafts[0].comments).toEqual([expect.objectContaining({ note: saved.drafts[0].notes[0].id, quote: "", body: [text("Love it.")] })]);
+
+    const asked: string[] = [];
+    page.once("dialog", (d) => {
+      asked.push(d.message());
+      void d.accept();
+    });
+    await n.getByRole("button", { name: "More for this note" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(n).toHaveCount(0);
+    await expect(c).toHaveCount(0);
+    expect(asked).toEqual(["Delete this note and the comment on it? Ctrl+Z puts them back."]);
+    await expect.poll(async () => (await fileOf(page)).deleted).toHaveLength(2);
+
+    await line(page, 0).click();
+    await page.keyboard.press("Control+z");
+    await expect(said(n)).toHaveText("Shoot it through the glass.");
+    await expect(said(c)).toHaveText("Love it.");
+  });
+
+  test("Show notes off hides them, their lines and their marks; comments stay", async ({ app: page }) => {
+    await openScript(page);
+    await note(page, 2, 0, 22, "Shoot it through the glass.");
+    await comment(page, 5, 0, 4, "Who?");
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-note": 1, "scenery-comment-active": 1 }));
+    await notesButton(page).click();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Show notes" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemcheckbox", { name: "Show notes" }).click();
+    await expect(page.locator(".note-margin")).toHaveCount(0);
+    await expect(page.locator(".note-lines .note-line")).toHaveCount(0);
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-comment-active": 1 }));
+    await expect(card(page)).toHaveCount(1);
+    await expect(notesButton(page)).toHaveAccessibleName("Notes: 1 note");
+  });
+});
+
+test.describe("drafts", () => {
+  test("New draft: a copy of the one being worked on, its notes and open comments too; each its own; saved with the project", async ({ app: page }) => {
+    await openScript(page);
+    await expect(draftName(page)).toHaveText("Draft 1");
+    await expect(page.getByRole("button", { name: "Previous draft" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Next draft" })).toBeDisabled();
+    await note(page, 7, 0, 12, "Strip lights: green.");
+    await comment(page, 2, 0, 4, "How hard?");
+    await comment(page, 5, 0, 4, "Dealt with");
+    await card(page).filter({ hasText: "Dealt with" }).getByRole("button", { name: "More for this comment" }).click();
+    await page.getByRole("menuitem", { name: "Resolve" }).click();
+
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "New draft" }).click();
+    await expect(draftName(page)).toHaveText("Draft 2");
+    await expect(editor(page)).toBeFocused();
+    await expect(card(page)).toHaveText(/How hard\?/); // the open one came; the resolved one didn't
+    await expect(card(page)).toHaveCount(1);
+    await expect(card(page, "Resolved comment")).toHaveCount(0);
+    await expect(said(noteCard(page))).toHaveText("Strip lights: green.");
+
+    await line(page, 5).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Twice.");
+    await page.getByRole("button", { name: "Previous draft" }).click();
+    await expect(draftName(page)).toHaveText("Draft 1");
+    await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again.");
+    await page.keyboard.press("Control+z"); // Draft 1's own history: the resolve
+    await expect(card(page)).toHaveCount(2);
+
+    await page.locator(".draft-name").click();
+    await expect(page.getByRole("menuitemradio")).toHaveText([/Draft 1/, /Draft 2/]);
+    await expect(page.getByRole("menuitemradio", { name: /Draft 1/ })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemradio", { name: /Draft 2/ }).click();
+    await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again. Twice.");
+
+    await expect.poll(async () => (await fileOf(page)).drafts.map((d: Draft) => d.name)).toEqual(["Draft 1", "Draft 2"]);
+    const saved = await fileOf(page);
+    expect(saved.view.draft).toBe(saved.drafts[1].id);
+    expect(saved.drafts[1]).toMatchObject({ from: "d1", by: saved.drafts[0].comments[0].by });
+    expect(saved.drafts[1].comments.map((c: Comment) => c.body)).toEqual([[text("How hard?")]]);
+    expect(saved.drafts[1].comments[0].id).not.toBe(saved.drafts[0].comments[0].id);
+    expect(saved.drafts[1].notes.map((n: Note) => n.body)).toEqual([[text("Strip lights: green.")]]);
+    expect(saved.drafts[1].notes[0].id).not.toBe(saved.drafts[0].notes[0].id);
+    expect(saved.drafts[0].script[5].text).toBe("Ruth smiles at nothing. She plays it again.");
+  });
+
+  test("renamed, and deleted once you say so; the last one can't be, or be compared", async ({ app: page }) => {
+    await openScript(page);
+    await page.locator(".draft-name").click();
+    await expect(page.getByRole("menuitem", { name: "Delete draft…" })).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: "Compare drafts…" })).toBeDisabled();
+    await page.getByRole("menuitem", { name: "New draft" }).click();
+
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "Rename draft…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rename draft" });
+    await expect(dialog.getByLabel("Name")).toBeFocused();
+    await page.keyboard.type("Producer's pass");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(draftName(page)).toHaveText("Producer's pass");
+
+    const asked: string[] = [];
+    page.once("dialog", (d) => {
+      asked.push(d.message());
+      void d.accept();
+    });
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "Delete draft…" }).click();
+    await expect(draftName(page)).toHaveText("Draft 1");
+    expect(asked).toEqual(["Delete “Producer's pass”? This can't be undone."]);
+    await expect.poll(async () => (await fileOf(page)).deleted).toHaveLength(1);
+    expect((await fileOf(page)).drafts).toHaveLength(1);
+  });
+
+  test("Import goes into the draft being worked on, in place of it, once you say so", async ({ app: page }) => {
+    await openScript(page);
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "New draft" }).click();
+    await writeFile(page, "Diner.fountain", "INT. DINER - NIGHT\n\nRain on the windows.\n");
+    await controls(page, { open: "Diner.fountain" });
+    const asked: string[] = [];
+    page.once("dialog", (d) => {
+      asked.push(d.message());
+      void d.accept();
+    });
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: "Import…" }).click();
+    await expect.poll(() => lines(page)).toEqual([
+      ["scene", "INT. DINER - NIGHT"],
+      ["action", "Rain on the windows."],
+    ]);
+    expect(asked[0]).toContain("Replace “Draft 2” with “Diner.fountain”?");
+    await page.getByRole("button", { name: "Previous draft" }).click();
+    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
+  });
+});
+
+test.describe("importing a draft", () => {
+  const AT = "2026-12-20T10:00:00.000Z";
+  const LEN_COMMENT: Comment = {
+    id: "k_len",
+    by: "p_len",
+    at: AT,
+    changed: AT,
+    note: null,
+    from: { line: 5, offset: 0 },
+    to: { line: 5, offset: 4 },
+    quote: "Ruth",
+    body: [{ type: "text", text: "Love this line." }],
+    status: "open",
+    replies: [],
+  };
+  const LEN_NOTE: Note = {
+    id: "n_len",
+    by: "p_len",
+    at: AT,
+    changed: AT,
+    element: true,
+    from: { line: 7, offset: 0 },
+    to: { line: 7, offset: sampleScript()[7].text.length },
+    quote: sampleScript()[7].text,
+    body: [{ type: "text", text: "The laundromat on Kings Road." }],
+  };
+  /** Another copy of the sample project, its draft changed by `change`. */
+  const copy = (change: (d: Draft) => Draft): Board => {
+    const b = sampleBoard();
+    return { ...b, drafts: [change(b.drafts[0])], people: { p_len: { name: "Guest" } } };
+  };
+
+  test("from a copy of the project sent back: the same draft, so only its new notes and comments come in; Ctrl+Z takes it back", async ({ app: page }) => {
+    await openScript(page);
+    await writeFile(page, "Back from Len.scenery", serialize(copy((d) => ({ ...d, notes: [LEN_NOTE], comments: [LEN_COMMENT] })), DEFAULT_VIEW));
+    await controls(page, { open: "Back from Len.scenery" });
+
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "Import draft…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Import draft" });
+    await expect(dialog.locator(".import-from")).toHaveText("From Back from Len.scenery:");
+    await expect(dialog.locator(".import-list li")).toHaveText(["Draft 1 — the same as “Draft 1” here: 1 new note, 1 new comment"]);
+    await expect(dialog.getByRole("checkbox")).toBeChecked();
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(draftName(page)).toHaveText("Draft 1");
+    await expect(said(card(page))).toHaveText("Love this line.");
+    await expect(said(noteCard(page))).toHaveText("The laundromat on Kings Road.");
+    await expect(page.locator(".banner")).toContainText("Imported from “Back from Len.scenery”. Ctrl+Z on the Script tab takes it back.");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments.map((c: Comment) => c.id)).toEqual(["k_len"]);
+    expect((await fileOf(page)).drafts[0].notes.map((n: Note) => n.id)).toEqual(["n_len"]);
+
+    await line(page, 0).click();
+    await page.keyboard.press("Control+z");
+    await expect(card(page)).toHaveCount(0);
+    await expect(noteCard(page)).toHaveCount(0);
+  });
+
+  test("a draft changed there comes in as a new draft, beside the one it was, with its comments", async ({ app: page }) => {
+    const changed = (l: ScriptLine, i: number) => (i === 5 ? { ...l, text: "Ruth smiles. She plays it again, louder." } : l);
+    await writeFile(page, "Len's pass.scenery", serialize(copy((d) => ({ ...d, script: d.script.map(changed), edits: { c_len: 4 }, comments: [LEN_COMMENT] })), DEFAULT_VIEW));
+    await controls(page, { open: "Len's pass.scenery" });
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: "Import draft…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Import draft" });
+    await expect(dialog.locator(".import-list li")).toHaveText(["Draft 1 — a new draft, “Draft 1 (Len's pass)”, with its 1 comment"]);
+    await dialog.getByRole("button", { name: "Import" }).click();
+
+    await expect(page.getByRole("tab", { name: "Script" })).toHaveAttribute("aria-selected", "true");
+    await expect(draftName(page)).toHaveText("Draft 1 (Len's pass)");
+    await expect(line(page, 5)).toHaveText("Ruth smiles. She plays it again, louder.");
+    await expect(said(card(page))).toHaveText("Love this line.");
+    await page.getByRole("button", { name: "Previous draft" }).click();
+    await expect(draftName(page)).toHaveText("Draft 1");
+    await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again.");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a copy with nothing new says so", async ({ app: page }) => {
+    await writeFile(page, "Same.scenery", serialize(sampleBoard(), DEFAULT_VIEW));
+    await controls(page, { open: "Same.scenery" });
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: "Import draft…" }).click();
+    await expect(page.locator(".banner")).toContainText("“Same.scenery” has nothing this project hasn't already: its draft is the same as here, with no notes or comments new to them.");
+    await expect(page.getByRole("dialog", { name: "Import draft" })).toHaveCount(0);
+  });
+});
+
+test.describe("comparing drafts", () => {
+  const NEW_SCENE: ScriptLine[] = [
+    { type: "scene", text: "EXT. COAST ROAD - DAWN" },
+    { type: "action", text: "The taxi crests a hill. Below, the sea." },
+  ];
+  /** The sample with a second draft: scene 1 rewritten, scene 4 cut, a new scene at the end. */
+  function twoDrafts(): Board {
+    const b = sampleBoard();
+    const one = b.drafts[0];
+    const script = one.script.map((l, i) => (i === 5 ? { ...l, text: "Ruth smiles. She plays it again, louder." } : l)).filter((_, i) => i < 22 || i > 28);
+    return { ...b, drafts: [one, { ...one, id: "d2", name: "Draft 2", from: one.id, script: [...script, ...NEW_SCENE] }] };
+  }
+
+  /** Open a project with two drafts, and compare them from the drafts menu. */
+  async function compare(page: Page) {
+    await writeFile(page, "Two drafts.scenery", serialize(twoDrafts(), DEFAULT_VIEW));
+    await controls(page, { open: "Two drafts.scenery" });
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: /Open project/ }).click();
+    await expect(page.locator(".file-status")).toHaveText("Two drafts.scenery");
+    await openScript(page);
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "Compare drafts…" }).click();
+    return page.getByRole("dialog", { name: "Compare drafts" });
+  }
+
+  test("side by side, scene by scene: what's rewritten, new or cut says so, line against line; scenes the same are folded; Esc closes it", async ({ app: page }) => {
+    const dialog = await compare(page);
+    await expect(dialog.getByRole("combobox", { name: "Older" })).toHaveValue("d1");
+    await expect(dialog.getByRole("combobox", { name: "Newer" })).toHaveValue("d2");
+    await expect(dialog.locator(".compare-summary")).toHaveText("Scenes: 1 rewritten, 1 new, 1 cut");
+
+    const one = dialog.getByRole("region", { name: "Scene 1 · Rewritten" });
+    const row = one.locator(".compare-row.changed");
+    await expect(row.locator(".compare-cell.old")).toHaveText("Ruth smiles at nothing. She plays it again.");
+    await expect(row.locator(".compare-cell.new")).toHaveText("Ruth smiles. She plays it again, louder.");
+    // Line against line: the same lines level on both sides.
+    expect(await one.locator(".compare-row.same").first().evaluate((r) => r.children[0].getBoundingClientRect().top === r.children[1].getBoundingClientRect().top)).toBe(true);
+
+    const cut = dialog.getByRole("region", { name: "Scene 4 · Cut" });
+    await expect(cut.locator(".compare-cell.old .ln").first()).toHaveText("INT. DISPATCH OFFICE - NIGHT");
+    await expect(cut.locator(".compare-omitted")).toHaveText("OMITTED");
+    const added = dialog.getByRole("region", { name: "Scene 7 · New" });
+    expect(await linesIn(added.locator(".compare-cell.new"))).toEqual(NEW_SCENE.map((l) => [l.type, l.text]));
+
+    await expect(dialog.locator(".compare-fold")).toHaveText(["Scenes 2–3: the same in both", "Scenes 4–6: the same in both"]);
+    await dialog.locator(".compare-fold").first().click();
+    await expect(dialog.getByRole("region", { name: "Scene 2", exact: true })).toBeVisible();
+
+    // A scene copied from either side pastes into the script as script.
+    await added.getByRole("button", { name: "Copy scene 7 of the newer draft" }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    expect((await lines(page)).slice(-3)).toEqual([["transition", "CUT TO:"], ...NEW_SCENE.map((l) => [l.type, l.text])]);
+  });
+
+  test("lines selected on one side copy as script, elements and all", async ({ app: page }) => {
+    const dialog = await compare(page);
+    const one = dialog.getByRole("region", { name: "Scene 1 · Rewritten" });
+    // Frank's voice note, on the newer side.
+    await one.locator(".compare-cell.new .ln").first().click();
+    const speech = "Don't wait up, love. Back by two. Three at the latest.";
+    await select(page, 2, 0, speech.length, 3, '.compare-scene[aria-label="Scene 1 · Rewritten"] .compare-cell.new');
+    await page.keyboard.press("Control+c");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    expect((await lines(page)).slice(-2)).toEqual([
+      ["character", "FRANK (V.O.)"],
+      ["dialogue", speech],
+    ]);
+  });
+});

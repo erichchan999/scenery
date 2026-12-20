@@ -1,12 +1,13 @@
 // File → Script → Import: a screenplay from another program into the Script
-// tab, in place of what's there (Ctrl+Z on the Script tab puts that back).
-// Or drop the file onto the script's page.
+// tab, in place of the draft being worked on (Ctrl+Z on the Script tab puts
+// that back). Or drop the file onto the script's page.
 
 import { batch } from "@preact/signals";
-import { board, change, scriptCaretRequest, scriptSel, showTab } from "./store";
+import { board, changeDraft, currentDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";
 import { UNTITLED, hasTitlePage } from "./model";
 import { caretAt, isEmptyScript } from "./script";
+import { reanchor } from "./anchors";
 import { ImportError, SCRIPT_EXTENSIONS, decodeText, parseScriptFile, type Imported } from "./scriptImport";
 
 /** Ask for a screenplay file: the browser's own Open dialog. Null if cancelled. */
@@ -55,21 +56,32 @@ const untitled = (title: string) => new RegExp(`^${UNTITLED}(?: \\d+)?$`).test(t
 const baseName = (name: string) => name.replace(/\.[^.]+$/, "").trim();
 
 /**
- * The script in place of the one there, as one change on the Script tab.
+ * The script in place of the draft being worked on, as one change to it.
  * Its title page comes too, if it has one; and its title, if the project
- * hasn't been named yet.
+ * hasn't been named yet. The draft's notes and comments stay on the same
+ * text, where the new script has it.
  */
 function putInScript(imported: Imported, name: string) {
   const b = board.value;
-  if (!isEmptyScript(b.script) && !confirm(`Replace the script with “${name}”? Ctrl+Z undoes it.`)) return;
+  const draft = currentDraft(b);
+  const others = b.drafts.length > 1;
+  if (!isEmptyScript(draft.script) && !confirm(`Replace ${others ? `“${draft.name}”` : "the script"} with “${name}”? Ctrl+Z undoes it.`)) return;
   // The file's own name, where it's the same title, for its capitals ("Big Fish" rather than "BIG FISH").
   const fromFile = baseName(name);
   const named = imported.title && fromFile.toLowerCase() !== imported.title.toLowerCase() ? imported.title : fromFile;
   const title = untitled(b.title) && named ? named : b.title;
-  const titlePage = hasTitlePage(imported.titlePage) ? imported.titlePage : b.titlePage;
   batch(() => {
     showTab("script");
-    change((cur) => ({ ...cur, title, script: imported.lines, titlePage }), "script");
+    changeDraft(
+      (d) => ({
+        ...d,
+        script: imported.lines,
+        titlePage: hasTitlePage(imported.titlePage) ? imported.titlePage : d.titlePage,
+        notes: reanchor(d.notes, d.script, imported.lines),
+        comments: reanchor(d.comments, d.script, imported.lines),
+      }),
+      (cur) => (cur.title === title ? cur : { ...cur, title }),
+    );
     // The caret to the top of the new script.
     scriptSel.value = caretAt(0, 0);
     scriptCaretRequest.value = { sel: caretAt(0, 0), n: (scriptCaretRequest.value?.n ?? 0) + 1 };

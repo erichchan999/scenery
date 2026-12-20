@@ -1,7 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { board, editScript, groups, redo, scriptCaretRequest, scriptSel, scriptZoom, tab, undo } from "../store";
+import { board, currentDraft, draftId, editScript, groups, redo, scriptCaretRequest, scriptSel, scriptZoom, showNotes, tab, undo } from "../store";
 import { ELEMENT, ELEMENTS, PAGE, caretAt, clampSel, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
+import { setScriptEditor } from "../scriptHandle";
+import { commentKey } from "../dom";
+import { CommentMargin, CommentsMenu, SelectionActions } from "./Comments";
+import { ElementNoteButton, NoteLines, NoteMargin, NotesMenu } from "./Notes";
+import { clearMarks, marginsShowing, pickAt, refreshMargins, startComposing } from "./margins";
+import { snippetAt } from "./Body";
+import { DraftSwitcher } from "./Drafts";
 import { pageAt, paginate, type Page } from "../paginate";
 import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
@@ -11,9 +18,9 @@ import { importScriptFile } from "../importScript";
 /** The editor on the Script tab, while it's showing. */
 let editor: ScriptEditor | null = null;
 
-/** Make the line with the caret (or the lines selected) an element: the toolbar's buttons. */
+/** Make the line with the caret (or the lines selected) an element: the toolbar's buttons. In some script in a comment or note, while it has the keyboard, there. */
 export function setElementAtCaret(type: ElementType) {
-  editor?.setElement(type);
+  (snippetAt.peek()?.editor ?? editor)?.setElement(type);
 }
 
 /** Ctrl+A on the Script tab, wherever the keyboard is: all of the script. */
@@ -24,22 +31,26 @@ export function selectAllScript() {
 /**
  * While the page is kept as wide as the room it has (as the window or the
  * divider moves): the most it may be zoomed to. Fit keeps it filling the
- * width; side by side, a page too wide for its half is kept just narrow
- * enough, never bigger than it was. Zooming by hand stops it.
+ * width; side by side, or with notes or comments beside it, a page too wide for the
+ * room left is kept just narrow enough, never bigger than it was. Zooming
+ * by hand stops it.
  */
 let fitUpTo: number | null = null;
 /** The zoom this last set, or found. */
 let fitAt: number | null = null;
 
+/** The page has less room than its pane: it's side by side with the cards, or notes or comments are beside it. */
+const shareRoom = () => groups.peek().length > 1 || document.querySelector(".script-scroll :is(.comment-margin, .note-margin)") !== null;
+
 /**
  * Still keeping the page as wide as its room. Zoomed from elsewhere since (a
- * project opened, at its own zoom), the old fit is over; side by side, the
- * page is kept to its half again, never past its new zoom.
+ * project opened, at its own zoom), the old fit is over; sharing its room,
+ * the page is kept to what's left again, never past its new zoom.
  */
 function fitting() {
   const zoom = scriptZoom.peek();
   if (zoom !== fitAt) {
-    fitUpTo = groups.peek().length > 1 ? zoom : null;
+    fitUpTo = shareRoom() ? zoom : null;
     fitAt = zoom;
   }
   return fitUpTo !== null;
@@ -74,14 +85,19 @@ export function fitScript() {
   refit();
 }
 
-/** The zoom at which the page is just as wide as its pane; null if it's not showing. */
+/** The zoom at which the page (and the margins beside it) is just as wide as its pane; null if it's not showing. */
 function fitZoom(): number | null {
   const scroller = document.querySelector<HTMLElement>(".script-scroll");
   const sheet = scroller?.querySelector<HTMLElement>(".script-sheet");
   if (!scroller || !sheet || scroller.clientWidth === 0) return null;
   const width = sheet.offsetWidth / scriptZoom.peek(); // at 100%
   const padding = parseFloat(getComputedStyle(scroller).paddingLeft) + parseFloat(getComputedStyle(scroller).paddingRight);
-  return (scroller.clientWidth - padding) / width;
+  let beside = 0;
+  for (const margin of scroller.querySelectorAll<HTMLElement>(".comment-margin, .note-margin")) {
+    const style = getComputedStyle(margin);
+    beside += margin.offsetWidth + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
+  }
+  return Math.max(0.01, scroller.clientWidth - padding - beside) / width;
 }
 
 function refit() {
@@ -146,6 +162,8 @@ function usePageLayout(pages: Page[], sheet: { current: HTMLElement | null }, sc
         if (p.rows.at(-1)?.kind === "more" && i < ends.length) next.push({ top: ends[i], text: "(MORE)" });
       });
       setAsides((old) => (old.length === next.length && old.every((a, i) => Math.abs(a.top - next[i].top) < 0.01 && a.text === next[i].text) ? old : next));
+      // The text moved: its marks and the cards beside it go with it.
+      refreshMargins();
     };
     layOut();
     // Typing that took the caret over to the next page.
@@ -161,9 +179,13 @@ export function ScriptTab() {
   const holder = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const script = board.value.script;
+  void draftId.value;
+  const script = currentDraft(board.value).script;
   const zoom = scriptZoom.value;
   const pages = useMemo(() => paginate(script), [script]);
+  const margins = marginsShowing();
+  // Beside each element, as the pointer's over it: a button for a note on it.
+  const showNotesButton = showNotes.value;
 
   // First, so the editor is there for what's measured beside it.
   useLayoutEffect(() => {
@@ -171,15 +193,30 @@ export function ScriptTab() {
       edit: editScript,
       undo,
       redo,
-      selected: (sel) => (scriptSel.value = sel),
+      selected: (sel) => {
+        scriptSel.value = sel;
+        pickAt(sel.focus);
+      },
+      keyDown: (e) => {
+        const kind = commentKey(e);
+        if (!kind) return false;
+        e.preventDefault();
+        startComposing(kind);
+        return true;
+      },
     });
     editor = ed;
-    ed.render(board.peek().script);
+    setScriptEditor(ed);
+    ed.render(currentDraft(board.peek()).script);
     // Side by side with the cards being worked in, it waits for a click.
     if (tab.peek() === "script" && !onTabs()) ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
     return () => {
       ed.destroy();
-      if (editor === ed) editor = null;
+      if (editor === ed) {
+        editor = null;
+        setScriptEditor(null);
+        clearMarks();
+      }
     };
   }, []);
 
@@ -195,12 +232,14 @@ export function ScriptTab() {
   }, [active, arrangement]);
 
   // Side by side, a page wider than its half shrinks to fit it, and follows the divider, never
-  // growing past the zoom it had (even if it fits now: the divider may move).
+  // growing past the zoom it had (even if it fits now: the divider may move). So too with the
+  // notes or comments beside it: it makes room for them, and grows back once they've gone.
   const both = groups.value.length > 1;
+  const beside = margins.notes || margins.comments;
   useLayoutEffect(() => {
-    if (both && !fitting()) fitUpTo = fitAt = scriptZoom.peek();
+    if ((both || beside) && !fitting()) fitUpTo = fitAt = scriptZoom.peek();
     refit();
-  }, [both]);
+  }, [both, margins.notes, margins.comments]);
   useEffect(() => {
     const ro = new ResizeObserver(() => refit());
     ro.observe(scroller.current!);
@@ -219,13 +258,16 @@ export function ScriptTab() {
   useLayoutEffect(() => {
     if (!request || request === handled.current || !editor) return;
     handled.current = request;
-    editor.render(board.peek().script);
+    editor.render(currentDraft(board.peek()).script);
     editor.select(clampSel(editor.lines, request.sel ?? scriptSel.peek() ?? caretAt(0, 0)));
   }, [request]);
 
   // Last, once the lines are drawn.
   const asides = usePageLayout(pages, sheet, scroller);
   const count = Math.max(1, pages.length);
+
+  // And after them, the marks on the text, and the notes and comments beside it.
+  useLayoutEffect(() => refreshMargins());
 
   // A click on the page beside the text, or below it: the caret goes to the nearest place in it.
   const onSheetDown = (e: MouseEvent) => {
@@ -240,8 +282,8 @@ export function ScriptTab() {
     zoomScriptTo(scriptZoom.value * Math.exp(-wheelPixels(e, scroller.current?.clientHeight ?? 800).y * 0.002), { x: e.clientX, y: e.clientY });
   };
 
-  // A screenplay file dropped on the page: imported, in place of the script.
-  const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+  // A screenplay file dropped on the page: imported, in place of the script. (Not on a note or comment.)
+  const hasFiles = (e: DragEvent) => (e.dataTransfer?.types.includes("Files") ?? false) && !(e.target instanceof Element && e.target.closest(".comment-margin, .note-margin"));
   const onDragOver = (e: DragEvent) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -257,7 +299,9 @@ export function ScriptTab() {
   return (
     <div class="script-pane" onDragOver={onDragOver} onDrop={onDrop}>
       <ScriptToolbar pages={pages} />
-      <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => editor?.reposition()}>
+      <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => (picker.peek()?.editor ?? completion.peek()?.editor)?.reposition()}>
+        <div class="script-spread">
+        {margins.notes && <NoteMargin />}
         <div
           ref={sheet}
           class="script-sheet"
@@ -278,6 +322,11 @@ export function ScriptTab() {
           </div>
           <div ref={holder} class="script-holder" />
         </div>
+        {margins.comments && <CommentMargin />}
+        {margins.notes && <NoteLines />}
+        {showNotesButton && <ElementNoteButton />}
+        <SelectionActions />
+        </div>
       </div>
       <ElementPicker />
       <CompletionList />
@@ -286,13 +335,15 @@ export function ScriptTab() {
 }
 
 function ScriptToolbar({ pages }: { pages: Page[] }) {
-  const lines = board.value.script;
+  const lines = currentDraft(board.value).script;
   const sel = scriptSel.value;
   const line = sel ? Math.min(sel.focus.line, lines.length - 1) : 0;
-  const current = lines[line]?.type;
+  // Some script in a comment or note being written: its line's element.
+  const current = snippetAt.value?.type ?? lines[line]?.type;
   const page = pages.length ? pageAt(pages, line, sel?.focus.offset) + 1 : 1;
   return (
     <div class="script-toolbar">
+      <DraftSwitcher />
       <div class="elements" role="toolbar" aria-label="Elements">
         {ELEMENTS.map((t, i) => (
           <button
@@ -313,6 +364,8 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
       </div>
       {/* Where it's narrow, these go under the elements together. */}
       <div class="script-view">
+        <NotesMenu />
+        <CommentsMenu />
         <span class="script-pages" title="US Letter, Courier 12pt">
           {pages.length === 0 ? (
             "No pages yet"
@@ -357,7 +410,7 @@ function ElementPicker() {
           class={i === p.active ? "active" : ""}
           onMouseDown={(e) => {
             e.preventDefault();
-            editor?.pick(t);
+            p.editor.pick(t);
           }}
         >
           <kbd>{ELEMENT[t].key}</kbd>
@@ -383,7 +436,7 @@ function CompletionList() {
           class={i === c.active ? "active" : ""}
           onMouseDown={(e) => {
             e.preventDefault();
-            editor?.accept(i, true);
+            c.editor.accept(i, true);
           }}
         >
           {item}

@@ -1,28 +1,58 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyTitlePage, type Board } from "./model";
+import type { Block, Board } from "./model";
+import { firstDraft } from "./drafts";
 import { updateCard } from "./ops";
+import { bodyText, textBlock, textBody } from "./blocks";
 import {
+  activeComment,
+  activeNote,
+  addComment,
+  addNote,
+  addReply,
   board,
   canRedo,
   canUndo,
   colorSelection,
+  composer,
+  currentDraft,
+  deleteComment,
+  deleteDraft,
+  deleteNote,
+  deleteReply,
   deleteSelection,
+  draftId,
   duplicateSelection,
   editChange,
+  editComment,
+  editNote,
+  editReply,
   editScript,
   editing,
   groups,
+  importDrafts,
   loadBoard,
+  me,
   newActBreak,
+  newDraft,
   newScratchCard,
   newTimelineCard,
   redo,
   renameBoard,
+  renameDraft,
   scriptCaretRequest,
+  scriptSel,
   selectOnly,
   selection,
   arrangeTabs,
+  setCommentStatus,
+  setCopy,
+  setShown,
+  showComments,
+  showNotes,
+  showResolved,
+  showDraft,
   showTab,
+  stepDraft,
   startEditing,
   stopEditing,
   tab,
@@ -42,8 +72,9 @@ const fresh = (): Board => ({
     { type: "card", id: "b" },
   ],
   scratch: {},
-  script: [{ type: "scene", text: "" }],
-  titlePage: emptyTitlePage(),
+  drafts: [firstDraft()],
+  people: {},
+  deleted: [],
 });
 const order = () => board.value.timeline.map((i) => i.id);
 
@@ -184,15 +215,15 @@ describe("each tab's own undo", () => {
     showTab("cards");
     undo();
     expect(board.value.cards.a.color).toBeNull();
-    expect(board.value.script).toEqual([line("Hello.")]);
+    expect(currentDraft().script).toEqual([line("Hello.")]);
     expect(canUndo.value).toBe(false);
 
     showTab("script");
     undo();
-    expect(board.value.script).toEqual([line("", "scene")]);
+    expect(currentDraft().script).toEqual([line("", "scene")]);
     expect(board.value.cards.a.color).toBeNull();
     redo();
-    expect(board.value.script).toEqual([line("Hello.")]);
+    expect(currentDraft().script).toEqual([line("Hello.")]);
   });
 
   it("undoing puts the caret back where it was before the change, redoing where it was after", () => {
@@ -218,14 +249,14 @@ describe("each tab's own undo", () => {
     editScript([line("Hi!!"), line("x")], caretAt(1, 0), caretAt(1, 1), "type:1");
 
     undo();
-    expect(board.value.script).toEqual([line("Hi!!"), line("")]);
+    expect(currentDraft().script).toEqual([line("Hi!!"), line("")]);
     undo();
-    expect(board.value.script).toEqual([line("Hi!!")]);
+    expect(currentDraft().script).toEqual([line("Hi!!")]);
     undo();
-    expect(board.value.script).toEqual([line("Hi!")]);
+    expect(currentDraft().script).toEqual([line("Hi!")]);
     expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 3));
     undo();
-    expect(board.value.script).toEqual([line("", "scene")]);
+    expect(currentDraft().script).toEqual([line("", "scene")]);
     expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 0));
     expect(canUndo.value).toBe(false);
   });
@@ -237,7 +268,7 @@ describe("each tab's own undo", () => {
     undo();
     editScript([line("x")], null, null, "type:0");
     undo();
-    expect(board.value.script).toEqual([line("", "scene")]);
+    expect(currentDraft().script).toEqual([line("", "scene")]);
   });
 
   it("a rename goes in the history of the tab it's made on", () => {
@@ -308,5 +339,280 @@ describe("side by side", () => {
     expect(board.value.title).toBe("T");
     showTab("cards");
     expect(canUndo.value).toBe(false);
+  });
+});
+
+describe("drafts", () => {
+  const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
+  const at = (l: number, offset: number) => ({ line: l, offset });
+  const ids = () => board.value.drafts.map((d) => d.id);
+  beforeEach(() => showTab("script"));
+
+  it("a new draft is a copy of the one being worked on, its open comments too, and it's worked on next", () => {
+    editScript([line("Hello.")], caretAt(0, 0), caretAt(0, 6));
+    const n = addNote(at(0, 0), at(0, 6), true, textBody("Hopper."))!;
+    const open = addComment({ from: at(0, 0), to: at(0, 5) }, textBody("Warmer?"));
+    const done = addComment({ from: at(0, 0), to: at(0, 6) }, textBody("Old note"))!;
+    setCommentStatus(done, "resolved");
+    const id = newDraft();
+    expect(draftId.value).toBe(id);
+    expect(board.value.drafts.map((d) => d.name)).toEqual(["Draft 1", "Draft 2"]);
+    const d = currentDraft();
+    expect(d).toMatchObject({ from: "d1", by: me(), script: [line("Hello.")] });
+    expect(d.comments.map((c) => bodyText(c.body))).toEqual(["Warmer?"]);
+    expect(d.comments[0].id).not.toBe(open);
+    expect(d.notes.map((x) => bodyText(x.body))).toEqual(["Hopper."]);
+    expect(d.notes[0].id).not.toBe(n);
+    expect(canUndo.value).toBe(false); // its own history, empty so far
+    expect(activeComment.value).toBeNull();
+    expect(activeNote.value).toBeNull();
+  });
+
+  it("each draft has its own text and its own undo", () => {
+    editScript([line("One.")], caretAt(0, 0), caretAt(0, 4));
+    newDraft();
+    editScript([line("Two.")], caretAt(0, 0), caretAt(0, 4));
+    stepDraft(-1);
+    expect(draftId.value).toBe("d1");
+    expect(currentDraft().script).toEqual([line("One.")]);
+    undo();
+    expect(currentDraft().script).toEqual([line("", "scene")]);
+    expect(board.value.drafts[1].script).toEqual([line("Two.")]);
+    stepDraft(1);
+    undo();
+    expect(currentDraft().script).toEqual([line("One.")]);
+    expect(canUndo.value).toBe(false);
+    expect(board.value.drafts[0].script).toEqual([line("", "scene")]);
+  });
+
+  it("puts the caret back where it was left in each draft", () => {
+    editScript([line("Hello.")], caretAt(0, 0), caretAt(0, 6));
+    scriptSel.value = caretAt(0, 3);
+    const id = newDraft();
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 3));
+    scriptSel.value = caretAt(0, 5);
+    showDraft("d1");
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 3));
+    showDraft(id);
+    expect(scriptCaretRequest.value?.sel).toEqual(caretAt(0, 5));
+  });
+
+  it("renaming is undone like a change to the script; a blank name changes nothing", () => {
+    renameDraft("d1", "  Producer's pass ");
+    expect(currentDraft().name).toBe("Producer's pass");
+    renameDraft("d1", "   ");
+    expect(currentDraft().name).toBe("Producer's pass");
+    undo();
+    expect(currentDraft().name).toBe("Draft 1");
+  });
+
+  it("deleting one works on its neighbour, remembers it was deleted, and never deletes the last", () => {
+    const two = newDraft();
+    const three = newDraft();
+    deleteDraft(three);
+    expect(draftId.value).toBe(two);
+    showDraft("d1");
+    deleteDraft("d1");
+    expect(draftId.value).toBe(two);
+    expect(ids()).toEqual([two]);
+    expect(board.value.deleted).toEqual([three, "d1"]);
+    deleteDraft(two);
+    expect(ids()).toEqual([two]);
+  });
+
+  it("counts changes to its text as made in this copy of the project", () => {
+    setCopy("c_test");
+    try {
+      editScript([line("A")], caretAt(0, 0), caretAt(0, 1));
+      expect(currentDraft().edits).toEqual({ c_test: 1 });
+      addComment({ from: at(0, 0), to: at(0, 1) }, textBody("Hm"));
+      addNote(at(0, 0), at(0, 1), true, textBody("A note"));
+      expect(currentDraft().edits).toEqual({ c_test: 1 }); // notes and comments aren't the text
+      undo();
+      undo();
+      undo(); // the text, put back: a change too
+      expect(currentDraft().edits).toEqual({ c_test: 2 });
+    } finally {
+      setCopy("here");
+    }
+  });
+});
+
+const SONG = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC";
+const said = (x: { body: readonly Block[] }) => bodyText(x.body);
+
+describe("comments", () => {
+  const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
+  const at = (l: number, offset: number) => ({ line: l, offset });
+  const comments = () => currentDraft().comments;
+  beforeEach(() => {
+    showTab("script");
+    editScript([line("INT. DINER", "scene"), line("Rain on the windows."), line("MAYA", "character")], caretAt(0, 0), caretAt(2, 4));
+  });
+
+  it("are on the text they're written on, by a guest, and picked out; one that says nothing isn't written", () => {
+    const k = addComment({ from: at(1, 5), to: at(1, 7) }, textBody("  Pours? "));
+    expect(comments()).toEqual([expect.objectContaining({ id: k, by: me(), note: null, body: [textBlock("Pours?")], quote: "on", status: "open", replies: [] })]);
+    expect(board.value.people).toEqual({ [me()]: { name: "Guest" } });
+    expect(activeComment.value).toBe(k);
+    expect(addComment({ from: at(1, 0), to: at(1, 4) }, [textBlock("  "), { type: "script", lines: [line("")] }])).toBeNull();
+    expect(addComment({ note: "n_nope" }, textBody("On no note"))).toBeNull();
+    expect(comments()).toHaveLength(1);
+  });
+
+  it("say more than text: some script (blank lines at its ends left out), a picture, a song", () => {
+    const body: Block[] = [textBlock("Like this?"), { type: "script", lines: [line(""), line("Rain hammers the glass."), line("")] }, { type: "spotify", url: SONG }];
+    addComment({ from: at(1, 0), to: at(1, 4) }, body);
+    expect(comments()[0].body).toEqual([textBlock("Like this?"), { type: "script", lines: [line("Rain hammers the glass.")] }, { type: "spotify", url: SONG }]);
+  });
+
+  it("move with the text as it's typed, and are undone and redone like it", () => {
+    const k = addComment({ from: at(1, 5), to: at(1, 7) }, textBody("Pours?"));
+    editScript([line("INT. DINER", "scene"), line("Cold rain on the windows."), line("MAYA", "character")], caretAt(1, 0), caretAt(1, 5), "type:1");
+    expect(comments()[0]).toMatchObject({ from: at(1, 10), to: at(1, 12) });
+    undo();
+    expect(comments()[0]).toMatchObject({ from: at(1, 5), to: at(1, 7) });
+    undo();
+    expect(comments()).toEqual([]);
+    redo();
+    expect(comments().map((c) => c.id)).toEqual([k]);
+  });
+
+  it("one being written stays on its text too", () => {
+    composer.value = { id: 1, kind: "comment", from: at(1, 5), to: at(1, 7), element: false, note: null };
+    editScript([line("INT. DINER", "scene"), line("Cold rain on the windows."), line("MAYA", "character")], caretAt(1, 0), caretAt(1, 5));
+    expect(composer.value).toMatchObject({ from: at(1, 10), to: at(1, 12) });
+    showDraft(newDraft());
+    expect(composer.value).toBeNull();
+  });
+
+  it("can be edited, replied to, resolved and deleted, each a step; what's deleted is remembered", () => {
+    const k = addComment({ from: at(1, 0), to: at(1, 4) }, textBody("Hm"))!;
+    editComment(k, textBody("Hmm."));
+    addReply(k, textBody("  Agreed. "));
+    addReply(k, textBody("   "));
+    const r = comments()[0].replies[0];
+    expect(comments()[0]).toMatchObject({ body: [textBlock("Hmm.")], replies: [{ body: [textBlock("Agreed.")], by: me() }] });
+    editReply(k, r.id, textBody("Agreed!"));
+    expect(comments()[0].replies.map(said)).toEqual(["Agreed!"]);
+    deleteReply(k, r.id);
+    setCommentStatus(k, "resolved");
+    expect(comments()[0]).toMatchObject({ status: "resolved", replies: [] });
+    deleteComment(k);
+    expect(comments()).toEqual([]);
+    expect(board.value.deleted).toEqual([r.id, k]);
+    undo();
+    expect(comments()[0].status).toBe("resolved");
+    expect(board.value.deleted).toEqual([r.id]);
+    undo();
+    undo();
+    expect(comments()[0]).toMatchObject({ status: "open", replies: [{ body: [textBlock("Agreed!")] }] });
+    expect(board.value.deleted).toEqual([]);
+  });
+
+  it("are shown, resolved ones too, to begin with; hidden, none is picked out or being written", () => {
+    expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, true, true]);
+    const k = addComment({ from: at(1, 0), to: at(1, 4) }, textBody("Hm"));
+    expect(activeComment.value).toBe(k);
+    setShown({ comments: false });
+    expect(activeComment.value).toBeNull();
+    composer.value = { id: 2, kind: "note", from: at(1, 0), to: at(1, 4), element: false, note: null };
+    setShown({ notes: false });
+    expect(composer.value).toBeNull();
+    setShown({ comments: true, notes: true });
+    expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, true, true]);
+  });
+
+  it("imported from another copy of the same draft, in one step that Ctrl+Z takes back", () => {
+    const d = currentDraft();
+    const theirs: Board = {
+      ...board.value,
+      drafts: [{ ...d, comments: [{ id: "k_theirs", by: "p_len", at: "", changed: "", note: null, from: at(1, 0), to: at(1, 4), quote: "Rain", body: textBody("From Len"), status: "open", replies: [] }] }],
+    };
+    expect(importDrafts(theirs, ["d1"], "Len's copy")?.id).toBe("d1");
+    expect(comments().map(said)).toEqual(["From Len"]);
+    undo();
+    expect(comments()).toEqual([]);
+  });
+
+  it("a draft imported that isn't here comes in as a new draft, after the others, and is worked on", () => {
+    const theirs: Board = { ...board.value, drafts: [{ ...firstDraft([line("Other.")]), id: "d_len", name: "Len's pass" }] };
+    const d = importDrafts(theirs, ["d_len"], "Len's copy")!;
+    expect(draftId.value).toBe(d.id);
+    expect(board.value.drafts.map((x) => x.name)).toEqual(["Draft 1", "Len's pass"]);
+    expect(currentDraft().script).toEqual([line("Other.")]);
+    undo();
+    expect(board.value.drafts.map((x) => x.name)).toEqual(["Draft 1"]);
+  });
+
+  it("undone, an import that brought in the draft worked on goes back to the draft before; redone, on to it again", () => {
+    const second = newDraft();
+    showDraft("d1");
+    const theirs: Board = { ...board.value, drafts: [{ ...firstDraft([line("Other.")]), id: "d_len", name: "Len's pass" }] };
+    const d = importDrafts(theirs, ["d_len"], "Len's copy")!;
+    expect(draftId.value).toBe(d.id);
+    undo();
+    expect(board.value.drafts.map((x) => x.id)).toEqual(["d1", second]);
+    expect(draftId.value).toBe("d1");
+    expect(canRedo.value).toBe(true);
+    redo();
+    expect(draftId.value).toBe(d.id);
+    expect(currentDraft().script).toEqual([line("Other.")]);
+    undo();
+    expect(draftId.value).toBe("d1");
+  });
+});
+
+describe("notes", () => {
+  const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
+  const at = (l: number, offset: number) => ({ line: l, offset });
+  const notes = () => currentDraft().notes;
+  beforeEach(() => {
+    showTab("script");
+    editScript([line("INT. DINER", "scene"), line("Rain on the windows."), line("MAYA", "character")], caretAt(0, 0), caretAt(2, 4));
+  });
+
+  it("are on some of the text or a whole element, by a guest, and picked out; one that says nothing isn't written", () => {
+    const n = addNote(at(1, 0), at(1, 20), true, [textBlock("A Hopper painting."), { type: "spotify", url: SONG }]);
+    expect(notes()).toEqual([expect.objectContaining({ id: n, by: me(), element: true, quote: "Rain on the windows.", body: [textBlock("A Hopper painting."), { type: "spotify", url: SONG }] })]);
+    expect(activeNote.value).toBe(n);
+    expect(addNote(at(1, 0), at(1, 4), false, [textBlock(" ")])).toBeNull();
+    expect(notes()).toHaveLength(1);
+  });
+
+  it("move with the text, one on an element staying on all of it; undone like it", () => {
+    addNote(at(1, 0), at(1, 20), true, textBody("Hopper."));
+    addNote(at(1, 5), at(1, 7), false, textBody("On “on”."));
+    editScript([line("INT. DINER", "scene"), line("Cold rain on the windows."), line("MAYA", "character")], caretAt(1, 0), caretAt(1, 5), "type:1");
+    expect(notes().map((n) => [n.from, n.to])).toEqual([
+      [at(1, 0), at(1, 25)],
+      [at(1, 10), at(1, 12)],
+    ]);
+    undo();
+    expect(notes()[0]).toMatchObject({ from: at(1, 0), to: at(1, 20) });
+  });
+
+  it("deleted while a comment on it is being written: that comment's put away, with nothing left for it to be on", () => {
+    const n = addNote(at(1, 0), at(1, 20), true, textBody("Hopper."))!;
+    composer.value = { id: 3, kind: "comment", from: at(1, 0), to: at(1, 0), element: false, note: n };
+    deleteNote(n);
+    expect(composer.value).toBeNull();
+  });
+
+  it("can be changed, commented on, and deleted with their comments, remembered as deleted, each a step", () => {
+    const n = addNote(at(1, 0), at(1, 20), true, textBody("Hopper."))!;
+    const k = addComment({ note: n }, textBody("Love it."))!;
+    expect(currentDraft().comments[0]).toMatchObject({ id: k, note: n, quote: "", from: at(1, 0) });
+    editNote(n, textBody("Edward Hopper."));
+    expect(said(notes()[0])).toBe("Edward Hopper.");
+    deleteNote(n);
+    expect(notes()).toEqual([]);
+    expect(currentDraft().comments).toEqual([]);
+    expect(board.value.deleted).toEqual([n, k]);
+    undo();
+    expect(notes().map((x) => x.id)).toEqual([n]);
+    expect(currentDraft().comments.map((x) => x.id)).toEqual([k]);
+    undo();
+    expect(said(notes()[0])).toBe("Hopper.");
   });
 });

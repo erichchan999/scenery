@@ -54,6 +54,24 @@
   --page-line: #cdd1d7;
   --page-shadow: 0 0 0 1px #dde0e5, 0 2px 8px rgb(16 24 40 / 0.08);
 
+  --mark: rgb(244 196 48 / 0.26);
+  --mark-active: rgb(244 196 48 / 0.55);
+  --mark-resolved: rgb(48 164 108 / 0.26);
+  --resolved: #30a46c;
+  --resolved-tint: rgb(48 164 108 / 0.07);
+  --resolved-line: rgb(48 164 108 / 0.45);
+  --resolved-text: #18794e;
+  --resolved-chip: rgb(48 164 108 / 0.13);
+  --note: #7c5cd6;
+  --note-text: #6446c0;
+  --note-line: rgb(124 92 214 / 0.55);
+  --mark-note: rgb(124 92 214 / 0.14);
+  --mark-note-active: rgb(124 92 214 / 0.24);
+  --ins-fg: #18794e;
+  --ins-bg: rgb(48 164 108 / 0.13);
+  --del-fg: #ce2c31;
+  --del-bg: rgb(229 72 77 / 0.1);
+
   --font-ui: system-ui, "Segoe UI", sans-serif;
   --font-script: "Courier Prime", "Courier New", Courier, monospace;
 

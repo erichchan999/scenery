@@ -59,6 +59,14 @@ const SCRIPT_TYPING: [string, string][] = [
   ["Suggestions", "↑ ↓ choose · Enter or Tab take · Esc close"],
 ];
 
+const SCRIPT_COMMENTS: [string, string][] = [
+  ["Ctrl+Alt+M", "Comment on the selection (or the line)"],
+  ["Ctrl+Alt+N", "A note on the selection (or the element)"],
+  ["Script · Image · Spotify", "Put some in what you're writing (or paste it)"],
+  ["Ctrl+Enter · Esc", "Post it · leave it unwritten"],
+  ["‹ ›  beside the draft", "The draft before · after"],
+];
+
 const SCRIPT_KEYS: [string, string][] = [
   ["Ctrl+Z · Ctrl+Y", "Undo · redo (script only)"],
   ["Ctrl+C · Ctrl+X · Ctrl+V", "Copy · cut · paste"],
@@ -91,6 +99,12 @@ export function HelpDialog() {
         <section>
           <h3>{script ? "Typing" : "Mouse"}</h3>
           <Table rows={script ? SCRIPT_TYPING : MOUSE} />
+          {script && (
+            <>
+              <h3 class="help-more">Drafts, notes and comments</h3>
+              <Table rows={SCRIPT_COMMENTS} />
+            </>
+          )}
         </section>
         <section>
           <h3>Keys</h3>

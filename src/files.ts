@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { arrangeTabs, board, camera, groups, lastView, loadBoard, replaceBoard, scriptZoom, sideSplit, split, tab, timelineZoom } from "./store";
+import { arrangeTabs, board, camera, draftId, groups, lastView, loadBoard, replaceBoard, scriptZoom, setCopy, sideSplit, split, tab, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -177,6 +177,7 @@ const currentView = (): SavedView => ({
   groups: groups.value,
   sideSplit: sideSplit.value,
   scriptZoom: scriptZoom.value,
+  draft: draftId.value,
 });
 const sameView = (a: SavedView, b: SavedView) =>
   a.split === b.split &&
@@ -187,7 +188,8 @@ const sameView = (a: SavedView, b: SavedView) =>
   a.tab === b.tab &&
   sameGroups(a.groups, b.groups) &&
   a.sideSplit === b.sideSplit &&
-  a.scriptZoom === b.scriptZoom;
+  a.scriptZoom === b.scriptZoom &&
+  a.draft === b.draft;
 /** What the record in the browser should hold about the file, with the board as `b`. */
 const fileStateFor = (b: Board) => JSON.stringify([file.handle?.name ?? null, file.modified, b === file.board]);
 
@@ -219,6 +221,7 @@ function applyView(v: SavedView) {
   arrangeTabs(v.groups, v.tab);
   sideSplit.value = v.sideSplit;
   scriptZoom.value = v.scriptZoom;
+  draftId.value = v.draft;
 }
 
 /** Bring the signals the UI shows up to date. */
@@ -406,6 +409,7 @@ effect(() => {
   void groups.value;
   void sideSplit.value;
   void scriptZoom.value;
+  void draftId.value;
   void autoSave.value;
   untracked(schedule);
 });
@@ -707,10 +711,22 @@ function clickStillCounts(): boolean {
   return false;
 }
 
+/**
+ * This copy of the project, for counting the changes made here to each
+ * draft's text (see Draft.edits): made from the browser's record of it,
+ * without giving that away in the file.
+ */
+function copyIdOf(keptId: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < keptId.length; i++) h = Math.imul(h ^ keptId.charCodeAt(i), 16777619);
+  return `c${(h >>> 0).toString(36)}`;
+}
+
 /** Make `k`, holding `b` and `view`, the open board. */
 async function adopt(k: Kept, b: Board, view: SavedView) {
   clearTimeout(timer);
   if (writing) await writing;
+  setCopy(copyIdOf(k.id));
   file = { handle: k.file ?? null, modified: k.fileModified ?? 0, board: k.inFile ? b : null, view, problem: null };
   kept = { id: k.id, modified: k.modified, board: b, view, fileState: fileStateFor(b), problem: null };
   agreedToLose = null;
@@ -824,7 +840,7 @@ export async function newBoard() {
   // On the tab last used: someone who only writes scripts lands on the script.
   const view: SavedView = { ...DEFAULT_VIEW, ...lastView() };
   try {
-    b = emptyBoard(unusedTitle(UNTITLED, (await listKept()).map((i) => i.title)));
+    b = emptyBoard(unusedTitle(UNTITLED, (await listKept()).map((i) => i.title)), new Date().toISOString());
     k = await createKept({ title: b.title, text: serialize(b, view), inFile: true });
   } catch (e) {
     notice.value = `Couldn't start a new project: ${cantKeep(e)}`;
@@ -833,6 +849,21 @@ export async function newBoard() {
   await adopt(k, b, view);
   titleEditing.value = true;
   void askToKeepStorage();
+}
+
+/**
+ * Ask for a project file only to read it, not to open it: another copy of
+ * this project, to import its drafts. Null if cancelled.
+ */
+export async function pickProjectFile(): Promise<File | null> {
+  if (!savesToDisk) return chooseFile();
+  const picked = await pick(() => window.showOpenFilePicker({ types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
+  try {
+    return picked?.[0] ? await picked[0].getFile() : null;
+  } catch (e) {
+    notice.value = `Couldn't read that file: ${errorText(e)}`;
+    return null;
+  }
 }
 
 export async function openBoard() {

@@ -2,7 +2,7 @@
 // or Fountain file, saved where you choose (Chrome, Edge) or downloaded
 // (elsewhere).
 
-import { board } from "./store";
+import { board, currentDraft } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";
 import { download } from "./browserBoards";
 import { fileNameFromTitle } from "./fileFormat";
@@ -16,16 +16,17 @@ const FORMATS: Record<ExportFormat, { extension: string; description: string; ty
   fountain: { extension: ".fountain", description: "Fountain script", type: "text/plain", make: toFountain },
 };
 
-/** Export the script, asking where to (or downloading it); or say why there's nothing to export. */
+/** Export the draft being worked on, asking where to (or downloading it); or say why there's nothing to export. */
 export async function exportScript(format: ExportFormat) {
   const b = board.value;
-  const lines = b.script;
+  const draft = currentDraft(b);
+  const lines = draft.script;
   if (isEmptyScript(lines)) {
     notice.value = "There's nothing to export yet: the script is empty.";
     return;
   }
   const f = FORMATS[format];
-  const text = f.make(lines, { title: b.title, page: b.titlePage });
+  const text = f.make(lines, { title: b.title, page: draft.titlePage });
   const name = fileNameFromTitle(b.title, f.extension);
   if (!savesToDisk) return download(name, text);
 

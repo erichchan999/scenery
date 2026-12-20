@@ -77,7 +77,7 @@ const boardList = (page: Page) => page.getByRole("region", { name: "Your project
 const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
 const reopen = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
-const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1 });
+const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
 
 /** The boards kept in the page's browser, as stored. */
 const stored = (page: Page) =>
@@ -234,6 +234,7 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
     /^Open project…Ctrl\+O$/,
     /^Download a copyCtrl\+S$/,
     /^Import…$/,
+    /^Import draft…$/,
     /^Title page…$/,
     /^Print…$/,
     /^Export as Final Draft…$/,

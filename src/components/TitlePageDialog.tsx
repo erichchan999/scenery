@@ -1,20 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { titlePageOpen } from "../dialogs";
 import { Modal } from "./Modal";
-import { board, change } from "../store";
+import { board, changeDraft, currentDraft } from "../store";
 import { DEFAULT_CREDIT, TITLE_PAGE_FIELDS, UNTITLED, type TitlePage } from "../model";
 
 const close = () => (titlePageOpen.value = false);
 
 /**
  * File → Script → Title page: the title (the project's own) and what goes
- * round it. Saved together as one change to the script, which Ctrl+Z on the
- * Script tab takes back.
+ * round it, on the draft being worked on (each draft has its own). Saved
+ * together as one change to the draft, which Ctrl+Z on the Script tab takes back.
  */
 export function TitlePageDialog() {
   const b = board.peek();
   const [title, setTitle] = useState(b.title);
-  const [page, setPage] = useState<TitlePage>(b.titlePage);
+  const [page, setPage] = useState<TitlePage>(currentDraft(b).titlePage);
   const first = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => first.current?.focus(), []);
   const today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -24,8 +24,13 @@ export function TitlePageDialog() {
     const next: TitlePage = { ...page };
     for (const k of TITLE_PAGE_FIELDS) next[k] = next[k].replace(/\s+$/, "");
     const old = board.value;
-    const same = t === old.title && TITLE_PAGE_FIELDS.every((k) => next[k] === old.titlePage[k]);
-    if (!same) change((cur) => ({ ...cur, title: t, titlePage: next }), "script");
+    const oldPage = currentDraft(old).titlePage;
+    const samePage = TITLE_PAGE_FIELDS.every((k) => next[k] === oldPage[k]);
+    if (t !== old.title || !samePage)
+      changeDraft(
+        (d) => (samePage ? d : { ...d, titlePage: next }),
+        (cur) => (cur.title === t ? cur : { ...cur, title: t }),
+      );
     close();
   };
 

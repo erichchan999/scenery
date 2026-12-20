@@ -61,6 +61,27 @@
   --page-line: #3a404b;     /* where a new page starts */
   --page-shadow: 0 0 0 1px #2a2f37, 0 2px 8px rgb(0 0 0 / 0.35);
 
+  /* Comments: the text they're on marked; resolved ones in green. */
+  --mark: rgb(226 192 122 / 0.2);
+  --mark-active: rgb(226 192 122 / 0.42);
+  --mark-resolved: rgb(140 194 122 / 0.28);
+  --resolved: #8cc27a;
+  --resolved-tint: rgb(140 194 122 / 0.08);
+  --resolved-line: rgb(140 194 122 / 0.45);
+  --resolved-text: #a5d68f;
+  --resolved-chip: rgb(140 194 122 / 0.16);
+  /* Notes: the writer's own, in violet; the text they're on, and the dotted line to them. */
+  --note: #a58ee6;
+  --note-text: #b8a6ee;
+  --note-line: rgb(165 142 230 / 0.6);
+  --mark-note: rgb(165 142 230 / 0.16);
+  --mark-note-active: rgb(165 142 230 / 0.34);
+  /* Comparing drafts: lines rewritten or new in the newer draft, and what they were in the older. */
+  --ins-fg: #a5d68f;
+  --ins-bg: rgb(140 194 122 / 0.16);
+  --del-fg: #ef8f97;
+  --del-bg: rgb(224 108 117 / 0.14);
+
   --font-ui: system-ui, "Segoe UI", sans-serif;
   --font-script: "Courier Prime", "Courier New", Courier, monospace;
 

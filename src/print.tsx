@@ -6,8 +6,8 @@
 // It's drawn synchronously, so printing from the browser's own menu works too.
 
 import { render } from "preact";
-import { UNTITLED, hasTitlePage, sceneNumbers, sectionName, type Board, type Tab } from "./model";
-import { board, tab } from "./store";
+import { UNTITLED, hasTitlePage, sceneNumbers, sectionName, type Board, type Draft, type Tab } from "./model";
+import { board, currentDraft, tab } from "./store";
 import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
 import { isEmptyScript } from "./script";
@@ -22,7 +22,7 @@ function mountPrint(what: Tab) {
     root.id = "print-root";
     document.body.append(root);
   }
-  render(what === "script" ? <ScriptPages board={board.value} /> : <BeatSheet board={board.value} />, root);
+  render(what === "script" ? <ScriptPages title={board.value.title} draft={currentDraft()} /> : <BeatSheet board={board.value} />, root);
   document.body.classList.add("printing");
 }
 
@@ -43,7 +43,7 @@ export function printBeatSheet() {
 
 /** Open the browser's print dialog with the script (where it can be saved as a PDF); or say why there's nothing to print. */
 export function printScript() {
-  if (isEmptyScript(board.value.script)) {
+  if (isEmptyScript(currentDraft().script)) {
     notice.value = "There's nothing to print yet: the script is empty.";
     return;
   }
@@ -114,8 +114,8 @@ function BeatSheet({ board: b }: { board: Board }) {
  * bottom left. It has no page number, and the script's pages count from 1
  * after it.
  */
-function TitlePageSheet({ board: b }: { board: Board }) {
-  const t = titlePageText(b.title, b.titlePage);
+function TitlePageSheet({ title, draft }: { title: string; draft: Draft }) {
+  const t = titlePageText(title, draft.titlePage);
   // A blank row still takes its line: "\u00a0", as an empty block has no height.
   const lines = (rows: string[]) => rows.map((r, i) => <div key={i}>{r || "\u00a0"}</div>);
   return (
@@ -134,12 +134,12 @@ function TitlePageSheet({ board: b }: { board: Board }) {
  * Script tab shows), each row in its element's place; page numbers top right
  * from page 2, as is usual. The title page first, if there is one.
  */
-function ScriptPages({ board: b }: { board: Board }) {
-  const pages = paginate(b.script);
+function ScriptPages({ title, draft }: { title: string; draft: Draft }) {
+  const pages = paginate(draft.script);
   return (
     <div class="print-script">
       <style>{"@page { size: 8.5in 11in; margin: 0; }"}</style>
-      {hasTitlePage(b.titlePage) && <TitlePageSheet board={b} />}
+      {hasTitlePage(draft.titlePage) && <TitlePageSheet title={title} draft={draft} />}
       {pages.map((p, i) => (
         <section class="script-page" key={i}>
           {i > 0 && <div class="page-number">{i + 1}.</div>}

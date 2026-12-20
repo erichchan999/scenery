@@ -586,6 +586,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .help-button:hover { color: var(--text); border-color: var(--line-hover); background: var(--hover); }
 .modal.wide { width: 860px; max-width: calc(100vw - 48px); }
 .help-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.help-columns h3.help-more { margin-top: 20px; }
 .help-columns h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .help-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .help-table th, .help-table td { padding: 5px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
@@ -771,7 +772,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .script-toolbar .elements button:hover { color: var(--text); background: var(--hover); }
 .script-toolbar .elements button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .script-toolbar .short { display: none; }
-@container (max-width: 900px) {
+/* The draft, every element's full name and the comments fit on one row from 1090px across (inside the
+   toolbar's padding), the name of a draft cut short and Comments only its icon (see their rules below). */
+@container (max-width: 1090px) {
   .script-toolbar .elements .long { display: none; }
   .script-toolbar .elements .short { display: inline; }
   .script-toolbar .elements button { gap: 5px; padding: 0 7px; }
@@ -859,6 +862,217 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .element-picker .el-icon { color: var(--muted); }
 .element-picker li.active .el-icon { color: var(--text); }
 .completions li { font-family: var(--font-script); }
+
+/* ---------- Drafts ---------- */
+.draft-switcher { position: relative; display: flex; align-items: center; gap: 1px; }
+.draft-step { width: 22px; height: 26px; color: var(--muted); font-size: 17px; line-height: 1; }
+.draft-step:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.draft-name { display: inline-flex; align-items: center; gap: 6px; height: 26px; max-width: 160px; padding: 0 8px; font-size: 13px; font-weight: 600; }
+.draft-name:hover, .draft-name[aria-expanded="true"] { background: var(--hover-strong); }
+.draft-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-caret { color: var(--muted); font-size: 10px; }
+.draft-menu { min-width: 260px; max-height: 60vh; overflow-y: auto; }
+.menu .check { display: inline-block; width: 1.3em; color: var(--accent); }
+@container (max-width: 640px) { .draft-name { max-width: 96px; } }
+
+/* ---------- Notes and comments ---------- */
+.margin-menu { position: relative; }
+.margin-menu .menu { left: auto; right: 0; }
+.margin-button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.margin-button:hover, .margin-button[aria-expanded="true"] { color: var(--text); background: var(--hover); }
+.margin-button .count { min-width: 18px; padding: 0 5px; border-radius: 9px; color: var(--on-accent); background: var(--accent); font-size: 11px; font-weight: 600; line-height: 17px; text-align: center; }
+.margin-button .count.notes { background: var(--note); }
+@container (max-width: 1200px) {
+  .margin-button .long { display: none; }
+  .draft-name { max-width: 120px; }
+}
+
+/* The page, with the notes' margin left of it and the comments' right of it: together in the middle. */
+.script-spread { position: relative; display: flex; align-items: flex-start; justify-content: center; width: max-content; min-width: 100%; }
+.script-spread > .script-sheet { flex: none; margin: 0; }
+.note-margin { position: relative; flex: none; width: 280px; margin-right: 28px; }
+.comment-margin { position: relative; flex: none; width: 300px; margin-left: 20px; }
+.view.split .note-margin { width: 220px; margin-right: 16px; }
+.view.split .comment-margin { width: 240px; margin-left: 12px; }
+.comment-card, .note-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  transition: top 0.12s ease-out;
+}
+:is(.comment-card, .note-card).active { z-index: 1; border-color: var(--line-stronger); box-shadow: var(--shadow-pop); }
+/* Resolved: green, and said so, so it can't be taken for one still open. */
+.comment-card.resolved { background-image: linear-gradient(var(--resolved-tint), var(--resolved-tint)); border-color: var(--resolved-line); }
+.comment-card.resolved::before { content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 4px; border-radius: 8px 0 0 8px; background: var(--resolved); }
+.resolved-badge { display: inline-flex; flex: none; align-items: center; gap: 3px; height: 20px; padding: 0 7px 0 5px; border-radius: 10px; color: var(--resolved-text); background: var(--resolved-chip); font-size: 11px; font-weight: 600; }
+/* A note: the writer's own, in its own colour. */
+.note-card { border-top: 3px solid var(--note); }
+.note-card.active { border-top-color: var(--note); }
+.note-head { display: flex; align-items: center; gap: 6px; min-height: 26px; color: var(--note-text); font-size: 12px; }
+.note-on { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.note-comments { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; color: var(--muted); font-size: 12px; border-radius: 11px; }
+.note-comments:hover { color: var(--text); background: var(--hover-strong); }
+.note-card.commented { border-color: var(--line-stronger); }
+.comment-on-note { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--note-text); font-size: 12px; }
+.comment-on-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comment-head { display: flex; align-items: center; gap: 8px; }
+.avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--on-accent); background: var(--who, var(--accent)); font-size: 12px; font-weight: 600; }
+.comment-who { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.comment-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.comment-who time { color: var(--muted); font-size: 11.5px; }
+.comment-icon { display: grid; place-items: center; width: 26px; height: 26px; color: var(--muted); }
+.comment-icon:hover, .comment-icon[aria-expanded="true"] { color: var(--text); background: var(--hover-strong); }
+.more { position: relative; }
+.more-menu { left: auto; right: 0; min-width: 140px; }
+.comment-gone, .comment-hint { margin: 0; color: var(--muted); font-size: 12px; }
+.comment-replies { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 8px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.comment-card.resolved .comment-replies { border-top-color: var(--resolved-line); }
+.comment-reply { display: flex; flex-direction: column; gap: 4px; }
+.comment-reply .avatar { width: 20px; height: 20px; font-size: 11px; }
+.comment-input { width: 100%; padding: 6px 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; outline: none; resize: none; overflow: hidden; }
+.comment-input:focus { border-color: var(--accent); }
+.comment-input::placeholder { color: var(--placeholder); }
+.comment-edit, .reply-box { display: flex; flex-direction: column; gap: 6px; }
+.reply-box:not(.writing) .block-add { display: none; }
+.comment-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.comment-actions button { height: 28px; padding: 0 12px; font-size: 12.5px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.comment-actions button:hover:not(:disabled) { background: var(--hover-strong); }
+.comment-actions button.primary { order: 1; color: var(--on-accent); font-weight: 600; background: var(--accent); border-color: var(--accent); }
+.comment-actions button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+/* What a comment, reply or note says: text, script, pictures, a song. */
+.body-view { display: flex; flex-direction: column; gap: 6px; }
+.body-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.body-editor { display: flex; flex-direction: column; gap: 6px; }
+.block-script { position: relative; display: flex; flex-direction: column; gap: 3px; }
+.block-copy { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; color: var(--muted); font-size: 11.5px; background: var(--page); border: 1px solid var(--line); border-radius: 4px; opacity: 0; }
+.block-script:hover .block-copy, .block-copy:focus-visible, .block-copy:has(span) { opacity: 1; }
+.block-copy:hover { color: var(--text); }
+.block-head { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.block-head span { flex: 1; }
+.block-remove { display: grid; place-items: center; width: 22px; height: 22px; color: var(--muted); border-radius: 4px; }
+.block-remove:hover { color: var(--text); background: var(--hover-strong); }
+.block-removable { position: relative; }
+.block-removable > .block-remove { position: absolute; top: 6px; right: 6px; background: var(--raised); box-shadow: var(--shadow-card); }
+.block-picture { display: block; width: 100%; padding: 0; overflow: hidden; background: var(--bg); border-radius: 6px; cursor: zoom-in; }
+.block-picture img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; }
+.block-spotify { display: block; width: 100%; height: 152px; border: 0; border-radius: 12px; background: var(--bg); }
+.block-add { display: flex; flex-wrap: wrap; gap: 2px; }
+.block-add button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; color: var(--muted); font-size: 12px; border-radius: 5px; }
+.block-add button:hover, .block-add button[aria-pressed="true"] { color: var(--text); background: var(--hover-strong); }
+.spotify-ask { display: flex; flex-wrap: wrap; gap: 6px; }
+.spotify-ask input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; outline: none; }
+.spotify-ask input:focus { border-color: var(--accent); }
+.spotify-ask input[aria-invalid="true"] { border-color: var(--red); }
+.spotify-ask button { height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.spotify-ask button:hover { background: var(--hover-strong); }
+.spotify-ask .comment-hint { flex-basis: 100%; }
+.picture-viewer { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 32px; background: var(--backdrop); cursor: zoom-out; }
+.picture-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: var(--shadow-pop); }
+
+/* Comment and Note, in the page's margin beside a selection. */
+.selection-actions { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: var(--raised); border: 1px solid var(--raised-line); border-radius: 8px; box-shadow: var(--shadow-pop); }
+.selection-actions button { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); }
+.selection-actions button:hover { color: var(--text); background: var(--raised-hover); }
+/* A note on the element the pointer's over, just left of it. */
+.element-note { position: absolute; z-index: 4; display: grid; place-items: center; width: 22px; height: 22px; color: var(--page-muted); border-radius: 5px; }
+.element-note:hover { color: var(--note); background: var(--hover-strong); }
+.element-note[hidden] { display: none; }
+/* From what each note's on to its card. */
+.note-lines { position: absolute; top: 0; left: 0; z-index: 2; overflow: visible; pointer-events: none; }
+.note-line path { fill: none; stroke: var(--note-line); stroke-width: 2.2; stroke-dasharray: 0.01 5; stroke-linecap: round; }
+.note-line circle { fill: var(--note-line); }
+.note-line.active path { stroke: var(--note); stroke-width: 2.8; }
+.note-line.active circle { fill: var(--note); }
+
+/* What notes and comments are on, marked: drawn by the browser over the text, apart from it. */
+::highlight(scenery-note) { background-color: var(--mark-note); }
+::highlight(scenery-note-active) { background-color: var(--mark-note-active); }
+::highlight(scenery-resolved) { background-color: var(--mark-resolved); }
+::highlight(scenery-comment) { background-color: var(--mark); }
+::highlight(scenery-comment-active) { background-color: var(--mark-active); }
+
+/* A few lines of script in a card: being written, or read (and copied). */
+.snippet { max-height: 320px; overflow: auto; padding: 8px 10px; font: 12px / 1.3 var(--font-script); color: var(--page-text); background: var(--page); border: 1px solid var(--line-strong); border-radius: 6px; }
+.snippet:focus-within { border-color: var(--accent); }
+.snippet-text { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--page-text); }
+.snippet .ln { position: relative; min-height: 1.3em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet .ln + .ln { margin-top: 0.65em; }
+.snippet .ln:is([data-type="character"], [data-type="parenthetical"], [data-type="dialogue"]) + .ln:is([data-type="parenthetical"], [data-type="dialogue"]) { margin-top: 0; }
+.snippet .ln:is([data-type="scene"], [data-type="character"], [data-type="transition"], [data-type="shot"]) { text-transform: uppercase; }
+.snippet .ln[data-type="character"] { margin-left: 34%; }
+.snippet .ln[data-type="parenthetical"] { margin-left: 24%; margin-right: 18%; }
+.snippet .ln[data-type="dialogue"] { margin-left: 14%; margin-right: 12%; }
+.snippet .ln[data-type="transition"] { text-align: right; }
+.snippet-text .ln[data-contd]::after { content: " (CONT'D)"; }
+.snippet-text:focus .ln.empty.current::before,
+.snippet-text .ln.empty:only-child::before {
+  content: attr(data-name);
+  position: absolute;
+  left: 0;
+  color: var(--page-muted);
+  text-transform: none;
+  pointer-events: none;
+}
+
+/* Import draft */
+.import-from, .import-note { margin: 0; }
+.import-note { color: var(--muted); font-size: 12.5px; }
+.import-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.import-list label { display: flex; align-items: flex-start; gap: 8px; }
+.import-list input { margin-top: 3px; }
+.import-list li.nothing { color: var(--muted); }
+
+/* ---------- Comparing drafts ---------- */
+.compare { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; background: var(--bg); outline: none; }
+.compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.compare-bar h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0 6px 0 0; font-size: 14px; font-weight: 600; }
+.compare-pick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.compare-pick select { height: 28px; max-width: 200px; padding: 0 6px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; }
+.compare-arrow { color: var(--muted); }
+.compare-summary { flex: 1; min-width: 160px; margin: 0; color: var(--muted); font-size: 12.5px; }
+.compare-nav { display: flex; gap: 4px; }
+.compare-nav button { height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.compare-nav button:hover:not(:disabled) { background: var(--hover-strong); }
+.compare-close { display: grid; place-items: center; width: 30px; height: 30px; color: var(--muted); border-radius: 6px; }
+.compare-close:hover { color: var(--text); background: var(--hover-strong); }
+.compare-body { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 64px; container-type: inline-size; }
+/* Each side a strip of page, the text 60 characters wide as on paper, the type as big as the strip lets it be. */
+.compare-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; font: clamp(8px, calc((50cqw - 12px) / 41), 17px) / 1.1 var(--font-script); }
+.compare-cell { position: relative; padding: 0 4ch; color: var(--page-text); background: var(--page); }
+.compare-cell .ln { position: relative; min-height: 1.1em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.compare-row:not(.compare-head, .compare-names) .compare-cell { padding-top: calc(var(--space, 0) * 1.1em); }
+.compare-scene > .compare-row:last-child .compare-cell { padding-bottom: 1.1em; }
+.compare-cell.old:is(.changed, .removed) .ln { background: var(--del-bg); box-shadow: 0 0 0 0.25ch var(--del-bg); }
+.compare-cell.new:is(.changed, .added) .ln { background: var(--ins-bg); box-shadow: 0 0 0 0.25ch var(--ins-bg); }
+/* A revised line, starred in the right margin as on revision pages. */
+.compare-cell.new:is(.changed, .added)::after { content: "*"; position: absolute; top: calc(var(--space, 0) * 1.1em); right: 1.5ch; color: var(--page-text); font-weight: bold; }
+.compare-omitted { font-weight: bold; letter-spacing: 0.08em; }
+.compare-names { position: sticky; top: 0; z-index: 2; }
+.compare-names .compare-cell { padding: 12px 4ch 8px; overflow: hidden; color: var(--text); font: 600 13px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+.compare-head .compare-cell { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 2.2em; padding-top: 1.4em; padding-bottom: 0.4em; color: var(--page-muted); font: 12px var(--font-ui); }
+.compare-scene + .compare-scene .compare-head .compare-cell, .compare-fold + .compare-scene .compare-head .compare-cell { border-top: 1px dashed var(--page-line); }
+.compare-scene:is(.changed, .added, .removed, .moved) .compare-name { color: var(--text); font-weight: 600; }
+.compare-copy { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; color: var(--muted); font: 12px var(--font-ui); border-radius: 4px; opacity: 0; }
+.compare-scene:hover .compare-copy, .compare-copy:focus-visible { opacity: 1; }
+.compare-copy:hover { color: var(--text); background: var(--hover-strong); }
+.compare-fold { display: block; width: 100%; margin: 10px 0; padding: 8px; color: var(--muted); font-size: 12.5px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 6px; }
+.compare-fold:hover { color: var(--text); background: var(--hover); }
+.compare-empty { margin: 40px 0; color: var(--muted); text-align: center; }
+.compare-head, .compare-names, .compare-fold, .compare-omitted, .compare-cell.empty { user-select: none; }
+/* Selecting one side: the other can't be, so what's copied is that side's script, in order. */
+.compare-body[data-selecting="old"] .compare-cell.new, .compare-body[data-selecting="new"] .compare-cell.old { user-select: none; }
 
 /* The script, printed: US Letter, 12pt Courier, six lines to the inch,
    with the text starting 1in from the top. Rows come already wrapped and

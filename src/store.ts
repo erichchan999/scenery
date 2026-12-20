@@ -1,7 +1,7 @@
-import { batch, signal } from "@preact/signals";
-import { UNTITLED, type Board, type CardId, type ColorName, type Point, type Tab } from "./model";
+import { batch, effect, signal } from "@preact/signals";
+import { UNTITLED, type Block, type Board, type CardId, type ColorName, type Comment, type CommentStatus, type Draft, type Note, type Point, type Tab } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, type Camera } from "./geometry";
-import type { Sel, Script } from "./script";
+import { caretAt, ordered, type Pos, type Sel, type Script } from "./script";
 import { ONE_GROUP, readGroups, toggleSplit, type Groups } from "./tabs";
 import {
   addDivider,
@@ -15,6 +15,26 @@ import {
 } from "./ops";
 import { emptyBoard } from "./fileFormat";
 import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./clip";
+import {
+  FIRST_DRAFT,
+  addDeleted,
+  bumpEdits,
+  copyDraft,
+  draftIndex,
+  draftOf,
+  insertDraft,
+  nextDraftName,
+  randomId,
+  removeDraft,
+  updateComment,
+  updateDraft,
+  updateNote,
+  updateReply,
+  withPerson,
+} from "./drafts";
+import { changeBetween, flatOffset, mapAnchors, textBetween } from "./anchors";
+import { cleanBody, sameBody } from "./blocks";
+import { applyImport } from "./importDraft";
 
 /** The project's content, cards and script: what undo/redo and saving cover. */
 export const board = signal<Board>(emptyBoard(UNTITLED));
@@ -42,6 +62,18 @@ export const sideSplit = signal(DEFAULT_SIDE_SPLIT);
 
 /** How big the script's page is drawn: 1 is 100%. */
 export const scriptZoom = signal(1);
+
+/** The draft of the script being worked on, by id. Saved with the project, but not part of undo. */
+export const draftId = signal(FIRST_DRAFT);
+
+/** The draft being worked on (the newest, if `draftId` is one that's gone). */
+export const currentDraft = (b: Board = board.value): Draft => draftOf(b, draftId.value);
+
+// A draft that's gone (another version of the project loaded, say): work on the newest instead.
+effect(() => {
+  const b = board.value;
+  if (draftIndex(b, draftId.value) < 0) draftId.value = b.drafts[b.drafts.length - 1].id;
+});
 
 // A new project opens as the last one was left, anywhere in this browser:
 // someone who only writes scripts always lands on the script.
@@ -106,12 +138,47 @@ export interface EditTarget {
 /** The card or divider whose text is being edited. */
 export const editing = signal<EditTarget | null>(null);
 
+// ---------- Who's working here ----------
+
+const PERSON_KEY = "scenery.person";
+let person: string | null = null;
+
+/**
+ * This browser's own person (see Person in model.ts): made the first time
+ * it's needed, and remembered here. Everyone is a guest until there are accounts.
+ */
+export function me(): string {
+  if (person) return person;
+  try {
+    person = localStorage.getItem(PERSON_KEY);
+    if (!person) {
+      person = randomId("p_");
+      localStorage.setItem(PERSON_KEY, person);
+    }
+  } catch {
+    person = randomId("p_"); // no storage here: someone new each time the page opens
+  }
+  return person;
+}
+
+/**
+ * This copy of the project (the project as kept in this browser), for
+ * counting the changes made here to each draft's text (see Draft.edits).
+ * files.ts sets it as each project opens.
+ */
+let copy = "here";
+export const setCopy = (id: string) => void (copy = id);
+
+/** When it is now, as files keep it. */
+const now = () => new Date().toISOString();
+
 // ---------- Undo history ----------
 //
-// Each tab has its own: Ctrl+Z on the Script tab never takes back a card
-// moved on the Cards tab, nor the other way round. A step remembers the
-// project before and after it, and undoing it puts back only what it
-// changed (the cards, the script, the title), leaving the rest as it is now.
+// The cards have their own, and so does each draft of the script: Ctrl+Z on
+// the Script tab never takes back a card moved on the Cards tab, nor a change
+// to another draft. A step remembers the project before and after it, and
+// undoing it puts back only what it changed (the cards, the title, a draft's
+// script, one comment...), leaving the rest as it is now.
 
 const HISTORY_LIMIT = 500;
 
@@ -121,9 +188,31 @@ interface Step {
   /** For the script: where its caret was before and after, to put it back there. */
   selBefore?: Sel | null;
   selAfter?: Sel | null;
+  /**
+   * A step that brings in a draft and works on it (an import): the draft
+   * worked on before it, and the one after. Undone, it goes back to the one
+   * before (where Ctrl+Y does it again); redone, on to the one after.
+   */
+  draftBefore?: string;
+  draftAfter?: string;
 }
 
-const history: Record<Tab, { undo: Step[]; redo: Step[] }> = { cards: { undo: [], redo: [] }, script: { undo: [], redo: [] } };
+interface History {
+  undo: Step[];
+  redo: Step[];
+}
+
+const cardsHistory: History = { undo: [], redo: [] };
+const draftHistories = new Map<string, History>();
+
+/** The cards' history, or the history of the draft being worked on. */
+function historyOf(where: Tab): History {
+  if (where === "cards") return cardsHistory;
+  const id = currentDraft().id;
+  let h = draftHistories.get(id);
+  if (!h) draftHistories.set(id, (h = { undo: [], redo: [] }));
+  return h;
+}
 
 /** Open while one card or divider is being edited: all its typing is one undo step. */
 let group: { start: Board } | null = null;
@@ -131,25 +220,82 @@ let group: { start: Board } | null = null;
 export const canUndo = signal(false);
 export const canRedo = signal(false);
 function syncHistory() {
-  const h = history[tab.value];
+  const h = historyOf(tab.value);
   canUndo.value = h.undo.length > 0 || (tab.value === "cards" && group !== null && board.value !== group.start);
   canRedo.value = h.redo.length > 0;
 }
 
 function record(step: Step, where: Tab = tab.value) {
-  const h = history[where];
+  const h = historyOf(where);
   h.undo.push(step);
   if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
   h.redo = [];
   typing = null;
 }
 
-const PARTS = ["title", "cards", "timeline", "scratch", "script", "titlePage"] as const;
+const PARTS = ["title", "cards", "timeline", "scratch"] as const;
+
+/**
+ * A list of things with ids (drafts, comments) as it is now, with what
+ * changed from `from` to `to` done to it: what that took out goes, what it
+ * put in comes (in its place among the rest), and what it changed is
+ * changed by `each`. Everything else stays as it is now.
+ */
+function applyList<T extends { id: string }>(current: readonly T[], from: readonly T[], to: readonly T[], each: (now: T, from: T, to: T) => T): readonly T[] {
+  if (from === to) return current;
+  const before = new Map(from.map((x) => [x.id, x]));
+  const after = new Map(to.map((x) => [x.id, x]));
+  let changed = false;
+  const out: T[] = [];
+  for (const x of current) {
+    const f = before.get(x.id);
+    const t = after.get(x.id);
+    if (f && !t) {
+      changed = true;
+      continue;
+    }
+    const n = f && t && f !== t ? each(x, f, t) : x;
+    if (n !== x) changed = true;
+    out.push(n);
+  }
+  to.forEach((t, i) => {
+    if (before.has(t.id) || out.some((x) => x.id === t.id)) return;
+    const prev = i > 0 ? out.findIndex((x) => x.id === to[i - 1].id) : -1;
+    out.splice(prev >= 0 ? prev + 1 : Math.min(i, out.length), 0, t);
+    changed = true;
+  });
+  return changed ? out : current;
+}
+
+/** A draft as it is now, with what changed in it from `from` to `to`. A change to its text counts as one made here. */
+function applyDraft(current: Draft, from: Draft, to: Draft): Draft {
+  let d = current;
+  for (const k of ["name", "script", "titlePage"] as const) if (from[k] !== to[k] && d[k] !== to[k]) d = { ...d, [k]: to[k] };
+  const notes = applyList(d.notes, from.notes, to.notes, (_now, _from, t) => t);
+  if (notes !== d.notes) d = { ...d, notes };
+  const comments = applyList(d.comments, from.comments, to.comments, (_now, _from, t) => t);
+  if (comments !== d.comments) d = { ...d, comments };
+  if (d.script !== current.script || d.titlePage !== current.titlePage) d = { ...d, edits: bumpEdits(d.edits, copy) };
+  return d;
+}
+
+/** Ids as they are now, with those `from` → `to` added added and those it took out taken out. */
+function applyIds(current: readonly string[], from: readonly string[], to: readonly string[]): readonly string[] {
+  if (from === to) return current;
+  const gone = from.filter((id) => !to.includes(id));
+  let next = gone.length ? current.filter((id) => !gone.includes(id)) : current;
+  next = addDeleted(next, to.filter((id) => !from.includes(id)));
+  return next.length === current.length && next.every((id, i) => id === current[i]) ? current : next;
+}
 
 /** `current` with whatever changed from `from` to `to` set as in `to`. */
 function apply(current: Board, from: Board, to: Board): Board {
   let next = current;
   for (const k of PARTS) if (from[k] !== to[k] && next[k] !== to[k]) next = { ...next, [k]: to[k] };
+  const drafts = applyList(next.drafts, from.drafts, to.drafts, applyDraft);
+  if (drafts !== next.drafts) next = { ...next, drafts: drafts.length ? drafts : next.drafts };
+  const deleted = applyIds(next.deleted, from.deleted, to.deleted);
+  if (deleted !== next.deleted) next = { ...next, deleted };
   return next;
 }
 
@@ -182,16 +328,23 @@ function closeGroup() {
 /** Where the script's caret should go once the script tab has drawn an undo or redo; `n` makes each request new. */
 export const scriptCaretRequest = signal<{ sel: Sel | null; n: number } | null>(null);
 
+/** Put the script's caret somewhere once the Script tab has drawn the script as it is now. */
+function requestCaret(sel: Sel | null) {
+  scriptCaretRequest.value = { sel, n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+}
+
 export function undo() {
   stopEditing();
-  const h = history[tab.value];
+  const h = historyOf(tab.value);
   const step = h.undo.pop();
   if (!step) return;
-  h.redo.push(step);
   typing = null;
   batch(() => {
     board.value = apply(board.value, step.after, step.before);
-    if (tab.value === "script") scriptCaretRequest.value = { sel: step.selBefore ?? null, n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+    // It took out the draft being worked on (an import undone): back to the one worked on before.
+    if (step.draftBefore && draftIndex(board.value, draftId.peek()) < 0) showDraft(step.draftBefore);
+    historyOf(tab.value).redo.push(step);
+    if (tab.value === "script") requestCaret(step.selBefore ?? null);
     pruneSelection();
     syncHistory();
   });
@@ -199,14 +352,16 @@ export function undo() {
 
 export function redo() {
   stopEditing();
-  const h = history[tab.value];
+  const h = historyOf(tab.value);
   const step = h.redo.pop();
   if (!step) return;
-  h.undo.push(step);
   typing = null;
   batch(() => {
     board.value = apply(board.value, step.before, step.after);
-    if (tab.value === "script") scriptCaretRequest.value = { sel: step.selAfter ?? null, n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+    // It brings in a draft and works on it (an import): on to that draft again.
+    if (step.draftAfter && step.draftAfter !== draftId.peek()) showDraft(step.draftAfter);
+    historyOf(tab.value).undo.push(step);
+    if (tab.value === "script") requestCaret(step.selAfter ?? null);
     pruneSelection();
     syncHistory();
   });
@@ -217,15 +372,20 @@ export function loadBoard(b: Board) {
   editing.value = null;
   group = null;
   typing = null;
-  for (const h of Object.values(history)) {
-    h.undo = [];
-    h.redo = [];
-  }
-  board.value = b;
-  selection.value = new Set();
-  scriptSel.value = null;
-  scriptCaretRequest.value = null;
-  syncHistory();
+  cardsHistory.undo = [];
+  cardsHistory.redo = [];
+  draftHistories.clear();
+  draftSels.clear();
+  batch(() => {
+    board.value = b;
+    selection.value = new Set();
+    scriptSel.value = null;
+    scriptCaretRequest.value = null;
+    activeComment.value = null;
+    activeNote.value = null;
+    composer.value = null;
+    syncHistory();
+  });
 }
 
 /** Swap in another version of the board (the file's, after an outside change) as one undoable step. */
@@ -251,29 +411,344 @@ const TYPING_PAUSE = 1500;
 /** The script step that typing in one place carries on: its kind of typing, and when it last did. */
 let typing: { step: Step; key: string; time: number } | null = null;
 
+/** A draft with something changed: if it's its text, that's a change made here (see Draft.edits). */
+function edited(old: Draft, next: Draft): Draft {
+  return next !== old && (next.script !== old.script || next.titlePage !== old.titlePage) ? { ...next, edits: bumpEdits(next.edits, copy) } : next;
+}
+
 /**
- * A change to the script, in the script's history. `key` names a run of
+ * A change to the script, in the draft's history. `key` names a run of
  * typing ("type:12": letters typed into line 12): changes with the same key
  * in quick succession are one undo step, as long as nothing else happened in
- * between.
+ * between. Notes and comments move with the text they're on.
  */
 export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel | null, key?: string) {
   const previous = board.value;
-  if (lines === previous.script) return;
-  const next = { ...previous, script: lines };
-  const now = Date.now();
-  const h = history.script;
+  const d = currentDraft(previous);
+  if (lines === d.script) return;
+  const near = selBefore ? flatOffset(d.script, ordered(selBefore)[0]) : undefined;
+  const c = changeBetween(d.script, lines, near);
+  const next = updateDraft(previous, d.id, (x) =>
+    edited(x, { ...x, script: lines, notes: mapAnchors(x.notes, x.script, lines, near, c), comments: mapAnchors(x.comments, x.script, lines, near, c) }),
+  );
+  moveComposer(d.script, lines, near, c);
+  const time = Date.now();
+  const h = historyOf("script");
   board.value = next;
-  if (key && typing && typing.key === key && now - typing.time < TYPING_PAUSE && h.undo.at(-1) === typing.step && typing.step.after === previous) {
+  if (key && typing && typing.key === key && time - typing.time < TYPING_PAUSE && h.undo.at(-1) === typing.step && typing.step.after === previous) {
     typing.step.after = next;
     typing.step.selAfter = selAfter;
-    typing.time = now;
+    typing.time = time;
   } else {
     const step: Step = { before: previous, after: next, selBefore, selAfter };
     record(step, "script");
-    if (key) typing = { step, key, time: now };
+    if (key) typing = { step, key, time };
   }
   syncHistory();
+}
+
+/**
+ * A change to the draft being worked on, as one step in its history: its
+ * title page, its comments, its script all at once (an import). `also`
+ * changes the rest of the project in the same step (the title, say).
+ */
+export function changeDraft(fn: (d: Draft) => Draft, also?: (b: Board) => Board) {
+  change((b) => {
+    const next = updateDraft(b, currentDraft(b).id, (d) => edited(d, fn(d)));
+    return also ? also(next) : next;
+  }, "script");
+}
+
+// ---------- Drafts ----------
+
+/** Where the caret was left in each draft, to put it back there. */
+const draftSels = new Map<string, Sel | null>();
+
+/** Work on another draft: its own undo history, and the caret where it was left in it. */
+export function showDraft(id: string) {
+  const from = draftId.peek();
+  if (draftIndex(board.value, id) < 0 || id === from) return;
+  batch(() => {
+    stopEditing();
+    // Its caret, to put back (unless it's a draft that's gone).
+    if (draftIndex(board.value, from) >= 0) draftSels.set(from, scriptSel.value);
+    typing = null;
+    draftId.value = id;
+    activeComment.value = null;
+    activeNote.value = null;
+    composer.value = null;
+    const sel = draftSels.get(id) ?? caretAt(0, 0);
+    scriptSel.value = sel;
+    requestCaret(sel);
+    syncHistory();
+  });
+}
+
+/** The draft before (-1) or after (1) the one being worked on, if there is one. */
+export function stepDraft(step: -1 | 1) {
+  const i = draftIndex(board.value, currentDraft().id) + step;
+  const d = board.value.drafts[i];
+  if (d) showDraft(d.id);
+}
+
+/**
+ * A new draft, a copy of the one being worked on (its open comments too),
+ * named "Draft n", and work on it, the caret where it was. Made, not undone:
+ * delete it to take it back.
+ */
+export function newDraft(): string {
+  const b = board.value;
+  const d = currentDraft(b);
+  const by = me();
+  const id = randomId("d_");
+  const made = copyDraft(d, { id, name: nextDraftName(b.drafts), by, made: now(), newId: randomId });
+  batch(() => {
+    stopEditing();
+    board.value = withPerson(insertDraft(b, made), by);
+    draftSels.set(id, scriptSel.value);
+    showDraft(id);
+  });
+  return id;
+}
+
+/** Rename a draft (blank: as it was), in the history of the draft being worked on. */
+export function renameDraft(id: string, name: string) {
+  const n = name.trim();
+  const d = board.value.drafts[draftIndex(board.value, id)];
+  if (!d || !n || d.name === n) return;
+  change((b) => updateDraft(b, id, (x) => ({ ...x, name: n })), "script");
+}
+
+/**
+ * Delete a draft, with its comments and its undo history; the last one
+ * can't go. Working on it, work on the one before it (or, if it was the
+ * first, the one after). Not undone: the menu asks first.
+ */
+export function deleteDraft(id: string) {
+  const b = board.value;
+  const i = draftIndex(b, id);
+  if (i < 0 || b.drafts.length <= 1) return;
+  const next = b.drafts[i > 0 ? i - 1 : 1];
+  batch(() => {
+    stopEditing();
+    if (currentDraft(b).id === id) showDraft(next.id);
+    board.value = removeDraft(board.value, id);
+    draftHistories.delete(id);
+    draftSels.delete(id);
+    syncHistory();
+  });
+}
+
+// ---------- Notes and comments ----------
+
+/** The comment picked out in the margin: its card to the fore, its text marked more strongly. */
+export const activeComment = signal<string | null>(null);
+
+/** The note picked out beside the page: its card to the fore, its line to the script drawn more strongly. */
+export const activeNote = signal<string | null>(null);
+
+/** A comment or a note being written, on part of the draft being worked on; or a comment on one of its notes. */
+export interface Composer {
+  /** Its own number, from when it was started: the same card all the while, as it moves with the text. */
+  id: number;
+  kind: "comment" | "note";
+  from: Pos;
+  to: Pos;
+  /** A note on the whole element `from` is in. */
+  element: boolean;
+  /** A comment on a note: its id. */
+  note: string | null;
+}
+export const composer = signal<Composer | null>(null);
+
+/** A comment or note still being written stays on the same text as the script changes under it. */
+function moveComposer(old: Script, next: Script, near?: number, change?: ReturnType<typeof changeBetween>) {
+  const c = composer.peek();
+  if (!c) return;
+  const [moved] = mapAnchors([c], old, next, near, change);
+  if (moved !== c) composer.value = moved;
+}
+
+/** A change to the notes or comments of the draft being worked on, as one step in its history. Whoever makes it is someone the project knows. */
+function changeDraftNotes(fn: (d: Draft) => Draft) {
+  change((b) => withPerson(updateDraft(b, currentDraft(b).id, fn), me()), "script");
+}
+
+/** Where on the draft a comment is: some of its text, or one of its notes. */
+export type CommentOn = { from: Pos; to: Pos; note?: null } | { note: string };
+
+/** Write a comment on part of the draft being worked on, or on one of its notes; it's picked out. Null if it says nothing. */
+export function addComment(on: CommentOn, body: readonly Block[]): string | null {
+  const said = cleanBody(body);
+  const note = on.note ?? null;
+  // On a note: where the note is (what it's on, for the order comments come in).
+  const onNote = note === null ? null : currentDraft().notes.find((n) => n.id === note);
+  if (said.length === 0 || onNote === undefined) return null;
+  const id = randomId("k_");
+  const at = now();
+  const by = me();
+  changeDraftNotes((d) => {
+    const from = "from" in on ? on.from : onNote!.from;
+    const to = "to" in on ? on.to : onNote!.from;
+    const c: Comment = { id, by, at, changed: at, note, from, to, quote: note === null ? textBetween(d.script, from, to) : "", body: said, status: "open", replies: [] };
+    return { ...d, comments: [...d.comments, c] };
+  });
+  batch(() => {
+    composer.value = null;
+    activeComment.value = id;
+  });
+  return id;
+}
+
+/** Change what a comment says (it can't say nothing). */
+export function editComment(id: string, body: readonly Block[]) {
+  const said = cleanBody(body);
+  if (said.length === 0) return;
+  changeDraftNotes((d) => updateComment(d, id, (c) => (sameBody(c.body, said) ? c : { ...c, body: said, changed: now() })));
+}
+
+/** Resolve a comment, or reopen it. */
+export function setCommentStatus(id: string, status: CommentStatus) {
+  changeDraftNotes((d) => updateComment(d, id, (c) => (c.status === status ? c : { ...c, status, changed: now() })));
+  if (status !== "open" && activeComment.value === id && !showResolved.value) activeComment.value = null;
+}
+
+/** Delete a comment and its replies; remembered as deleted, so importing a draft doesn't bring it back. */
+export function deleteComment(id: string) {
+  change((b) => {
+    const d = currentDraft(b);
+    if (!d.comments.some((c) => c.id === id)) return b;
+    const next = updateDraft(b, d.id, (x) => ({ ...x, comments: x.comments.filter((c) => c.id !== id) }));
+    return { ...next, deleted: addDeleted(next.deleted, [id]) };
+  }, "script");
+  if (activeComment.value === id) activeComment.value = null;
+}
+
+export function addReply(id: string, body: readonly Block[]) {
+  const said = cleanBody(body);
+  if (said.length === 0) return;
+  const at = now();
+  const reply = { id: randomId("r_"), by: me(), at, changed: at, body: said };
+  changeDraftNotes((d) => updateComment(d, id, (c) => ({ ...c, replies: [...c.replies, reply] })));
+}
+
+export function editReply(id: string, rid: string, body: readonly Block[]) {
+  const said = cleanBody(body);
+  if (said.length === 0) return;
+  changeDraftNotes((d) => updateReply(d, id, rid, (r) => (sameBody(r.body, said) ? r : { ...r, body: said, changed: now() })));
+}
+
+export function deleteReply(id: string, rid: string) {
+  change((b) => {
+    const d = currentDraft(b);
+    const next = updateDraft(b, d.id, (x) => updateComment(x, id, (c) => (c.replies.some((r) => r.id === rid) ? { ...c, replies: c.replies.filter((r) => r.id !== rid) } : c)));
+    return next === b ? b : { ...next, deleted: addDeleted(next.deleted, [rid]) };
+  }, "script");
+}
+
+/** Write a note on part of the draft being worked on (`element`: on the whole element `from` is in); it's picked out. Null if it says nothing. */
+export function addNote(from: Pos, to: Pos, element: boolean, body: readonly Block[]): string | null {
+  const said = cleanBody(body);
+  if (said.length === 0) return null;
+  const id = randomId("n_");
+  const at = now();
+  const by = me();
+  changeDraftNotes((d) => {
+    const n: Note = { id, by, at, changed: at, element, from, to, quote: textBetween(d.script, from, to), body: said };
+    return { ...d, notes: [...d.notes, n] };
+  });
+  batch(() => {
+    composer.value = null;
+    activeNote.value = id;
+  });
+  return id;
+}
+
+/** Change what a note says (it can't say nothing). */
+export function editNote(id: string, body: readonly Block[]) {
+  const said = cleanBody(body);
+  if (said.length === 0) return;
+  changeDraftNotes((d) => updateNote(d, id, (n) => (sameBody(n.body, said) ? n : { ...n, body: said, changed: now() })));
+}
+
+/** Delete a note, and the comments on it; remembered as deleted, so importing a draft doesn't bring them back. */
+export function deleteNote(id: string) {
+  change((b) => {
+    const d = currentDraft(b);
+    if (!d.notes.some((n) => n.id === id)) return b;
+    const gone = d.comments.filter((c) => c.note === id).map((c) => c.id);
+    const next = updateDraft(b, d.id, (x) => ({ ...x, notes: x.notes.filter((n) => n.id !== id), comments: x.comments.filter((c) => c.note !== id) }));
+    return { ...next, deleted: addDeleted(next.deleted, [id, ...gone]) };
+  }, "script");
+  batch(() => {
+    if (activeNote.value === id) activeNote.value = null;
+    // A comment being written on it: there's nothing for it to be on now.
+    if (composer.value?.note === id) composer.value = null;
+    const c = activeComment.value;
+    if (c && !currentDraft().comments.some((x) => x.id === c)) activeComment.value = null;
+  });
+}
+
+/**
+ * What's shown beside the page: the comments (and their marks on the text),
+ * those resolved too, and the notes. All on to begin with; remembered in
+ * this browser.
+ */
+export interface Shown {
+  comments: boolean;
+  resolved: boolean;
+  notes: boolean;
+}
+const SHOW_KEY = "scenery.margins";
+function readShow(): Shown {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHOW_KEY) ?? "null") as Partial<Record<keyof Shown, unknown>> | null;
+    return { comments: v?.comments !== false, resolved: v?.resolved !== false, notes: v?.notes !== false };
+  } catch {
+    return { comments: true, resolved: true, notes: true };
+  }
+}
+const shown = readShow();
+export const showComments = signal(shown.comments);
+export const showResolved = signal(shown.resolved);
+export const showNotes = signal(shown.notes);
+export function setShown(patch: Partial<Shown>) {
+  const next: Shown = { comments: showComments.peek(), resolved: showResolved.peek(), notes: showNotes.peek(), ...patch };
+  batch(() => {
+    showComments.value = next.comments;
+    showResolved.value = next.resolved;
+    showNotes.value = next.notes;
+    if (!next.comments) activeComment.value = null;
+    if (!next.notes) activeNote.value = null;
+    const c = composer.value;
+    if (c && ((c.kind === "comment" && !next.comments) || (c.kind === "note" && !next.notes))) composer.value = null;
+  });
+  try {
+    localStorage.setItem(SHOW_KEY, JSON.stringify(next));
+  } catch {
+    // Not remembered next time; it still applies now.
+  }
+}
+
+/**
+ * Import drafts `ids` of another project file (see importDraft.ts), as one
+ * step in the history of the first draft it changes or brings in, which is
+ * worked on: Ctrl+Z there takes it all back. That draft; null if nothing came in.
+ */
+export function importDrafts(theirs: Board, ids: readonly string[], from: string): Draft | null {
+  const before = board.value;
+  const after = applyImport(before, theirs, ids, { newId: randomId, from });
+  if (after === before) return null;
+  const target = after.drafts.find((d) => !before.drafts.includes(d)) ?? currentDraft(after);
+  const was = currentDraft(before).id;
+  batch(() => {
+    stopEditing();
+    board.value = after;
+    showDraft(target.id);
+    record({ before, after, draftBefore: was, draftAfter: target.id }, "script");
+    syncHistory();
+  });
+  return target;
 }
 
 // ---------- Selection ----------

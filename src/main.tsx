@@ -19,7 +19,7 @@ rootStyle.setProperty("--sc-w", `${SCRATCH_CARD.w}px`);
 rootStyle.setProperty("--sc-h", `${SCRATCH_CARD.h}px`);
 // Where each element of the script sits on the page.
 const elements = document.createElement("style");
-elements.textContent = `${elementStyles(".script-text")}\n${elementStyles(".script-page", true)}`;
+elements.textContent = [elementStyles(".script-text"), elementStyles(".compare-cell"), elementStyles(".script-page", true)].join("\n");
 document.head.append(elements);
 applyTheme();
 

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { board, camera, change, timelineZoom, undo } from "./store";
-import { emptyTitlePage } from "./model";
 import {
   SAVE_DELAY,
   allowSaving,
@@ -124,8 +123,10 @@ class FakeFile {
   }
 }
 const file = (name: string, content = "") => new FakeFile(name, content) as FakeFile & FileSystemFileHandle;
-const sampleFile = (name = "Fare.scenery") => file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1 }));
-const theirs = (title = "Theirs") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1 });
+const sampleFile = (name = "Fare.scenery") =>
+  file(name, serialize(sampleBoard(), { split: 0.5, pan: { x: 10, y: 20 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" }));
+const theirs = (title = "Theirs") =>
+  serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 0, y: 0 }, zoom: 1, timelineZoom: 1, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
 
 const write = (text: string) => change((b) => updateCard(b, "c1", { text }));
 const retitle = (title: string) => change((b) => ({ ...b, title }));
@@ -172,7 +173,8 @@ describe("new board", () => {
   it("starts Untitled, kept in the browser, with its title ready to retype and no file yet", async () => {
     await newBoard();
     expect(screen.value).toBe("board");
-    expect(board.value).toEqual({ title: "Untitled", cards: {}, timeline: [], scratch: {}, script: [{ type: "scene", text: "" }], titlePage: emptyTitlePage() });
+    expect(board.value).toMatchObject({ title: "Untitled", cards: {}, timeline: [], scratch: {}, people: {}, deleted: [] });
+    expect(board.value.drafts).toMatchObject([{ id: "d1", name: "Draft 1", script: [{ type: "scene", text: "" }], comments: [] }]);
     expect(titleEditing.value).toBe(true);
     expect(fileName.value).toBeNull();
     expect(saveState.value).toBe("saved"); // nothing in it to save yet

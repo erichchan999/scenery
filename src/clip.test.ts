@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyTitlePage, type Board } from "./model";
+import type { Board } from "./model";
+import { firstDraft } from "./drafts";
 import { SCRATCH_CARD } from "./model";
 import { CASCADE_STEP } from "./ops";
 import { clipToText, copyItems, parseClip, pasteIntoScratch, pasteIntoTimeline, serializeClip, textToClip, type ClipItem } from "./clip";
@@ -18,8 +19,9 @@ const board = (): Board => ({
     { type: "card", id: "b" },
   ],
   scratch: { s: { x: 100, y: 50 }, t: { x: 300, y: 250 } },
-  script: [{ type: "scene", text: "" }],
-  titlePage: emptyTitlePage(),
+  drafts: [firstDraft()],
+  people: {},
+  deleted: [],
 });
 let n = 0;
 const newId = (kind: "card" | "divider") => `${kind === "card" ? "c" : "d"}_new${++n}`;

@@ -37,11 +37,16 @@ import { ELEMENTS } from "../script";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
-import { dialogOpen, helpOpen, titlePageOpen } from "../dialogs";
+import { compareOpen, dialogOpen, helpOpen, importOffer, renameDraftOpen, titlePageOpen } from "../dialogs";
+import { RenameDraftDialog } from "./Drafts";
+import { ImportDraftDialog } from "./ImportDraftDialog";
+import { CompareDrafts } from "./Compare";
+import { PictureViewer } from "./Body";
+import { startComposing } from "./margins";
 import { HelpButton, HelpDialog } from "./HelpDialog";
 import { ThemeToggle } from "./ThemeToggle";
 import { TitlePageDialog } from "./TitlePageDialog";
-import { elementKey, isTextField, shortcutKey } from "../dom";
+import { commentKey, elementKey, isTextField, shortcutKey } from "../dom";
 
 /** Rename the board to what's typed in its title field, if that's open. */
 function finishTitle() {
@@ -158,6 +163,9 @@ function scriptKey(e: KeyboardEvent) {
   } else if (elementKey(e) !== null) {
     e.preventDefault();
     setElementAtCaret(ELEMENTS[elementKey(e)!]);
+  } else if (commentKey(e)) {
+    e.preventDefault();
+    startComposing(commentKey(e)!);
   } else if (e.key === "?") {
     helpOpen.value = true;
   }
@@ -248,6 +256,10 @@ export function App() {
       )}
       {helpOpen.value && <HelpDialog />}
       {titlePageOpen.value && <TitlePageDialog />}
+      {renameDraftOpen.value && <RenameDraftDialog />}
+      {importOffer.value && <ImportDraftDialog />}
+      {compareOpen.value && <CompareDrafts />}
+      <PictureViewer />
     </div>
   );
 }

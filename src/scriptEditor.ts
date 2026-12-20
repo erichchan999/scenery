@@ -22,10 +22,8 @@ import {
   joinWithNext,
   joinWithPrevious,
   linesOf,
-  linesToText,
   looksLikeSceneHeading,
   ordered,
-  readScript,
   replace,
   setElement,
   slice,
@@ -39,9 +37,9 @@ import {
 } from "./script";
 import { completionFor, type Completion } from "./scriptComplete";
 import { composing, elementKey, historyKey, shortcutKey } from "./dom";
+import { readClip, writeClip } from "./scriptClip";
 
-/** Lines copied from the script, elements and all: pasted back in, they keep them. */
-export const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
+export { SCRIPT_CLIP_TYPE } from "./scriptClip";
 
 /** What the editor needs from the rest of the app. */
 export interface EditorOwner {
@@ -51,6 +49,18 @@ export interface EditorOwner {
   redo(): void;
   /** The caret moved, or the selection changed. */
   selected(sel: Sel): void;
+  /** A key pressed in the script, before the editor's own: true if it was dealt with. */
+  keyDown?(e: KeyboardEvent): boolean;
+}
+
+/** How an editor is set up: the Script tab's, or a few lines of it to change (a suggested edit). */
+export interface EditorOptions {
+  /** Its class, for the stylesheet: "script-text" by default. */
+  className?: string;
+  /** What it's called, for a screen reader: "Script" by default. */
+  label?: string;
+  /** Offer ways to finish a line (names, times of day) as it's typed: on by default. */
+  completions?: boolean;
 }
 
 /** Where the text goes over to a new page: a line, a character of it (0 for its start), and how far down that page's text starts, in lines (em) from the top of the pages. */
@@ -70,12 +80,16 @@ export interface PopupAt {
 export interface PickerState extends PopupAt {
   line: number;
   active: number;
+  /** The editor it's for. */
+  editor: ScriptEditor;
 }
 
 /** The list of ways to finish the line, open while typing at its end. */
 export interface CompletionState extends Completion, PopupAt {
   line: number;
   active: number;
+  /** The editor it's for. */
+  editor: ScriptEditor;
 }
 
 export const picker = signal<PickerState | null>(null);
@@ -115,16 +129,18 @@ export class ScriptEditor {
   private composing = false;
   /** The lines whose margins push them over to a new page. */
   private pushed = new Set<HTMLElement>();
+  private readonly completions: boolean;
 
-  constructor(holder: HTMLElement, owner: EditorOwner) {
+  constructor(holder: HTMLElement, owner: EditorOwner, options: EditorOptions = {}) {
     this.owner = owner;
+    this.completions = options.completions ?? true;
     const root = document.createElement("div");
-    root.className = "script-text";
+    root.className = options.className ?? "script-text";
     root.contentEditable = "true";
     root.spellcheck = true;
     root.setAttribute("role", "textbox");
     root.setAttribute("aria-multiline", "true");
-    root.setAttribute("aria-label", "Script");
+    root.setAttribute("aria-label", options.label ?? "Script");
     root.translate = false;
     holder.append(root);
     this.root = root;
@@ -148,6 +164,16 @@ export class ScriptEditor {
     document.removeEventListener("selectionchange", this.onSelectionChange);
     this.closePopups();
     this.root.remove();
+  }
+
+  /** The popups open, if they're this editor's. */
+  private get picker() {
+    const p = picker.value;
+    return p?.editor === this ? p : null;
+  }
+  private get completion() {
+    const c = completion.value;
+    return c?.editor === this ? c : null;
   }
 
   // ---------- Drawing ----------
@@ -361,6 +387,30 @@ export class ScriptEditor {
     return { line, offset: r.toString().length };
   }
 
+  /**
+   * The text from one place in the script to another, on the page: for
+   * marking it (a comment's). Once the page is drawn again it may have new
+   * text, so it's to be asked for again then.
+   */
+  rangeOf(from: Pos, to: Pos): Range | null {
+    if (!this.els[from.line] || !this.els[to.line]) return null;
+    const r = document.createRange();
+    const [sn, so] = this.pointOf(from);
+    const [en, eo] = this.pointOf(to);
+    r.setStart(sn, so);
+    r.setEnd(en, eo);
+    return r;
+  }
+
+  /** How far down the window a place in the script is: the top of its line of text there. */
+  topOf(p: Pos): number | null {
+    const el = this.els[p.line];
+    if (!el) return null;
+    const rect = this.rangeOf(p, p)?.getClientRects()[0];
+    // An empty line (nothing drawn to measure): the line's own top.
+    return rect && (rect.height > 0 || rect.x !== 0) ? rect.top : el.getBoundingClientRect().top;
+  }
+
   /** The point on the page of a place in the script. */
   private pointOf(p: Pos): [Node, number] {
     const el = this.els[p.line];
@@ -521,8 +571,9 @@ export class ScriptEditor {
   private onKeyDown = (e: KeyboardEvent) => {
     if (composing(e)) return;
     const mod = e.ctrlKey || e.metaKey;
-    if (picker.value && this.pickerKey(e)) return;
-    if (completion.value && this.completionKey(e)) return;
+    if (this.picker && this.pickerKey(e)) return;
+    if (this.completion && this.completionKey(e)) return;
+    if (this.owner.keyDown?.(e)) return;
 
     const history = historyKey(e);
     if (history) {
@@ -567,7 +618,7 @@ export class ScriptEditor {
     if (t === "insertText" || t === "insertReplacementText") {
       const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
       // A letter for the picker that came without a key press (from an on-screen keyboard, say).
-      const picked = picker.value && ELEMENTS.find((type) => ELEMENT[type].key === text.toUpperCase());
+      const picked = this.picker && ELEMENTS.find((type) => ELEMENT[type].key === text.toUpperCase());
       if (picked) {
         e.preventDefault();
         return this.pick(picked);
@@ -695,9 +746,9 @@ export class ScriptEditor {
     this.lastSel = sel;
     this.markCurrent(sel.focus.line);
     this.owner.selected(sel);
-    const p = picker.value;
+    const p = this.picker;
     if (p && (p.line !== sel.focus.line || !isCollapsed(sel))) picker.value = null;
-    const c = completion.value;
+    const c = this.completion;
     if (c && (c.line !== sel.focus.line || !isCollapsed(sel) || sel.focus.offset !== this.lines[c.line]?.text.length)) completion.value = null;
   };
 
@@ -706,9 +757,7 @@ export class ScriptEditor {
     if (!sel || isCollapsed(sel) || !e.clipboardData) return null;
     e.preventDefault();
     const [start, end] = ordered(sel);
-    const part = slice(this.lines, start, end);
-    e.clipboardData.setData("text/plain", linesToText(part));
-    e.clipboardData.setData(SCRIPT_CLIP_TYPE, JSON.stringify(part));
+    writeClip(e.clipboardData, slice(this.lines, start, end));
     return [start, end];
   }
 
@@ -728,13 +777,8 @@ export class ScriptEditor {
     if (!sel || !e.clipboardData) return;
     this.before = sel;
     const [start, end] = ordered(sel);
-    let pieces: ScriptLine[] = [];
-    try {
-      const data: unknown = JSON.parse(e.clipboardData.getData(SCRIPT_CLIP_TYPE) || "null");
-      if (Array.isArray(data) && data.length) pieces = readScript(data);
-    } catch {
-      // Not ours after all: paste it as text.
-    }
+    // Lines copied from a script here keep their elements; anything else is pasted as text.
+    let pieces: ScriptLine[] = readClip(e.clipboardData) ?? [];
     if (pieces.length === 0) {
       const text = e.clipboardData.getData("text/plain");
       pieces = textToLines(text, this.lines[start.line].type);
@@ -754,12 +798,12 @@ export class ScriptEditor {
   private openPicker(line: number) {
     completion.value = null;
     const at = this.placeOf({ line, offset: 0 });
-    picker.value = { line, active: ELEMENTS.indexOf(this.lines[line].type), ...at };
+    picker.value = { line, active: ELEMENTS.indexOf(this.lines[line].type), editor: this, ...at };
   }
 
   /** Choose an element in the picker for its line. */
   pick(type: ElementType) {
-    const p = picker.value;
+    const p = this.picker;
     picker.value = null;
     if (!p) return;
     this.select(caretAt(p.line, 0), false);
@@ -767,7 +811,7 @@ export class ScriptEditor {
   }
 
   private pickerKey(e: KeyboardEvent): boolean {
-    const p = picker.value!;
+    const p = this.picker!;
     if (e.ctrlKey || e.metaKey || e.altKey) {
       picker.value = null;
       return false;
@@ -801,13 +845,13 @@ export class ScriptEditor {
     const { line, offset } = sel.focus;
     const d = this.dismissed;
     if (d && (d.line !== line || d.text !== this.lines[line]?.text)) this.dismissed = null;
-    const c = isCollapsed(sel) && !this.dismissed ? completionFor(this.lines, line, offset) : null;
-    completion.value = c ? { ...c, line, active: 0, ...this.placeOf({ line, offset: c.from }) } : null;
+    const c = this.completions && isCollapsed(sel) && !this.dismissed ? completionFor(this.lines, line, offset) : null;
+    completion.value = c ? { ...c, line, active: 0, editor: this, ...this.placeOf({ line, offset: c.from }) } : null;
   }
 
   /** Finish the line with a completion; with Enter, a name or time of day also ends the line. */
   accept(index: number, enter: boolean) {
-    const c = completion.value;
+    const c = this.completion;
     completion.value = null;
     if (!c || !this.lines[c.line]) return;
     const end = { line: c.line, offset: this.lines[c.line].text.length };
@@ -821,7 +865,7 @@ export class ScriptEditor {
   }
 
   private completionKey(e: KeyboardEvent): boolean {
-    const c = completion.value!;
+    const c = this.completion!;
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -844,15 +888,15 @@ export class ScriptEditor {
   }
 
   closePopups = () => {
-    picker.value = null;
-    completion.value = null;
+    if (this.picker) picker.value = null;
+    if (this.completion) completion.value = null;
   };
 
   /** Keep the popups beside their line as the page scrolls. */
   reposition() {
-    const p = picker.value;
+    const p = this.picker;
     if (p && this.els[p.line]) picker.value = { ...p, ...this.placeOf({ line: p.line, offset: 0 }) };
-    const c = completion.value;
+    const c = this.completion;
     if (c && this.els[c.line]) completion.value = { ...c, ...this.placeOf({ line: c.line, offset: c.from }) };
   }
 }

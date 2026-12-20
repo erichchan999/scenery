@@ -1,0 +1,557 @@
+// What comments, replies and notes say, shown and written: text; script,
+// drawn as on the page and written with the Script tab's own keys (and
+// copied back into the script, elements and all); pictures; Spotify's
+// player. See SCOPE.md, "Comments" and "Notes".
+
+import { signal } from "@preact/signals";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { Block } from "../model";
+import { caretAt, clampSel, type ElementType, type Script, type Sel } from "../script";
+import { ScriptEditor, completion, picker } from "../scriptEditor";
+import { copyFrom, copyLines, readClip } from "../scriptClip";
+import { spotifyLink, textBlock } from "../blocks";
+import { pictureFiles, pictureFromFile } from "../pictures";
+import { notice } from "../files";
+import { pictureOpen } from "../dialogs";
+import { CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
+
+/** Keep the keyboard (and the selection) where it is when a button's pressed. */
+export const keep = (e: MouseEvent) => e.preventDefault();
+
+/**
+ * The script in a comment or note that has the keyboard, and the element of
+ * the line its caret's in: the Script tab's element buttons work on it.
+ */
+export const snippetAt = signal<{ editor: ScriptEditor; type: ElementType } | null>(null);
+
+/** Ctrl+Enter does it; Esc doesn't (an open list of elements or names, or the box for a Spotify link, closes first). */
+export function postKeys(post: () => void, cancel: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      post();
+    } else if (e.key === "Escape" && !picker.value && !completion.value && !(e.target instanceof Element && e.target.closest(".spotify-ask"))) {
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    }
+  };
+}
+
+/** A text box as tall as what's in it. */
+export function GrowingText({
+  value,
+  set,
+  placeholder,
+  label,
+  focus,
+  keys,
+  onFocus,
+  onBlur,
+  onPaste,
+  dataKey,
+}: {
+  value: string;
+  set: (v: string) => void;
+  placeholder: string;
+  label: string;
+  focus?: boolean;
+  keys?: (e: KeyboardEvent) => void;
+  onFocus?: () => void;
+  onBlur?: (e: FocusEvent) => void;
+  onPaste?: (e: ClipboardEvent) => void;
+  dataKey?: number;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [value]);
+  useLayoutEffect(() => {
+    if (focus) ref.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <textarea
+      ref={ref}
+      class="comment-input"
+      rows={1}
+      value={value}
+      placeholder={placeholder}
+      aria-label={label}
+      data-key={dataKey}
+      onInput={(e) => set(e.currentTarget.value)}
+      onKeyDown={keys}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onPaste={onPaste}
+    />
+  );
+}
+
+/** Typing that carries on in one place, within this long, is one undo step. */
+const TYPING_PAUSE = 1500;
+
+/**
+ * A few lines of script to write, with the Script tab's own keys (Enter,
+ * Tab, Ctrl+1…7, an element picked from the list) and its element buttons,
+ * drawn small; its own undo.
+ */
+export function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: Script; set: (lines: Script) => void; focus?: boolean; label?: string }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const changed = useRef(set);
+  changed.current = set;
+  useLayoutEffect(() => {
+    type Step = { lines: Script; sel: Sel | null };
+    const undos: Step[] = [];
+    let redos: Step[] = [];
+    let current = lines;
+    let typing: { key: string; time: number } | null = null;
+    /** The toolbar shows the element of the line the caret's in here. */
+    const report = (sel: Sel | null) => {
+      if (!sel || document.activeElement !== ed.root) return;
+      const type = current[Math.min(sel.focus.line, current.length - 1)]?.type;
+      const at = snippetAt.peek();
+      if (type && (at?.editor !== ed || at.type !== type)) snippetAt.value = { editor: ed, type };
+    };
+    const back = (from: Step[], to: Step[]) => {
+      const step = from.pop();
+      if (!step) return;
+      to.push({ lines: current, sel: ed.selection() });
+      typing = null;
+      current = step.lines;
+      ed.render(current);
+      ed.select(clampSel(current, step.sel ?? caretAt(0, 0)));
+      changed.current(current);
+    };
+    const ed: ScriptEditor = new ScriptEditor(
+      holder.current!,
+      {
+        edit(next, before, after, key) {
+          const time = Date.now();
+          if (!key || !typing || typing.key !== key || time - typing.time > TYPING_PAUSE) undos.push({ lines: current, sel: before });
+          typing = key ? { key, time } : null;
+          redos = [];
+          current = next;
+          changed.current(next);
+          report(after);
+        },
+        undo: () => back(undos, redos),
+        redo: () => back(redos, undos),
+        selected: report,
+      },
+      { className: "snippet-text", label, completions: false },
+    );
+    const gone = () => {
+      if (snippetAt.peek()?.editor === ed) snippetAt.value = null;
+    };
+    ed.root.addEventListener("focus", () => report(ed.selection()));
+    ed.root.addEventListener("blur", gone);
+    ed.render(lines);
+    if (focus) {
+      const last = lines.length - 1;
+      ed.select(caretAt(last, lines[last].text.length));
+    }
+    return () => {
+      gone();
+      ed.destroy();
+    };
+  }, []);
+  return <div ref={holder} class="snippet" />;
+}
+
+/** Some script, as it would read on the page: copied (with the button, or Ctrl+C), it pastes into the script as script. */
+export function ScriptView({ lines }: { lines: Script }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    if (!copyLines(lines)) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <div class="block-script">
+      <div ref={ref} class="snippet read" onCopy={(e) => copyFrom(e, ref.current!, lines)}>
+        {lines.map((l, i) => (
+          <div key={i} class="ln" data-type={l.type}>
+            {l.text || "\u00a0"}
+          </div>
+        ))}
+      </div>
+      <button type="button" class="block-copy" title="Copy it, to paste into the script" aria-label="Copy the script" onClick={copy}>
+        <CopyIcon />
+        {copied && <span>Copied</span>}
+      </button>
+    </div>
+  );
+}
+
+type Picture = Extract<Block, { type: "image" }>;
+
+/** A picture: bigger, on a click. */
+function PictureView({ b }: { b: Picture }) {
+  return (
+    <button type="button" class="block-picture" title="Look at it bigger" onClick={() => (pictureOpen.value = { src: b.src, alt: b.alt })}>
+      <img src={b.src} alt={b.alt} width={b.width || undefined} height={b.height || undefined} decoding="async" draggable={false} />
+    </button>
+  );
+}
+
+/** Spotify's own player for a song, album, playlist or podcast. */
+export function SpotifyFrame({ url }: { url: string }) {
+  const link = spotifyLink(url);
+  if (!link) return null;
+  return (
+    <iframe
+      class="block-spotify"
+      src={link.embed}
+      title={`Spotify ${link.kind}`}
+      height={152}
+      loading="lazy"
+      allow="encrypted-media; clipboard-write; fullscreen; picture-in-picture"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms"
+      referrerpolicy="no-referrer"
+    />
+  );
+}
+
+/** What a comment, reply or note says. */
+export function BodyView({ body }: { body: readonly Block[] }) {
+  return (
+    <div class="body-view">
+      {body.map((b, i) =>
+        b.type === "text" ? (
+          <p key={i} class="body-text">
+            {b.text}
+          </p>
+        ) : b.type === "script" ? (
+          <ScriptView key={i} lines={b.lines} />
+        ) : b.type === "image" ? (
+          <PictureView key={i} b={b} />
+        ) : (
+          <SpotifyFrame key={i} url={b.url} />
+        ),
+      )}
+    </div>
+  );
+}
+
+// ---------- Writing ----------
+
+interface Item {
+  key: number;
+  block: Block;
+}
+let keys = 1;
+const item = (block: Block): Item => ({ key: keys++, block });
+const join = (a: string, b: string) => (a && b ? `${a}\n${b}` : a + b);
+
+/** Text first and last, and between any two blocks that aren't text, to write in; text next to text joined. */
+function normalize(items: readonly Item[]): Item[] {
+  const out: Item[] = [];
+  for (const x of items) {
+    const last = out[out.length - 1];
+    if (x.block.type === "text") {
+      if (last?.block.type === "text") out[out.length - 1] = { key: last.key, block: textBlock(join(last.block.text, x.block.text)) };
+      else out.push(x);
+      continue;
+    }
+    if (last?.block.type !== "text") out.push(item(textBlock("")));
+    out.push(x);
+  }
+  if (out[out.length - 1]?.block.type !== "text") out.push(item(textBlock("")));
+  return out;
+}
+
+const BLANK_SCRIPT: Script = [{ type: "action", text: "" }];
+
+function Remove({ label, run }: { label: string; run: () => void }) {
+  return (
+    <button type="button" class="block-remove" title={label} aria-label={label} onMouseDown={keep} onClick={run}>
+      <CloseIcon />
+    </button>
+  );
+}
+
+/**
+ * What a comment, reply or note says, being written: text, and below it
+ * buttons to put in some script, a picture or a song where the caret is
+ * (each with text after it, to go on writing). A picture can be pasted or
+ * dropped in too; lines copied from a script, pasted, come in as script;
+ * a Spotify link, pasted, as its player.
+ */
+export function BodyEditor({
+  initial,
+  set,
+  placeholder,
+  label,
+  focus,
+  startScript,
+}: {
+  initial: readonly Block[];
+  set: (body: Block[]) => void;
+  placeholder: string;
+  label: string;
+  focus?: boolean;
+  /** What the first script put in starts as (the lines a comment's on); a blank line of action, otherwise. */
+  startScript?: () => Script | null;
+}) {
+  const [items, setItems] = useState<Item[]>(() => normalize(initial.map(item)));
+  const current = useRef(items);
+  const report = useRef(set);
+  report.current = set;
+  const root = useRef<HTMLDivElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  /** The text last written in, and where its caret was: where what's put in goes. */
+  const where = useRef<{ key: number; at: number } | null>(null);
+  /** What's just been put in, to give the keyboard to as it's drawn. */
+  const [fresh, setFresh] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [link, setLink] = useState("");
+  const [bad, setBad] = useState(false);
+
+  const change = (fn: (list: Item[]) => Item[]) => {
+    const next = fn(current.current);
+    if (next === current.current) return;
+    current.current = next;
+    setItems(next);
+    report.current(next.map((x) => x.block));
+  };
+
+  /** The text with the keyboard, and where its caret is; or, if none has it, the one last written in. */
+  const caret = () => {
+    const el = document.activeElement;
+    if (el instanceof HTMLTextAreaElement && root.current?.contains(el) && el.dataset.key) return { key: Number(el.dataset.key), at: el.selectionStart };
+    return where.current;
+  };
+
+  /** Put blocks in where the caret is (or was), splitting the text there; at the end, if there's no caret. */
+  const insert = (blocks: Block[], at = caret()) =>
+    change((list) => {
+      const added = blocks.map(item);
+      const i = at ? list.findIndex((x) => x.key === at.key) : -1;
+      const tail = item(textBlock(""));
+      let next: Item[];
+      if (i < 0) {
+        const end = list.length - 1; // the text at the end
+        next = [...list.slice(0, end), list[end], ...added, tail];
+      } else {
+        const t = list[i].block.type === "text" ? (list[i].block as { text: string }).text : "";
+        const cut = Math.min(at!.at, t.length);
+        const before = { key: list[i].key, block: textBlock(t.slice(0, cut).replace(/\s+$/, "")) };
+        tail.block = textBlock(t.slice(cut).replace(/^\s+/, ""));
+        next = [...list.slice(0, i), before, ...added, tail, ...list.slice(i + 1)];
+      }
+      where.current = { key: tail.key, at: 0 };
+      setFresh((added.find((x) => x.block.type === "script") ?? tail).key);
+      return normalize(next);
+    });
+
+  const remove = (key: number) => change((list) => normalize(list.filter((x) => x.key !== key)));
+  const setBlock = (key: number, block: Block) => change((list) => list.map((x) => (x.key === key ? { key, block } : x)));
+
+  const addScript = () => {
+    const first = !current.current.some((x) => x.block.type === "script");
+    insert([{ type: "script", lines: (first && startScript?.()) || BLANK_SCRIPT }]);
+  };
+
+  const addPictures = async (list: File[]) => {
+    const at = caret();
+    for (const f of list) {
+      try {
+        const b = await pictureFromFile(f);
+        insert([b], where.current ?? at);
+      } catch {
+        notice.value = `Couldn't put in “${f.name}”: it isn't a picture this browser can show.`;
+      }
+    }
+  };
+
+  const addSpotify = () => {
+    const l = spotifyLink(link);
+    if (!l) return setBad(true);
+    insert([{ type: "spotify", url: l.url }], where.current);
+    setAsking(false);
+    setLink("");
+    setBad(false);
+  };
+
+  /** Pasted into text: a picture, lines of script or a Spotify link each come in as what they are. */
+  const onPaste = (key: number) => (e: ClipboardEvent) => {
+    const data = e.clipboardData;
+    const el = e.currentTarget as HTMLTextAreaElement;
+    if (!data) return;
+    const at = { key, at: el.selectionStart };
+    const pictures = pictureFiles(data.files);
+    if (pictures.length) {
+      e.preventDefault();
+      where.current = at;
+      void addPictures(pictures);
+      return;
+    }
+    const lines = readClip(data);
+    if (lines && lines.length > 1) {
+      e.preventDefault();
+      insert([{ type: "script", lines }], at);
+      return;
+    }
+    const l = spotifyLink(data.getData("text/plain"));
+    if (l) {
+      e.preventDefault();
+      insert([{ type: "spotify", url: l.url }], at);
+    }
+  };
+
+  // What's just been put in gets the keyboard (script, as it's drawn; text, here).
+  useLayoutEffect(() => {
+    if (fresh === null) return;
+    const el = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${fresh}"]`);
+    el?.focus({ preventScroll: true });
+    el?.setSelectionRange(0, 0);
+    setFresh(null);
+  }, [fresh]);
+
+  const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+
+  return (
+    <div
+      class="body-editor"
+      ref={root}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer!.dropEffect = "copy";
+      }}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const pictures = pictureFiles(e.dataTransfer?.files);
+        if (pictures.length) void addPictures(pictures);
+        else notice.value = "Only pictures can be dropped into a comment or note.";
+      }}
+    >
+      {items.map((x, i) => {
+        const b = x.block;
+        if (b.type === "text") {
+          return (
+            <GrowingText
+              key={x.key}
+              dataKey={x.key}
+              value={b.text}
+              set={(v) => setBlock(x.key, textBlock(v))}
+              placeholder={i === 0 ? placeholder : "More (optional)"}
+              label={i === 0 ? label : `${label}, more`}
+              focus={i === 0 && focus}
+              onPaste={onPaste(x.key)}
+              onBlur={(e) => (where.current = { key: x.key, at: (e.currentTarget as HTMLTextAreaElement).selectionStart })}
+            />
+          );
+        }
+        if (b.type === "script") {
+          return (
+            <div key={x.key} class="block-script editing">
+              <div class="block-head">
+                <ScriptIcon />
+                <span>Script</span>
+                <Remove label="Take out this script" run={() => remove(x.key)} />
+              </div>
+              <SnippetEditor lines={b.lines} set={(lines) => setBlock(x.key, { type: "script", lines })} focus={x.key === fresh} />
+            </div>
+          );
+        }
+        return (
+          <div key={x.key} class="block-removable">
+            {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame url={b.url} />}
+            <Remove label={b.type === "image" ? "Take out this picture" : "Take out this song"} run={() => remove(x.key)} />
+          </div>
+        );
+      })}
+      {asking && <SpotifyAsk link={link} bad={bad} set={(v) => (setLink(v), setBad(false))} add={addSpotify} close={() => setAsking(false)} />}
+      <div class="block-add" role="group" aria-label="Put in">
+        <button type="button" title="Some script: a change you'd make, a scene, lines of dialogue" onMouseDown={keep} onClick={addScript}>
+          <ScriptIcon />
+          <span>Script</span>
+        </button>
+        <button type="button" title="A picture (or paste one, or drop it here)" onMouseDown={keep} onClick={() => files.current?.click()}>
+          <PictureIcon />
+          <span>Image</span>
+        </button>
+        <button type="button" title="A song, album or playlist on Spotify" aria-pressed={asking} onMouseDown={keep} onClick={() => setAsking(!asking)}>
+          <SpotifyIcon />
+          <span>Spotify</span>
+        </button>
+        <input
+          ref={files}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          aria-label="Pictures"
+          onChange={(e) => {
+            const chosen = pictureFiles(e.currentTarget.files);
+            e.currentTarget.value = "";
+            if (chosen.length) void addPictures(chosen);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The box for a Spotify link, under what's being written. */
+function SpotifyAsk({ link, bad, set, add, close }: { link: string; bad: boolean; set: (v: string) => void; add: () => void; close: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => input.current?.focus({ preventScroll: true }), []);
+  return (
+    <div class="spotify-ask">
+      <input
+        ref={input}
+        type="url"
+        value={link}
+        placeholder="Paste a Spotify link"
+        aria-label="Spotify link"
+        aria-invalid={bad}
+        onInput={(e) => set(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            add();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            close();
+          }
+        }}
+      />
+      <button type="button" onClick={add}>
+        Add
+      </button>
+      {bad && <p class="comment-hint">That isn't a link to Spotify: in Spotify, Share → Copy link.</p>}
+    </div>
+  );
+}
+
+/** A picture, as big as the window lets it be: Esc or a click puts it away. */
+export function PictureViewer() {
+  const p = pictureOpen.value;
+  useLayoutEffect(() => {
+    if (!p) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pictureOpen.value = null;
+    };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [p]);
+  if (!p) return null;
+  return (
+    <div class="picture-viewer" role="dialog" aria-modal="true" aria-label={p.alt || "Picture"} onClick={() => (pictureOpen.value = null)}>
+      <img src={p.src} alt={p.alt} />
+    </div>
+  );
+}

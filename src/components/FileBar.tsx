@@ -27,6 +27,7 @@ import {
 import { printBeatSheet, printScript } from "../print";
 import { exportScript } from "../exportScript";
 import { importScript } from "../importScript";
+import { importDraft } from "../importDraftFile";
 import { titleEditing, titlePageOpen } from "../dialogs";
 import { composing } from "../dom";
 
@@ -100,6 +101,7 @@ export function FileMenu() {
               Script
             </div>
             {item("Import…", "", importScript)}
+            {item("Import draft…", "", importDraft)}
             {item("Title page…", "", () => (titlePageOpen.value = true))}
             {item("Print…", tab.value === "script" ? "Ctrl+P" : "", printScript)}
             {item("Export as Final Draft…", "", () => exportScript("fdx"))}

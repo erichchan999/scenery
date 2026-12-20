@@ -60,4 +60,16 @@ export function elementKey(e: KeyboardEvent): number | null {
   return Number(e.code.slice(5)) - 1;
 }
 
-const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+
+/**
+ * Ctrl+Alt+M (comment) or Ctrl+Alt+N (note); Cmd+Option on a Mac.
+ * Elsewhere Ctrl+Alt is also AltGr, which types a letter on many keyboards
+ * (AltGr+N is "ń" on a Polish one): where it does, it's typing, and the letter goes in.
+ */
+export function commentKey(e: KeyboardEvent): "comment" | "note" | null {
+  const mac = isMac();
+  if (!(mac ? e.metaKey : e.ctrlKey) || !e.altKey || e.shiftKey) return null;
+  const letter = mac ? e.code.replace(/^Key/, "").toLowerCase() : e.key.toLowerCase();
+  return letter === "m" ? "comment" : letter === "n" ? "note" : null;
+}

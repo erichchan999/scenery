@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures";
 import { SAMPLE_FILE, controls, getControls, readBoard, readFile, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
+import { firstDraft } from "../src/drafts";
 import { sampleBoard, sampleScript } from "../src/sample";
 import type { ElementType, ScriptLine } from "../src/script";
 import { toFdx, toFountain } from "../src/scriptExport";
@@ -55,6 +56,7 @@ test.describe("the tabs", () => {
 
     await page.getByRole("button", { name: "File" }).click();
     await page.getByRole("menuitem", { name: "New project" }).click();
+    await expect(page.locator(".board-title-input")).toBeFocused(); // the new project's open
     await page.keyboard.press("Enter"); // keep the name it's given
     await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
     expect(await lines(page)).toEqual([["scene", ""]]);
@@ -385,7 +387,7 @@ test.describe("pages", () => {
     ]).flat();
 
   async function openLong(page: Page, n = 20) {
-    await writeFile(page, "Long.scenery", serialize({ ...sampleBoard(), script: longScript(n) }, { ...DEFAULT_VIEW, tab: "script" }));
+    await writeFile(page, "Long.scenery", serialize({ ...sampleBoard(), drafts: [firstDraft(longScript(n))] }, { ...DEFAULT_VIEW, tab: "script" }));
     await controls(page, { open: "Long.scenery" });
     await page.keyboard.press("Control+o");
     await expect(page.locator(".file-status")).toHaveText("Long.scenery");
@@ -441,7 +443,7 @@ test.describe("pages", () => {
   test("goes over to the next page where the printed page does: inside a speech, with (MORE) and (CONT'D)", async ({ app: page }) => {
     const sentences = Array.from({ length: 10 }, (_, i) => `Line ${i + 1} of what she says.`).join(" ");
     const script = [...Array.from({ length: 25 }, (_, i) => L("action", `Line ${i + 1}.`)), L("character", "maya"), L("dialogue", sentences)];
-    await writeFile(page, "Speech.scenery", serialize({ ...sampleBoard(), script }, { ...DEFAULT_VIEW, tab: "script" }));
+    await writeFile(page, "Speech.scenery", serialize({ ...sampleBoard(), drafts: [firstDraft(script)] }, { ...DEFAULT_VIEW, tab: "script" }));
     await controls(page, { open: "Speech.scenery" });
     await page.keyboard.press("Control+o");
     await expect(page.locator(".file-status")).toHaveText("Speech.scenery");
@@ -587,17 +589,17 @@ test.describe("export", () => {
 
   test("the File menu has the script's and the cards' own, whichever tab is showing; Ctrl+P beside the one it prints", async ({ app: page }) => {
     const items = (group: string) => page.getByRole("group", { name: group }).getByRole("menuitem");
-    const script = [/^Import…$/, /^Title page…$/, /^Print…/, /^Export as Final Draft…$/, /^Export as Fountain…$/];
+    const script = [/^Import…$/, /^Import draft…$/, /^Title page…$/, /^Print…/, /^Export as Final Draft…$/, /^Export as Fountain…$/];
     await fileMenu(page).click();
     await expect(page.getByRole("menuitem")).toHaveText([/^New project$/, /^Open project…Ctrl\+O$/, /^SaveCtrl\+S$/, /^Save As…/, /^Revert to saved$/, ...script, /^Print beat sheet/]);
-    await expect(items("Script").nth(2)).toHaveText("Print…");
+    await expect(items("Script").nth(3)).toHaveText("Print…");
     await expect(items("Cards")).toHaveText(["Print beat sheet…Ctrl+P"]);
     await page.keyboard.press("Escape");
 
     await openScript(page);
     await fileMenu(page).click();
     await expect(items("Script")).toHaveText(script);
-    await expect(items("Script").nth(2)).toHaveText("Print…Ctrl+P");
+    await expect(items("Script").nth(3)).toHaveText("Print…Ctrl+P");
     await expect(items("Cards")).toHaveText(["Print beat sheet…"]);
   });
 });
@@ -635,7 +637,7 @@ test.describe("import", () => {
     await expect.poll(() => lines(page)).toEqual(BRICK_LINES);
     expect(asked[0]).toContain("Replace the script with “Brick.fountain”?");
     // Its title page came with it; the project already had a name, so it keeps it.
-    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).titlePage.authors).toBe("Stu Maschwitz");
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts[0].titlePage.authors).toBe("Stu Maschwitz");
     await expect(page.locator(".board-title")).toHaveText("The Last Fare");
 
     await page.keyboard.press("Control+z");
@@ -693,7 +695,7 @@ test.describe("title page", () => {
     await dialog.getByLabel("Contact").fill("ruth@example.com\n555 0100");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).titlePage).toEqual({
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts[0].titlePage).toEqual({
       credit: "",
       authors: "Ruth Okafor",
       source: "",
@@ -719,7 +721,7 @@ test.describe("title page", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 
     await page.keyboard.press("Control+z");
-    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).titlePage.authors).toBe("");
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts[0].titlePage.authors).toBe("");
   });
 
   test("Esc or Cancel leaves it as it was", async ({ app: page }) => {
