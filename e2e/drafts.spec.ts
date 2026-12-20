@@ -526,6 +526,28 @@ test.describe("notes", () => {
     await expect(said(c)).toHaveText("Love it.");
   });
 
+  test("a comment on a note, with the notes hidden, is level with where the note is now", async ({ app: page }) => {
+    await openScript(page);
+    await note(page, 7, 0, 12, "Strip lights: green.");
+    await noteCard(page).getByRole("button", { name: "More for this note" }).click();
+    await page.getByRole("menuitem", { name: "Comment" }).click();
+    await page.keyboard.type("Love it.");
+    await page.keyboard.press("Control+Enter");
+    await expect(said(card(page))).toHaveText("Love it.");
+    // Lines put in above the note: it goes down with its text.
+    await line(page, 2).click();
+    await page.keyboard.press("End");
+    for (const more of ["One.", "Two.", "Three."]) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(more);
+    }
+    await expect(line(page, 10)).toHaveText(sampleScript()[7].text);
+    await notesButton(page).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show notes" }).click();
+    await expect(noteCard(page)).toHaveCount(0);
+    await expect.poll(async () => Math.abs((await card(page).boundingBox())!.y - (await line(page, 10).boundingBox())!.y)).toBeLessThan(2);
+  });
+
   test("Show notes off hides them, their lines and their marks; comments stay", async ({ app: page }) => {
     await openScript(page);
     await note(page, 2, 0, 22, "Shoot it through the glass.");
@@ -846,6 +868,36 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await expect(line(page, 7)).toHaveText(`Z${sampleScript()[7].text.slice(3)}`);
     await expect(line(page, 7).locator(":scope *:not(.page-turn):not(br)")).toHaveCount(0);
     await expect.poll(async () => (await fileOf(page)).drafts[0].script[7]).toEqual({ type: "action", text: "Z" + sampleScript()[7].text.slice(3) });
+  });
+
+  test("a spelling correction in a line with something bold in it replaces the word it's for, wherever the caret is", async ({ app: page }) => {
+    await openScript(page);
+    await select(page, 2, 0, 4); // "Rain"
+    await page.keyboard.press("Control+b");
+    await select(page, 2, 2, 2);
+    const text = sampleScript()[2].text;
+    // As a browser's spell checker sends it: the word in the event's range, not the selection.
+    await page.evaluate(
+      ([from, to]) => {
+        const ln = document.querySelectorAll(".script-text .ln")[2];
+        const at = (offset: number): [Text, number] => {
+          const walk = document.createTreeWalker(ln, NodeFilter.SHOW_TEXT);
+          let t = walk.nextNode() as Text;
+          while (offset > t.length) {
+            offset -= t.length;
+            t = walk.nextNode() as Text;
+          }
+          return [t, offset];
+        };
+        const [startContainer, startOffset] = at(from);
+        const [endContainer, endOffset] = at(to);
+        const range = new StaticRange({ startContainer, startOffset, endContainer, endOffset });
+        ln.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertReplacementText", data: "windshield", targetRanges: [range], bubbles: true, cancelable: true }));
+      },
+      [text.indexOf("windscreen"), text.indexOf("windscreen") + "windscreen".length] as const,
+    );
+    await expect(line(page, 2)).toHaveText(text.replace("windscreen", "windshield"));
+    await expect(line(page, 2).locator(".mark-b")).toHaveText("Rain");
   });
 
   test("Ctrl+F finds in the script: how many, Enter for the next, Shift+Enter back; Esc selects the one it's on", async ({ app: page }) => {

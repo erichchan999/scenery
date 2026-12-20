@@ -140,15 +140,20 @@ function restOf(part: Part, next: number): Part {
   return { block: part.block, offset: next, rows: wrap(part.block.text.slice(next), ELEMENT[part.block.place].width) };
 }
 
-/** Lay the script out on pages. An empty script has none. */
-export function paginate(lines: Script): Page[] {
+/**
+ * Lay the script out on pages. An empty script has none. Empty lines aren't
+ * printed; `emptyLines`: they take a row (and the space before it) as they
+ * do in the script on screen, while they're there to be typed in.
+ */
+export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: boolean } = {}): Page[] {
   const continued = continuedLines(lines);
   const left = atLeft(lines);
   const blocks: Block[] = [];
   let previous: ElementType | null = null;
   lines.forEach((line, i) => {
-    if (isBlank(line)) return;
-    const p = line.type === "parenthetical" ? printed(line) : trimMarked(printed(line), false);
+    const blank = isBlank(line);
+    if (blank && !emptyLines) return;
+    const p = blank ? { text: "", style: "" } : line.type === "parenthetical" ? printed(line) : trimMarked(printed(line), false);
     let text = p.text;
     if (line.type === "character" && continued.has(i)) text += ` ${CONTINUED}`;
     const place = left.has(i) ? "action" : line.type;

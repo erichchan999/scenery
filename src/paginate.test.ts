@@ -62,6 +62,18 @@ describe("paginate", () => {
     expect(texts(page)).toEqual(["MAYA", "One.", "", "Beat.", "", "MAYA (CONT'D)", "Two."]);
   });
 
+  it("as on screen, gives an empty line its row and the space before it", () => {
+    const lines = [L("action", "One."), L("action", ""), L("character", "MAYA"), L("dialogue", " "), L("action", "Two.")];
+    expect(texts(paginate(lines)[0])).toEqual(["One.", "", "MAYA", "", "Two."]);
+    const [page] = paginate(lines, { emptyLines: true });
+    expect(texts(page)).toEqual(["One.", "", "", "", "MAYA", "", "", "Two."]);
+    expect(page.rows.map((r) => r.line)).toEqual([0, 1, 1, 2, 2, 3, 4, 4]);
+    // A full page with empty lines in it goes over to the next sooner.
+    const full = actions(27);
+    expect(paginate(full, { emptyLines: true })).toHaveLength(1);
+    expect(paginate([...full.slice(0, 10), L("action", ""), ...full.slice(10)], { emptyLines: true })).toHaveLength(2);
+  });
+
   it("fits 54 lines on a page", () => {
     const pages = paginate(actions(28)); // 55 rows
     expect(pages).toHaveLength(2);

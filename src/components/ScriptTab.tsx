@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { LOCKED, board, currentDraft, draftId, editScript, groups, isLocked, redo, scriptCaretRequest, scriptSel, scriptZoom, setTitlePageShown, showTitlePage, tab, undo } from "../store";
-import { ELEMENT, ELEMENTS, PAGE, caretAt, clampSel, type ElementType } from "../script";
+import { ELEMENT, ELEMENTS, PAGE, caretAt, clampSel, isBlank, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { setScriptEditor } from "../scriptHandle";
 import { commentKey } from "../dom";
@@ -192,7 +192,8 @@ export function ScriptTab() {
   void draftId.value;
   const script = currentDraft(board.value).script;
   const zoom = scriptZoom.value;
-  const pages = useMemo(() => paginate(script), [script]);
+  // As it is on screen, empty lines and all: the text is pushed down onto these pages.
+  const pages = useMemo(() => paginate(script, { emptyLines: true }), [script]);
   const margins = marginsShowing();
   const locked = isLocked(board.value);
 
@@ -389,7 +390,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
         <NotesMenu />
         <CommentsMenu />
         <span class="script-pages" title="US Letter, Courier 12pt">
-          {pages.length === 0 ? (
+          {lines.every(isBlank) ? (
             "No pages yet"
           ) : (
             <>

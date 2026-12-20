@@ -736,16 +736,23 @@ export class ScriptEditor {
       }
       picker.value = null;
       if (t === "insertText" && this.special(text, sel)) return e.preventDefault();
+      // A spelling correction replaces the word it's for, which needn't be what's selected.
+      const range = t === "insertReplacementText" ? e.getTargetRanges()[0] : undefined;
+      const a = range && this.posOf(range.startContainer, range.startOffset);
+      const b = range && this.posOf(range.endContainer, range.endOffset);
+      const [from, to] = a && b ? (comparePos(a, b) <= 0 ? [a, b] : [b, a]) : [start, end];
+      const collapsed = comparePos(from, to) === 0;
+      const oneLine = a && b ? from.line === to.line : inOneLine;
       // Marked as the text it's typed after, or as Ctrl+B (say) just said; over a selection, as what it starts with.
-      const line = this.lines[start.line];
-      const pending = this.pending && isCollapsed(sel) && comparePos(this.pending.at, start) === 0 ? this.pending.mark : null;
-      const mark = pending ?? (isCollapsed(sel) ? markAt(line, start.offset) : Number(marksOf(line)[start.offset] ?? markAt(line, start.offset)));
+      const line = this.lines[from.line];
+      const pending = this.pending && collapsed && comparePos(this.pending.at, from) === 0 ? this.pending.mark : null;
+      const mark = pending ?? (collapsed ? markAt(line, from.offset) : Number(marksOf(line)[from.offset] ?? markAt(line, from.offset)));
       // A line with nothing marked, typed in plainly: the browser types it.
-      if (inOneLine && !/[\r\n\t]/.test(text) && mark === 0 && !line.style) return;
+      if (oneLine && !/[\r\n\t]/.test(text) && mark === 0 && !line.style) return;
       e.preventDefault();
       const pieces = textToLines(text, line.type);
-      const r = pieces.length > 1 ? replace(this.lines, start, end, pieces) : replace(this.lines, start, end, text.replace(/[\r\n\t]+/g, " "), mark);
-      return this.apply(r.lines, r.caret, `type:${start.line}`);
+      const r = pieces.length > 1 ? replace(this.lines, from, to, pieces) : replace(this.lines, from, to, text.replace(/[\r\n\t]+/g, " "), mark);
+      return this.apply(r.lines, r.caret, `type:${from.line}`);
     }
     if (t === "insertParagraph" || t === "insertLineBreak") {
       e.preventDefault();

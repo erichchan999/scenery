@@ -116,6 +116,37 @@ export function changeBetween(old: Script, next: Script, near?: number): Change 
 }
 
 /**
+ * What an edit did to some lines and to nothing else: brackets put round
+ * their text (1, a line made a parenthetical) or taken off it (-1), the text
+ * in them moved along by that. Read as a run of replaced text, that would be
+ * the whole of those lines, and everything on part of them would be on nothing.
+ */
+export interface Bracketed {
+  lines: ReadonlyMap<number, 1 | -1>;
+}
+
+/** What an edit did, as things on the script move with it. */
+export type Edit = Change | Bracketed;
+
+/** The lines whose text only had brackets put round it or taken off it, from `old` to `next`; null if anything else changed. */
+export function bracketed(old: Script, next: Script): Bracketed | null {
+  if (old.length !== next.length) return null;
+  const lines = new Map<number, 1 | -1>();
+  for (let i = 0; i < old.length; i++) {
+    const a = old[i].text;
+    const b = next[i].text;
+    if (a === b) continue;
+    if (b === `(${a})`) lines.set(i, 1);
+    else if (a === `(${b})`) lines.set(i, -1);
+    else return null;
+  }
+  return lines.size ? { lines } : null;
+}
+
+/** What changed between two versions of a script (see bracketed and changeBetween); null if only elements did. */
+export const editBetween = (old: Script, next: Script, near?: number): Edit | null => bracketed(old, next) ?? changeBetween(old, next, near);
+
+/**
  * Where a place goes with a change. Inside what was replaced, a comment's
  * start (`after`) goes to the end of what took its place and its end to the
  * start: text typed in the gap where nothing was isn't in the comment. The
@@ -142,26 +173,39 @@ export function wholeElement<T extends Anchored>(a: T, lines: Script): T {
 
 const samePos = (a: Pos, b: Pos) => a.line === b.line && a.offset === b.offset;
 
+/** A place in a line moved along with the brackets put round its text or taken off it, kept inside the line. */
+function bracketedPos(p: Pos, e: Bracketed, next: Script): Pos {
+  const k = e.lines.get(p.line);
+  return k === undefined ? p : { line: p.line, offset: Math.max(0, Math.min(next[p.line].text.length, p.offset + k)) };
+}
+
 /**
  * Comments and notes, moved with the text from `old` to `next` (see
  * mapOffset). The same array if none moved. `change`, if it's known;
  * otherwise it's found by comparing the two (`near`: where the edit was made).
  */
-export function mapAnchors<T extends Anchored>(items: readonly T[], old: Script, next: Script, near?: number, change?: Change | null): readonly T[] {
+export function mapAnchors<T extends Anchored>(items: readonly T[], old: Script, next: Script, near?: number, change?: Edit | null): readonly T[] {
   if (items.length === 0 || old === next) return items;
-  const c = change === undefined ? changeBetween(old, next, near) : change;
+  const c = change === undefined ? editBetween(old, next, near) : change;
   if (!c) return items;
   const oldStarts = lineStarts(old);
   const newStarts = lineStarts(next);
   let moved = false;
   const out = items.map((k) => {
     if (!onText(k)) return k;
-    const from = mapOffset(flatOffset(old, k.from, oldStarts), c, true);
-    const to = Math.max(from, mapOffset(flatOffset(old, k.to, oldStarts), c, false));
     const wasOnNothing = comparePos(k.from, k.to) >= 0;
-    // On nothing already: it stays on nothing, wherever text is typed.
-    const end = wasOnNothing ? from : to;
-    const m = wholeElement({ ...k, from: flatPos(next, from, newStarts), to: flatPos(next, end, newStarts) }, next);
+    let m: T;
+    if ("lines" in c) {
+      const from = bracketedPos(k.from, c, next);
+      // On nothing already: it stays on nothing.
+      m = wholeElement({ ...k, from, to: wasOnNothing ? from : bracketedPos(k.to, c, next) }, next);
+    } else {
+      const from = mapOffset(flatOffset(old, k.from, oldStarts), c, true);
+      const to = Math.max(from, mapOffset(flatOffset(old, k.to, oldStarts), c, false));
+      // On nothing already: it stays on nothing, wherever text is typed.
+      const end = wasOnNothing ? from : to;
+      m = wholeElement({ ...k, from: flatPos(next, from, newStarts), to: flatPos(next, end, newStarts) }, next);
+    }
     if (samePos(m.from, k.from) && samePos(m.to, k.to)) return k;
     moved = true;
     return m;

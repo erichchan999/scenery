@@ -44,13 +44,17 @@ const sameLines = (a: readonly ScriptLine[], b: readonly ScriptLine[]) => a === 
 export const sameText = (a: Draft, b: Draft) => sameLines(a.script, b.script) && TITLE_PAGE_FIELDS.every((k) => a.titlePage[k] === b.titlePage[k]);
 
 /**
- * The draft here that `t` is the same as: this draft, if that copy didn't
- * change its text (this one may have since: what's on it is put on the same
- * text here); or else one with exactly the same text.
+ * The draft here that `t` is the same as: this draft (the same id, made at
+ * the same time: every project's first draft has the same id), if that copy
+ * didn't change its text (this one may have since: what's on it is put on
+ * the same text here); or else one with exactly the same text. A draft from
+ * a file from before drafts says nothing of where it's from: it's the same
+ * only if its text is.
  */
 export function sameDraft(ours: Board, t: Draft): Draft | null {
-  const mine = ours.drafts.find((d) => d.id === t.id);
-  if (mine && (!hasEditsBeyond(t.edits, mine.edits) || sameText(mine, t))) return mine;
+  const mine = ours.drafts.find((d) => d.id === t.id && d.made === t.made);
+  const known = t.made !== "" || Object.keys(t.edits).length > 0;
+  if (mine && ((known && !hasEditsBeyond(t.edits, mine.edits)) || sameText(mine, t))) return mine;
   return ours.drafts.find((d) => d.name === t.name && sameText(d, t)) ?? ours.drafts.find((d) => sameText(d, t)) ?? null;
 }
 

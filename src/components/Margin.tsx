@@ -41,9 +41,10 @@ export function SideMargin() {
           const id = card.dataset.id ?? "";
           const c = id === NEW ? (now?.kind === "comment" ? now : null) : commentsById.get(id);
           if (!c) return { card, id, y: null };
-          // On a note: just under its card.
+          // On a note: just under its card; or, with the notes hidden, level with where the note is (what it was on when it was written may have moved).
           const under = c.note !== null ? noteAt.get(c.note) : undefined;
-          return { card, id, y: under ? origin + under.bottom + GAP : ed.topOf(c.from) };
+          const at = c.note !== null ? (notesById.get(c.note)?.from ?? c.from) : c.from;
+          return { card, id, y: under ? origin + under.bottom + GAP : ed.topOf(at) };
         }),
         now?.kind === "comment" ? NEW : activeComment.peek(),
         notes,

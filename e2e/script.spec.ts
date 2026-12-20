@@ -386,8 +386,8 @@ test.describe("pages", () => {
       L("dialogue", "And an answer."),
     ]).flat();
 
-  async function openLong(page: Page, n = 20) {
-    await writeFile(page, "Long.scenery", serialize({ ...sampleBoard(), drafts: [firstDraft(longScript(n))] }, { ...DEFAULT_VIEW, tab: "script" }));
+  async function openLong(page: Page, n = 20, script = longScript(n)) {
+    await writeFile(page, "Long.scenery", serialize({ ...sampleBoard(), drafts: [firstDraft(script)] }, { ...DEFAULT_VIEW, tab: "script" }));
     await controls(page, { open: "Long.scenery" });
     await page.keyboard.press("Control+o");
     await expect(page.locator(".file-status")).toHaveText("Long.scenery");
@@ -438,6 +438,17 @@ test.describe("pages", () => {
     }
     await page.keyboard.press("Control+End");
     await expect(page.locator(".script-pages")).toHaveText(`Page ${count} of ${count}`);
+  });
+
+  test("empty lines, there to be typed in, take their room on the page: the text stays inside the margins", async ({ app: page }) => {
+    const script = longScript(20);
+    const empty = Array.from({ length: 4 }, () => L("action", ""));
+    await openLong(page, 20, [...script.slice(0, 7), ...empty, ...script.slice(7, 13), ...empty, ...script.slice(13)]);
+    await expect(page.locator(".script-pages")).toHaveText(/^Page 1 of \d+$/);
+    for (const r of await rowsOnPages(page)) {
+      expect(r.row).toBeGreaterThan(6 - 0.05);
+      expect(r.row).toBeLessThan(59 + 0.05);
+    }
   });
 
   test("goes over to the next page where the printed page does: inside a speech, with (MORE) and (CONT'D)", async ({ app: page }) => {

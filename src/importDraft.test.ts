@@ -109,6 +109,16 @@ describe("importing a draft that's the same as one here", () => {
 });
 
 describe("importing a draft that isn't here", () => {
+  it("takes another project's first draft, or one from a file from before drafts, as new: the same id isn't the same draft", () => {
+    const ours = project(draft({ script: [line("Ours.")], edits: { c_me: 4 } }));
+    const another = project(draft({ made: T2, script: [line("Theirs.")], edits: {} }));
+    expect(planImport(ours, another, "Len")[0]).toMatchObject({ kind: "new", as: "Draft 1 (Len)", nothing: false });
+    const old = project(firstDraft([line("A wholly other script.")]));
+    expect(planImport({ ...ours, drafts: [{ ...ours.drafts[0], made: "" }] }, old, "Old")[0]).toMatchObject({ kind: "new", nothing: false });
+    // From before drafts, but the same text: the same draft.
+    expect(planImport(ours, project(firstDraft([line("Ours.")])), "Old")[0]).toMatchObject({ kind: "same", into: "d1", nothing: true });
+  });
+
   it("brings it in as a new draft with its notes and comments, just after the draft it was here; named for where it's from if the name's taken", () => {
     const ours = project(draft(), draft({ id: "d_2", name: "Draft 2", script: [line("Other.")] }));
     // Changed there: its text and its count of changes in that copy.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeBetween, elementAt, flatOffset, flatPos, likeness, mapAnchors, rangeAt, reanchor, similarLines, textBetween, wholeElement, type Anchored } from "./anchors";
+import { bracketed, changeBetween, elementAt, flatOffset, flatPos, likeness, mapAnchors, rangeAt, reanchor, similarLines, textBetween, wholeElement, type Anchored } from "./anchors";
 import type { Pos, ScriptLine } from "./script";
 
 const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
@@ -73,6 +73,22 @@ describe("comments move with the text round them", () => {
   it("leave a comment on a note where it is: it's on the note, not the text", () => {
     const onNote = comment(at(1, 4), at(1, 4), { note: "n_1" });
     expect(mapAnchors([onNote], script, [script[0], line("Rain."), ...script.slice(1)])[0]).toBe(onNote);
+  });
+
+  it("stay on their words as a line is made a parenthetical, brackets put round it, and back", () => {
+    const said = [line("RUTH", "character"), line("beat then smiles", "dialogue"), line("Go.", "dialogue")];
+    const bracketedSaid = said.map((l, i) => (i === 1 ? line("(beat then smiles)", "parenthetical") : l));
+    const onThen = comment(at(1, 5), at(1, 9));
+    const whole = comment(at(1, 0), at(1, 16));
+    const note: Anchored = { ...elementAt(said, 1), element: true };
+    const [a, b, n] = mapAnchors([onThen, whole, note], said, bracketedSaid);
+    expect(textBetween(bracketedSaid, a.from, a.to)).toBe("then");
+    expect(textBetween(bracketedSaid, b.from, b.to)).toBe("beat then smiles");
+    expect([n.from, n.to]).toEqual([at(1, 0), at(1, 18)]);
+    const [c, d] = mapAnchors([a, comment(at(1, 0), at(1, 18))], bracketedSaid, said);
+    expect(textBetween(said, c.from, c.to)).toBe("then");
+    expect([d.from, d.to]).toEqual([at(1, 0), at(1, 16)]);
+    expect(bracketed(said, said.map((l, i) => (i === 1 ? line("(beat then smiles!)", "parenthetical") : l)))).toBeNull(); // something else changed too
   });
 
   it("finds what changed between two scripts", () => {

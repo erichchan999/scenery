@@ -421,6 +421,19 @@ describe("drafts", () => {
     expect(ids()).toEqual([two]);
   });
 
+  it("one deleted after it was imported isn't brought back by redoing the import", () => {
+    editScript([line("Ours.")], caretAt(0, 0), caretAt(0, 5));
+    const theirs: Board = { ...fresh(), drafts: [{ ...firstDraft([line("One.")]), id: "x1", name: "X1" }, { ...firstDraft([line("Two.")]), id: "x2", name: "X2" }] };
+    importDrafts(theirs, ["x1", "x2"], "F");
+    expect(ids()).toEqual(["d1", "x1", "x2"]);
+    deleteDraft("x2");
+    undo();
+    expect(ids()).toEqual(["d1"]);
+    redo();
+    expect(ids()).toEqual(["d1", "x1"]);
+    expect(board.value.deleted).toEqual(["x2"]);
+  });
+
   it("counts changes to its text as made in this copy of the project", () => {
     setCopy("c_test");
     try {
@@ -485,6 +498,28 @@ describe("comments", () => {
     expect(composer.value).toMatchObject({ from: at(1, 10), to: at(1, 12) });
     showDraft(newDraft());
     expect(composer.value).toBeNull();
+  });
+
+  it("one being written stays on its text as the script is undone and redone", () => {
+    editScript([line("INT. DINER", "scene"), line("Cold rain on the windows."), line("MAYA", "character")], caretAt(1, 0), caretAt(1, 5));
+    composer.value = { id: 4, kind: "comment", from: at(1, 10), to: at(1, 12), element: false, note: null };
+    undo();
+    expect(composer.value).toMatchObject({ from: at(1, 5), to: at(1, 7) });
+    redo();
+    expect(composer.value).toMatchObject({ from: at(1, 10), to: at(1, 12) });
+  });
+
+  it("stay on their words as a line is made a parenthetical and back", () => {
+    editScript([line("MAYA", "character"), line("beat then smiles", "dialogue")], caretAt(0, 0), caretAt(1, 16));
+    addComment({ from: at(1, 5), to: at(1, 9) }, textBody("Why?"));
+    const quoted = () => {
+      const c = comments()[0];
+      return currentDraft().script[c.from.line].text.slice(c.from.offset, c.to.offset);
+    };
+    editScript([line("MAYA", "character"), line("(beat then smiles)", "parenthetical")], caretAt(1, 0), caretAt(1, 1));
+    expect(quoted()).toBe("then");
+    editScript([line("MAYA", "character"), line("beat then smiles", "dialogue")], caretAt(1, 1), caretAt(1, 0));
+    expect(quoted()).toBe("then");
   });
 
   it("can be edited, replied to, resolved and deleted, each a step; what's deleted is remembered", () => {

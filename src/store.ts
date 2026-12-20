@@ -32,7 +32,7 @@ import {
   updateReply,
   withPerson,
 } from "./drafts";
-import { changeBetween, flatOffset, mapAnchors, textBetween } from "./anchors";
+import { editBetween, flatOffset, mapAnchors, textBetween, type Edit } from "./anchors";
 import { cleanBody, sameBody } from "./blocks";
 import { applyImport } from "./importDraft";
 
@@ -292,7 +292,10 @@ function applyIds(current: readonly string[], from: readonly string[], to: reado
 function apply(current: Board, from: Board, to: Board): Board {
   let next = current;
   for (const k of PARTS) if (from[k] !== to[k] && next[k] !== to[k]) next = { ...next, [k]: to[k] };
-  const drafts = applyList(next.drafts, from.drafts, to.drafts, applyDraft);
+  // A draft deleted since (deleting one isn't a step to undo) isn't brought back.
+  const gone = (id: string) => next.deleted.includes(id) && !from.deleted.includes(id) && draftIndex(next, id) < 0;
+  const wanted = to.drafts.some((d) => gone(d.id)) ? to.drafts.filter((d) => !gone(d.id)) : to.drafts;
+  const drafts = applyList(next.drafts, from.drafts, wanted, applyDraft);
   if (drafts !== next.drafts) next = { ...next, drafts: drafts.length ? drafts : next.drafts };
   const deleted = applyIds(next.deleted, from.deleted, to.deleted);
   if (deleted !== next.deleted) next = { ...next, deleted };
@@ -340,7 +343,9 @@ export function undo() {
   if (!step) return;
   typing = null;
   batch(() => {
+    const was = currentDraft(board.value);
     board.value = apply(board.value, step.after, step.before);
+    followScript(was);
     // It took out the draft being worked on (an import undone): back to the one worked on before.
     if (step.draftBefore && draftIndex(board.value, draftId.peek()) < 0) showDraft(step.draftBefore);
     historyOf(tab.value).redo.push(step);
@@ -357,7 +362,9 @@ export function redo() {
   if (!step) return;
   typing = null;
   batch(() => {
+    const was = currentDraft(board.value);
     board.value = apply(board.value, step.before, step.after);
+    followScript(was);
     // It brings in a draft and works on it (an import): on to that draft again.
     if (step.draftAfter && step.draftAfter !== draftId.peek()) showDraft(step.draftAfter);
     historyOf(tab.value).undo.push(step);
@@ -427,7 +434,7 @@ export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel |
   const d = currentDraft(previous);
   if (lines === d.script || d.locked) return;
   const near = selBefore ? flatOffset(d.script, ordered(selBefore)[0]) : undefined;
-  const c = changeBetween(d.script, lines, near);
+  const c = editBetween(d.script, lines, near);
   const next = updateDraft(previous, d.id, (x) =>
     edited(x, { ...x, script: lines, notes: mapAnchors(x.notes, x.script, lines, near, c), comments: mapAnchors(x.comments, x.script, lines, near, c) }),
   );
@@ -581,11 +588,17 @@ export interface Composer {
 export const composer = signal<Composer | null>(null);
 
 /** A comment or note still being written stays on the same text as the script changes under it. */
-function moveComposer(old: Script, next: Script, near?: number, change?: ReturnType<typeof changeBetween>) {
+function moveComposer(old: Script, next: Script, near?: number, change?: Edit | null) {
   const c = composer.peek();
   if (!c) return;
   const [moved] = mapAnchors([c], old, next, near, change);
   if (moved !== c) composer.value = moved;
+}
+
+/** After an undo or redo: what's still being written on the draft being worked on (`was`, before it) stays on the same text. */
+function followScript(was: Draft) {
+  const now = board.value.drafts.find((d) => d.id === was.id);
+  if (now && now.script !== was.script) moveComposer(was.script, now.script);
 }
 
 /** A change to the notes or comments of the draft being worked on, as one step in its history. Whoever makes it is someone the project knows. */
