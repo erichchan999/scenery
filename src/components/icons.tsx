@@ -1,5 +1,5 @@
-// Small line icons for the Script tab's margins: comments, notes, and what
-// they can say. 16 by 16, drawn in the text's colour.
+// Small line icons: for the Script tab's margins (comments, notes, and what
+// they can say), and a few more. 16 by 16, drawn in the text's colour.
 
 import type { JSX } from "preact";
 
@@ -86,4 +86,13 @@ export const CompareIcon = () => (
     <rect x="8.75" y="2.75" width="5.5" height="10.5" rx="1" />
     <path d="M3.25 5.5h2.5M3.25 8h2.5M10.25 5.5h2.5M10.25 8h2.5M10.25 10.5h1.5" />
   </Icon>
+);
+
+/** A padlock: the draft is locked. */
+export const LockIcon = () => (
+  <svg class="lock-icon" viewBox="0 0 16 16" width="13" height="13" aria-label="Locked" role="img">
+    <title>Locked: only comments can be added</title>
+    <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.6" />
+  </svg>
 );

@@ -7,16 +7,16 @@
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, isLocked, setShown, showComments, showNotes, type Composer } from "../store";
-import { isDetached, isOpen, notesByPlace } from "../drafts";
-import { isEmptyBody } from "../blocks";
+import { isOpen, notesByPlace } from "../drafts";
+import { isOnNothing } from "../anchors";
 import { caretAt, type Pos } from "../script";
 import type { ScriptEditor } from "../scriptEditor";
-import { scriptEditor } from "../scriptHandle";
+import { backToScript, scriptEditor } from "../scriptHandle";
 import type { Block, Draft, Note } from "../model";
-import { BodyEditor, BodyView, postKeys } from "./Body";
+import { BodyView, OnNothing, WriteBody } from "./Body";
 import { CommentIcon, NoteIcon } from "./icons";
-import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Comments";
-import { NEW, afterLayout, backToScript, startCommentOn, startComposing } from "./margins";
+import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
+import { NEW, afterLayout, startCommentOn, startComposing } from "./margins";
 
 /** A note's card's head: the mark of a note (and what can be done to it). */
 function NoteHead({ children }: { children?: JSX.Element | (JSX.Element | false | null)[] | false | null }) {
@@ -31,10 +31,7 @@ function NoteHead({ children }: { children?: JSX.Element | (JSX.Element | false 
 
 /** A new note being written. */
 function NewNote({ pending }: { pending: Composer }) {
-  const [body, setBody] = useState<Block[]>([]);
-  const ready = !isEmptyBody(body);
-  const post = () => {
-    if (!ready) return;
+  const post = (body: Block[]) => {
     addNote(pending.from, pending.to, pending.element, body);
     backToScript(caretAt(pending.to.line, pending.to.offset));
   };
@@ -43,17 +40,9 @@ function NewNote({ pending }: { pending: Composer }) {
     backToScript(pending.element ? caretAt(pending.from.line, 0) : { anchor: pending.from, focus: pending.to });
   };
   return (
-    <article class="note-card active composing" data-id={NEW} aria-label="New note" onKeyDownCapture={postKeys(post, cancel)}>
+    <article class="note-card active composing" data-id={NEW} aria-label="New note">
       <NoteHead />
-      <BodyEditor initial={[]} set={setBody} placeholder="Note" label="Note" focus />
-      <div class="comment-actions">
-        <button type="button" class="primary" disabled={!ready} title="Ctrl+Enter" onClick={post}>
-          Add note
-        </button>
-        <button type="button" onClick={cancel}>
-          Cancel
-        </button>
-      </div>
+      <WriteBody label="Note" action="Add note" post={post} cancel={cancel} />
     </article>
   );
 }
@@ -61,16 +50,9 @@ function NewNote({ pending }: { pending: Composer }) {
 function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
   const locked = !!d.locked;
   const [editing, setEditing] = useState(false);
-  const [body, setBody] = useState<Block[]>([]);
   const comments = d.comments.filter((c) => c.note === n.id);
   const open = comments.filter(isOpen).length;
   const commented = comments.some((c) => c.id === activeComment.value);
-  const detached = isDetached(n);
-  const save = () => {
-    if (isEmptyBody(body)) return;
-    editNote(n.id, body);
-    setEditing(false);
-  };
   const remove = () => {
     const k = comments.length;
     if (k && !confirm(`Delete this note and the ${k === 1 ? "comment" : `${k} comments`} on it? Ctrl+Z puts them back.`)) return;
@@ -102,38 +84,28 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
             {comments.length}
           </button>
         )}
-        <MoreMenu
-          label="More for this note"
-          items={[
-            // A locked draft's notes stay as they are: they can only be commented on.
-            !locked && [
-              "Edit",
-              () => {
-                setBody(n.body.slice());
-                setEditing(true);
-              },
-            ],
-            ["Comment", () => startCommentOn(n.id)],
-            !locked && ["Delete", remove],
-          ]}
-        />
+        {/* A locked draft's notes stay as they are: they can only be commented on. */}
+        <MoreMenu label="More for this note">
+          {!locked && <MenuAction label="Edit" run={() => setEditing(true)} />}
+          <MenuAction label="Comment" run={() => startCommentOn(n.id)} />
+          {!locked && <MenuAction label="Delete" run={remove} />}
+        </MoreMenu>
       </NoteHead>
       {editing && !locked ? (
-        <div class="comment-edit" onKeyDownCapture={postKeys(save, () => setEditing(false))}>
-          <BodyEditor initial={n.body} set={setBody} placeholder="Note" label="Note" focus />
-          <div class="comment-actions">
-            <button type="button" class="primary" disabled={isEmptyBody(body)} onClick={save}>
-              Save
-            </button>
-            <button type="button" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <WriteBody
+          initial={n.body}
+          label="Note"
+          action="Save"
+          post={(body) => {
+            editNote(n.id, body);
+            setEditing(false);
+          }}
+          cancel={() => setEditing(false)}
+        />
       ) : (
         <BodyView body={n.body} />
       )}
-      {detached && <p class="comment-gone">{n.quote ? `What it was on is gone: “${n.quote.length > 80 ? `${n.quote.slice(0, 79)}…` : n.quote}”` : "What it was on is gone."}</p>}
+      {isOnNothing(n) && <OnNothing what="What it was on" quote={n.quote} />}
     </article>
   );
 }
@@ -144,7 +116,7 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
  * marked). Null if it's on nothing, or that isn't drawn.
  */
 function anchorPoint(ed: ScriptEditor, n: { from: Pos; to: Pos; element: boolean }): { x: number; y: number } | null {
-  if (isDetached(n)) return null;
+  if (isOnNothing(n)) return null;
   const r = ed.rangeOf(n.from, n.element ? n.from : n.to);
   const rect = r && Array.from(r.getClientRects()).find((x) => x.height > 0);
   const line = ed.root.children[n.from.line] as HTMLElement | undefined;
@@ -223,13 +195,9 @@ export function NotesMenu() {
   const locked = isLocked(board.value);
   return (
     <MarginMenu label="Notes" icon={<NoteIcon />} count={count} countLabel={`${count} note${count === 1 ? "" : "s"}`}>
-      {(close) => (
-        <>
-          <MenuAction label="Note" keys="Ctrl+Alt+N" run={() => startComposing("note")} close={close} disabled={locked} />
-          <hr />
-          <MenuCheck label="Show notes" on={shown} run={() => setShown({ notes: !shown })} close={close} />
-        </>
-      )}
+      <MenuAction label="Note" keys="Ctrl+Alt+N" run={() => startComposing("note")} disabled={locked} />
+      <hr />
+      <MenuCheck label="Show notes" on={shown} run={() => setShown({ notes: !shown })} />
     </MarginMenu>
   );
 }

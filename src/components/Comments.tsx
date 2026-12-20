@@ -28,15 +28,19 @@ import {
   tab,
   type Composer,
 } from "../store";
-import { byPlace, isDetached, isOpen, personName } from "../drafts";
+import { byPlace, isOpen, personName, placeOf } from "../drafts";
+import { isOnNothing } from "../anchors";
 import { isEmptyBody, bodySummary } from "../blocks";
 import { caretAt, isCollapsed, ordered, type Pos, type Script } from "../script";
 import type { ScriptEditor } from "../scriptEditor";
-import { scriptEditor } from "../scriptHandle";
+import { backToScript, scriptEditor } from "../scriptHandle";
 import type { Block, Comment, Draft, Reply } from "../model";
-import { BodyEditor, BodyView, keep, postKeys } from "./Body";
-import { CheckIcon, CommentIcon, MoreIcon, NoteIcon } from "./icons";
-import { NEW, afterLayout, backToScript, startComposing } from "./margins";
+import { keep } from "../dom";
+import { BodyEditor, BodyView, OnNothing, WriteBody, postKeys } from "./Body";
+import { CheckIcon, CommentIcon, NoteIcon } from "./icons";
+import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
+import { When } from "./When";
+import { NEW, afterLayout, startComposing } from "./margins";
 
 /** The comments the margin shows, in the order of what they're on. */
 export const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.filter((c) => resolved || isOpen(c)).sort(byPlace(d));
@@ -56,22 +60,6 @@ function Avatar({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** "3:04 PM" today, "Dec 20" this year, "Dec 20, 2025" before. */
-export function shortWhen(t: Date, now = new Date()): string {
-  if (t.toDateString() === now.toDateString()) return t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return t.toLocaleDateString(undefined, t.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
-}
-
-function When({ at }: { at: string }) {
-  const t = new Date(at);
-  if (!at || Number.isNaN(t.getTime())) return null;
-  return (
-    <time dateTime={at} title={t.toLocaleString()}>
-      {shortWhen(t)}
-    </time>
-  );
-}
-
 /** Who wrote it and when, with what can be done to it. */
 function Byline({ by, at, children }: { by: string; at: string; children?: JSX.Element | (JSX.Element | false | null)[] | false | null }) {
   const name = personName(board.value, by);
@@ -84,61 +72,6 @@ function Byline({ by, at, children }: { by: string; at: string; children?: JSX.E
       </div>
       {children}
     </header>
-  );
-}
-
-/** Close a menu when pressing outside it, or on Esc. */
-export function useDismiss(open: boolean, close: () => void, root: { current: HTMLElement | null }) {
-  useLayoutEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      close();
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", esc, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
-}
-
-export type MenuItem = readonly [label: string, run: () => void] | null | false;
-
-/** ⋯: what else can be done to a comment, reply or note. */
-export function MoreMenu({ label, items }: { label: string; items: MenuItem[] }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useDismiss(open, () => setOpen(false), root);
-  const shown = items.filter((i): i is readonly [string, () => void] => !!i);
-  return (
-    <div class="more" ref={root}>
-      <button type="button" class="comment-icon" aria-label={label} title="More" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <MoreIcon />
-      </button>
-      {open && (
-        <div class="menu more-menu" role="menu">
-          {shown.map(([text, run]) => (
-            <button
-              type="button"
-              role="menuitem"
-              key={text}
-              onClick={() => {
-                setOpen(false);
-                run();
-              }}
-            >
-              <span>{text}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -163,10 +96,7 @@ const linesUnder = (pending: Composer) => (): Script | null => (pending.note ===
 /** A new comment being written. */
 function NewCard({ pending }: { pending: Composer }) {
   const d = currentDraft(board.value);
-  const [body, setBody] = useState<Block[]>([]);
-  const ready = !isEmptyBody(body);
-  const post = () => {
-    if (!ready) return;
+  const post = (body: Block[]) => {
     addComment(pending.note === null ? { from: pending.from, to: pending.to } : { note: pending.note }, body);
     if (pending.note === null) backToScript(caretAt(pending.to.line, pending.to.offset));
   };
@@ -175,43 +105,11 @@ function NewCard({ pending }: { pending: Composer }) {
     if (pending.note === null) backToScript({ anchor: pending.from, focus: pending.to });
   };
   return (
-    <article class="comment-card active composing" data-id={NEW} aria-label="New comment" onKeyDownCapture={postKeys(post, cancel)}>
+    <article class="comment-card active composing" data-id={NEW} aria-label="New comment">
       <Byline by={me()} at="" />
       {pending.note !== null && <OnNote d={d} note={pending.note} />}
-      <BodyEditor initial={[]} set={setBody} placeholder="Comment" label="Comment" focus startScript={linesUnder(pending)} />
-      <div class="comment-actions">
-        <button type="button" class="primary" disabled={!ready} title="Ctrl+Enter" onClick={post}>
-          Comment
-        </button>
-        <button type="button" onClick={cancel}>
-          Cancel
-        </button>
-      </div>
+      <WriteBody label="Comment" action="Comment" post={post} cancel={cancel} startScript={linesUnder(pending)} />
     </article>
-  );
-}
-
-/** What a comment says (or a reply), being changed. */
-function EditBody({ initial, save, done, label, startScript }: { initial: readonly Block[]; save: (body: Block[]) => void; done: () => void; label: string; startScript?: () => Script | null }) {
-  const [body, setBody] = useState<Block[]>(initial.slice());
-  const ok = !isEmptyBody(body);
-  const run = () => {
-    if (!ok) return;
-    save(body);
-    done();
-  };
-  return (
-    <div class="comment-edit" onKeyDownCapture={postKeys(run, done)}>
-      <BodyEditor initial={initial} set={setBody} placeholder={label} label={label} focus startScript={startScript} />
-      <div class="comment-actions">
-        <button type="button" class="primary" disabled={!ok} onClick={run}>
-          Save
-        </button>
-        <button type="button" onClick={done}>
-          Cancel
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -220,15 +118,25 @@ function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
   return (
     <li class="comment-reply">
       <Byline by={r.by} at={r.at}>
-        <MoreMenu
-          label="More for this reply"
-          items={[
-            ["Edit", () => setEditing(true)],
-            ["Delete", () => deleteReply(c.id, r.id)],
-          ]}
-        />
+        <MoreMenu label="More for this reply">
+          <MenuAction label="Edit" run={() => setEditing(true)} />
+          <MenuAction label="Delete" run={() => deleteReply(c.id, r.id)} />
+        </MoreMenu>
       </Byline>
-      {editing ? <EditBody initial={r.body} save={(body) => editReply(c.id, r.id, body)} done={() => setEditing(false)} label="Reply" /> : <BodyView body={r.body} />}
+      {editing ? (
+        <WriteBody
+          initial={r.body}
+          label="Reply"
+          action="Save"
+          post={(body) => {
+            editReply(c.id, r.id, body);
+            setEditing(false);
+          }}
+          cancel={() => setEditing(false)}
+        />
+      ) : (
+        <BodyView body={r.body} />
+      )}
     </li>
   );
 }
@@ -278,7 +186,6 @@ function ReplyBox({ id }: { id: string }) {
 function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }) {
   const [editing, setEditing] = useState(false);
   const open = isOpen(c);
-  const detached = isDetached(c);
   const classes = ["comment-card", active && "active", !open && "resolved"].filter(Boolean).join(" ");
   return (
     <article
@@ -297,22 +204,29 @@ function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }
             Resolved
           </span>
         )}
-        <MoreMenu
-          label="More for this comment"
-          items={[
-            ["Edit", () => setEditing(true)],
-            open ? ["Resolve", () => setCommentStatus(c.id, "resolved")] : ["Reopen", () => setCommentStatus(c.id, "open")],
-            ["Delete", () => deleteComment(c.id)],
-          ]}
-        />
+        <MoreMenu label="More for this comment">
+          <MenuAction label="Edit" run={() => setEditing(true)} />
+          {open ? <MenuAction label="Resolve" run={() => setCommentStatus(c.id, "resolved")} /> : <MenuAction label="Reopen" run={() => setCommentStatus(c.id, "open")} />}
+          <MenuAction label="Delete" run={() => deleteComment(c.id)} />
+        </MoreMenu>
       </Byline>
       {c.note !== null && <OnNote d={d} note={c.note} />}
       {editing ? (
-        <EditBody initial={c.body} save={(body) => editComment(c.id, body)} done={() => setEditing(false)} label="Comment" startScript={c.note === null ? () => d.script.slice(c.from.line, c.to.line + 1) : undefined} />
+        <WriteBody
+          initial={c.body}
+          label="Comment"
+          action="Save"
+          post={(body) => {
+            editComment(c.id, body);
+            setEditing(false);
+          }}
+          cancel={() => setEditing(false)}
+          startScript={c.note === null ? () => d.script.slice(c.from.line, c.to.line + 1) : undefined}
+        />
       ) : (
         <BodyView body={c.body} />
       )}
-      {detached && <p class="comment-gone">{c.quote ? `The text it was on is gone: “${c.quote.length > 80 ? `${c.quote.slice(0, 79)}…` : c.quote}”` : "The text it was on is gone."}</p>}
+      {isOnNothing(c) && <OnNothing what="The text it was on" quote={c.quote} />}
       {c.replies.length > 0 && (
         <ol class="comment-replies">
           {c.replies.map((r) => (
@@ -327,10 +241,8 @@ function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }
 
 /** The comments' cards for the margin, each with where what it's on starts (a comment on a note: where the note's on), a new one being written among them. */
 export function commentCards(d: Draft, resolved: boolean, active: string | null, pending: Composer | null): { at: Pos; card: JSX.Element }[] {
-  const notes = new Map(d.notes.map((n) => [n.id, n]));
-  const place = (c: { from: Pos; note: string | null }) => (c.note !== null ? (notes.get(c.note)?.from ?? c.from) : c.from);
-  const out = shownComments(d, resolved).map((c) => ({ at: place(c), card: <CommentCard key={c.id} c={c} d={d} active={c.id === active} /> }));
-  if (pending?.kind === "comment") out.push({ at: place(pending), card: <NewCard key={`${NEW}:${pending.id}`} pending={pending} /> });
+  const out = shownComments(d, resolved).map((c) => ({ at: placeOf(d, c), card: <CommentCard key={c.id} c={c} d={d} active={c.id === active} /> }));
+  if (pending?.kind === "comment") out.push({ at: placeOf(d, pending), card: <NewCard key={`${NEW}:${pending.id}`} pending={pending} /> });
   return out;
 }
 
@@ -371,91 +283,6 @@ export function SelectionActions() {
   );
 }
 
-/** A menu in the Script tab's toolbar: Comments, Notes. */
-export function MarginMenu({
-  label,
-  icon,
-  count,
-  countLabel,
-  children,
-}: {
-  label: string;
-  icon: JSX.Element;
-  count: number;
-  countLabel: string;
-  children: (close: () => void) => JSX.Element;
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useDismiss(open, () => setOpen(false), root);
-  return (
-    <div class="margin-menu" ref={root}>
-      <button
-        type="button"
-        class="margin-button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={count ? `${label}: ${countLabel}` : label}
-        title={count ? countLabel : label}
-        onMouseDown={keep}
-        onClick={() => setOpen(!open)}
-      >
-        {icon}
-        <span class="long">{label}</span>
-        {count > 0 && <span class="count">{count}</span>}
-      </button>
-      {open && (
-        <div class="menu" role="menu">
-          {children(() => setOpen(false))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A menu item, with its keys. */
-export function MenuAction({ label, keys, run, close, disabled = false }: { label: string; keys: string; run: () => unknown; close: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={disabled}
-      onMouseDown={keep}
-      onClick={() => {
-        close();
-        void run();
-      }}
-    >
-      <span>{label}</span>
-      <kbd>{keys}</kbd>
-    </button>
-  );
-}
-
-/** A menu item that's on or off. */
-export function MenuCheck({ label, on, run, close, disabled = false }: { label: string; on: boolean; run: () => void; close: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="menuitemcheckbox"
-      aria-checked={on}
-      disabled={disabled}
-      onMouseDown={keep}
-      onClick={() => {
-        close();
-        run();
-      }}
-    >
-      <span>
-        <span class="check" aria-hidden="true">
-          {on ? "✓" : ""}
-        </span>
-        {label}
-      </span>
-    </button>
-  );
-}
-
 /** The toolbar's Comments menu: how many are open, and what can be done. */
 export function CommentsMenu() {
   const d = currentDraft(board.value);
@@ -464,14 +291,10 @@ export function CommentsMenu() {
   const resolved = showResolved.value;
   return (
     <MarginMenu label="Comments" icon={<CommentIcon />} count={count} countLabel={`${count} open`}>
-      {(close) => (
-        <>
-          <MenuAction label="Comment" keys="Ctrl+Alt+M" run={() => startComposing("comment")} close={close} />
-          <hr />
-          <MenuCheck label="Show comments" on={shown} run={() => setShown({ comments: !shown })} close={close} />
-          <MenuCheck label="Show resolved" on={resolved} run={() => setShown({ resolved: !resolved })} close={close} disabled={!shown} />
-        </>
-      )}
+      <MenuAction label="Comment" keys="Ctrl+Alt+M" run={() => startComposing("comment")} />
+      <hr />
+      <MenuCheck label="Show comments" on={shown} run={() => setShown({ comments: !shown })} />
+      <MenuCheck label="Show resolved" on={resolved} run={() => setShown({ resolved: !resolved })} disabled={!shown} />
     </MarginMenu>
   );
 }

@@ -273,7 +273,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pane.timeline .card.editing { height: auto; min-height: var(--tl-h); }
 /* The selection ring keeps its width on screen, so it shows however small the cards are. */
 .pane.timeline .card.selected { outline-width: calc(2px / var(--tl-zoom, 1)); outline-offset: calc(1px / var(--tl-zoom, 1)); }
-.act {
+.divider {
   flex-basis: 100%;
   display: flex;
   align-items: center;
@@ -285,12 +285,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.act:first-child { margin-top: 0; }
-.act::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.act-label { padding: 2px 6px; margin-left: -6px; border-radius: 4px; cursor: grab; }
-.act.selected .act-label { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.act.selected::after { background: var(--accent); }
-.act-input {
+.divider:first-child { margin-top: 0; }
+.divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.divider-label { padding: 2px 6px; margin-left: -6px; border-radius: 4px; cursor: grab; }
+.divider.selected .divider-label { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.divider.selected::after { background: var(--accent); }
+.divider-input {
   font: inherit;
   letter-spacing: inherit;
   text-transform: uppercase;
@@ -416,7 +416,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
 /* What you drag goes with the pointer, leaving nothing behind. In the
    timeline its spot stays open until the drop, so nothing shifts mid-drag. */
-.card.dragged, .act.dragged { visibility: hidden; }
+.card.dragged, .divider.dragged { visibility: hidden; }
 .drag-layer { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
 .ghost { position: absolute; transform-origin: 0 0; }
 .ghost .card { box-shadow: var(--shadow-drag); }
@@ -568,8 +568,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .beats tr { break-inside: avoid; }
 .beats-title h1 { margin: 0; font-size: 18pt; }
 .beats-title p { margin: 2pt 0 8pt; color: #555; font-size: 9.5pt; }
-.beats-act td { padding: 11pt 0 3pt; font-size: 9pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid #999; }
-.beats-act + .beat td { padding-top: 5pt; }
+.beats-divider td { padding: 11pt 0 3pt; font-size: 9pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid #999; }
+.beats-divider + .beat td { padding-top: 5pt; }
 .beat td { padding: 2.5pt 0; font-size: 10pt; line-height: 1.32; }
 .beat .beat-num { width: 0.32in; padding-right: 0.08in; text-align: right; font-weight: 700; color: #333; }
 .beat .beat-color { width: 0.16in; }

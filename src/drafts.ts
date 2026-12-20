@@ -9,9 +9,10 @@ import { comparePos, emptyScript, type Pos, type Script } from "./script";
 export const FIRST_DRAFT = "d1";
 
 /**
- * A new id: `prefix` ("d_" a draft, "n_" a note, "k_" a comment, "r_" a
- * reply, "p_" a person), then random letters and digits, enough that two
- * copies of a project never make the same one.
+ * A new id: `prefix` ("c_" a card, "d_" a divider or a draft, "n_" a note,
+ * "k_" a comment, "r_" a reply, "p_" a person; none for a project kept in
+ * this browser), then random letters and digits, enough that two copies of
+ * a project never make the same one.
  */
 export function randomId(prefix: string): string {
   const bytes = new Uint8Array(10);
@@ -36,15 +37,21 @@ export function draftOf(b: Board, id: string | null): Draft {
   return b.drafts[i < 0 ? b.drafts.length - 1 : i];
 }
 
+/** `items` with the one with id `id` changed by `fn`; the same list if there's none, or it changes nothing. */
+export function updateById<T extends { id: string }>(items: readonly T[], id: string, fn: (x: T) => T): readonly T[] {
+  const i = items.findIndex((x) => x.id === id);
+  if (i < 0) return items;
+  const x = fn(items[i]);
+  if (x === items[i]) return items;
+  const out = items.slice();
+  out[i] = x;
+  return out;
+}
+
 /** `b` with draft `id` changed by `fn`; the same board if it changes nothing. */
 export function updateDraft(b: Board, id: string, fn: (d: Draft) => Draft): Board {
-  const i = draftIndex(b, id);
-  if (i < 0) return b;
-  const d = fn(b.drafts[i]);
-  if (d === b.drafts[i]) return b;
-  const drafts = b.drafts.slice();
-  drafts[i] = d;
-  return { ...b, drafts };
+  const drafts = updateById(b.drafts, id, fn);
+  return drafts === b.drafts ? b : { ...b, drafts };
 }
 
 /** "Draft 3": one more than the highest "Draft n" so far, or than how many drafts there are. */
@@ -135,43 +142,28 @@ export function withPerson(b: Board, id: string): Board {
 
 /** `d` with note `id` changed by `fn`; the same draft if it changes nothing. */
 export function updateNote(d: Draft, id: string, fn: (n: Note) => Note): Draft {
-  const i = d.notes.findIndex((x) => x.id === id);
-  if (i < 0) return d;
-  const x = fn(d.notes[i]);
-  if (x === d.notes[i]) return d;
-  const notes = d.notes.slice();
-  notes[i] = x;
-  return { ...d, notes };
+  const notes = updateById(d.notes, id, fn);
+  return notes === d.notes ? d : { ...d, notes };
 }
 
 // ---------- Comments ----------
 
 /** `d` with comment `id` changed by `fn`; the same draft if it changes nothing. */
 export function updateComment(d: Draft, id: string, fn: (c: Comment) => Comment): Draft {
-  const i = d.comments.findIndex((c) => c.id === id);
-  if (i < 0) return d;
-  const c = fn(d.comments[i]);
-  if (c === d.comments[i]) return d;
-  const comments = d.comments.slice();
-  comments[i] = c;
-  return { ...d, comments };
+  const comments = updateById(d.comments, id, fn);
+  return comments === d.comments ? d : { ...d, comments };
 }
 
-/** `d` with reply `rid` to comment `cid` changed by `fn`. */
+/** `d` with reply `rid` to comment `cid` changed by `fn`; the same draft if it changes nothing. */
 export function updateReply(d: Draft, cid: string, rid: string, fn: (r: Reply) => Reply): Draft {
   return updateComment(d, cid, (c) => {
-    const i = c.replies.findIndex((r) => r.id === rid);
-    if (i < 0) return c;
-    const r = fn(c.replies[i]);
-    if (r === c.replies[i]) return c;
-    const replies = c.replies.slice();
-    replies[i] = r;
-    return { ...c, replies };
+    const replies = updateById(c.replies, rid, fn);
+    return replies === c.replies ? c : { ...c, replies };
   });
 }
 
 /** Where a comment is in the script: where its text starts, or (one on a note) where the note's does. */
-export function placeOf(d: Pick<Draft, "notes">, c: Comment): Pos {
+export function placeOf(d: Pick<Draft, "notes">, c: { from: Pos; note: string | null }): Pos {
   if (c.note === null) return c.from;
   return d.notes.find((x) => x.id === c.note)?.from ?? c.from;
 }
@@ -182,9 +174,6 @@ export const byPlace = (d: Pick<Draft, "notes">) => (a: Comment, b: Comment) =>
 
 /** Notes in the order they come in the script; on the same place, the older first. */
 export const notesByPlace = (a: Note, b: Note) => comparePos(a.from, b.from) || comparePos(a.to, b.to) || a.at.localeCompare(b.at);
-
-/** On nothing any more: the text it was on has been deleted. (A comment on a note is on the note.) */
-export const isDetached = (a: { from: Pos; to: Pos; note?: string | null }) => (a.note ?? null) === null && comparePos(a.from, a.to) >= 0;
 
 /** Still to be dealt with. */
 export const isOpen = (c: Comment) => c.status === "open";

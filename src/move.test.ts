@@ -42,7 +42,7 @@ describe("moveToTimeline", () => {
     expect(order(moveToTimeline(board(), ["a", "c"], 6))).toEqual(["d1", "b", "d2", "d", "a", "c"]);
   });
 
-  it("moves act breaks", () => {
+  it("moves dividers", () => {
     expect(order(moveToTimeline(board(), ["d2"], 2))).toEqual(["d1", "a", "d2", "b", "c", "d"]);
   });
 
@@ -92,7 +92,7 @@ describe("scratchDropLayout", () => {
     expect(out.a).toEqual({ x: CASCADE_STEP, y: CASCADE_STEP });
   });
 
-  it("mixes both, and leaves act breaks out", () => {
+  it("mixes both, and leaves dividers out", () => {
     const out = scratchDropLayout(board(), ["d2", "a", "s", "t"], "a", { x: 0, y: 0 });
     expect(Object.keys(out).sort()).toEqual(["a", "s", "t"]);
     expect(out.a).toEqual({ x: 0, y: 0 });
@@ -127,13 +127,13 @@ describe("timelineInsertion", () => {
     expect(r.marker.x).toBe(186 + 176 + 5 - 1.5);
   });
 
-  it("top half of an act break: end of the act before", () => {
+  it("top half of a divider: end of the act before", () => {
     const r = at(400, 155);
     expect(r.index).toBe(3);
     expect(r.marker.x).toBe(186 + 176 + 5 - 1.5);
   });
 
-  it("bottom half of an act break: start of its act", () => {
+  it("bottom half of a divider: start of its act", () => {
     const r = at(400, 168);
     expect(r.index).toBe(4);
     expect(r.marker).toMatchObject({ x: -5 - 1.5, y: 182 });

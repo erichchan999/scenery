@@ -68,7 +68,7 @@ test("beat sheet: the story on one page, section by section", async ({ app: page
   expect(await printToPdf(page, "test-results/beat-sheet-letter.pdf", "Letter")).toBe(1);
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await expect(page.locator("#print-root .beat")).toHaveCount(12);
-  await expect(page.locator("#print-root .beats-act")).toHaveText(["Act I", "Act II", "Act III"]);
+  await expect(page.locator("#print-root .beats-divider")).toHaveText(["Act I", "Act II", "Act III"]);
   await expect(page.locator("#print-root h1")).toHaveText("The Last Fare");
   // Scratch cards aren't part of the story.
   await expect(page.locator("#print-root")).not.toContainText("Flashback?");

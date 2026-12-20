@@ -32,7 +32,7 @@ import {
   importDrafts,
   loadBoard,
   me,
-  newActBreak,
+  newDivider,
   newDraft,
   newScratchCard,
   newTimelineCard,
@@ -187,7 +187,7 @@ describe("creating", () => {
 
   it("sections go before the selected scene and keep their default name", () => {
     selectOnly("b");
-    const id = newActBreak();
+    const id = newDivider();
     expect(order()).toEqual(["a", id, "b"]);
     expect(editing.value).toMatchObject({ id, selectAll: true });
     stopEditing();
@@ -196,7 +196,7 @@ describe("creating", () => {
 
   it("a section goes where asked, whatever is selected", () => {
     selectOnly("b");
-    const id = newActBreak(0);
+    const id = newDivider(0);
     expect(order()).toEqual([id, "a", "b"]);
   });
 });

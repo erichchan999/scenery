@@ -6,9 +6,9 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { board, currentDraft, scriptSel } from "../store";
-import { caretAt, clampSel, isCollapsed, ordered, type Pos } from "../script";
+import { isCollapsed, ordered, type Pos } from "../script";
 import { findIn, firstFrom, type Found } from "../find";
-import { scriptEditor } from "../scriptHandle";
+import { lastSel, scriptEditor } from "../scriptHandle";
 import { afterLayout, refreshMargins } from "./margins";
 import type { ScriptEditor } from "../scriptEditor";
 
@@ -45,7 +45,7 @@ export function closeFind(select = true) {
   const ed = scriptEditor;
   if (!ed || !select) return;
   if (f) ed.select({ anchor: { line: f.line, offset: f.from }, focus: { line: f.line, offset: f.to } });
-  else ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
+  else ed.select(lastSel());
 }
 
 const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : null;

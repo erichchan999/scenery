@@ -167,16 +167,16 @@ test.describe("in the timeline", () => {
     expect((await order(page)).slice(-3)).toEqual(["c12", "c2", "c3"]);
   });
 
-  test("drag an act break to a new place", async ({ app: page }) => {
-    const label = page.locator(".act-label").getByText("Act II", { exact: true });
+  test("drag a divider to a new place", async ({ app: page }) => {
+    const label = page.locator(".divider-label").getByText("Act II", { exact: true });
     const to = await half(card(page, "c3"), "left");
     await press(page, await center(label));
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await expect(page.locator('[data-divider-id="d4"]')).toBeHidden();
     await page.mouse.up();
-    const next = page.locator('.act:has(.act-label:text-is("Act II")) + .slot .card');
+    const next = page.locator('.divider:has(.divider-label:text-is("Act II")) + .slot .card');
     await expect(next).toHaveAttribute("data-card-id", "c3");
-    await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III"]);
+    await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III"]);
   });
 
   test("a tiny drag on a selected card doesn't start editing", async ({ app: page }) => {
@@ -232,14 +232,14 @@ test.describe("between the two", () => {
     await expect(card(page, "c3").locator(".num")).toHaveText("2");
   });
 
-  test("act breaks can't go in the scratch area", async ({ app: page }) => {
-    const label = page.locator(".act-label").getByText("Act II", { exact: true });
+  test("dividers can't go in the scratch area", async ({ app: page }) => {
+    const label = page.locator(".divider-label").getByText("Act II", { exact: true });
     await press(page, await center(label));
     const spot = await emptyScratchSpot(page);
     await page.mouse.move(spot.x, spot.y, { steps: 8 });
     await expect(page.locator(".drag-layer.invalid")).toHaveCount(1);
     await page.mouse.up();
-    await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III"]);
+    await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III"]);
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
   });
 

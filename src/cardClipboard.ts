@@ -1,6 +1,7 @@
-// Ctrl+C, Ctrl+X and Ctrl+V on the board (the Cards tab: the Script tab's editor has its own). Uses the browser's own copy, cut
-// and paste events, so it works with the system clipboard (between boards,
-// and to and from other programs) without asking for permission.
+// Ctrl+C, Ctrl+X and Ctrl+V on the board (the Cards tab: the Script tab's
+// editor has its own). Uses the browser's own copy, cut and paste events,
+// so it works with the system clipboard (between boards, and to and from
+// other programs) without asking for permission.
 //
 // Where a paste goes:
 //   1. pointer over the scratch area: there, centred on the pointer;
@@ -8,10 +9,10 @@
 //   3. else pointer over the timeline: at its end;
 //   4. else copies of scratch cards go just beside the originals, and
 //      anything else at the end of the timeline.
-// Act breaks only ever go into the timeline.
+// Dividers only ever go into the timeline.
 
 import { toWorld } from "./geometry";
-import { CLIP_TYPE, clipToText, copyItems, parseClip, serializeClip, textToClip, type ClipItem } from "./clip";
+import { CLIP_TYPE, clipToText, copyItems, parseClip, serializeClip, textToClip, type ClipItem } from "./cardClip";
 import { afterSelectedInTimeline, board, camera, deleteSelection, pasteItems, selection, tab, type PasteTarget } from "./store";
 import { screen } from "./files";
 import { dialogOpen } from "./dialogs";

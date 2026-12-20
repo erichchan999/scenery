@@ -6,16 +6,11 @@ import { board, currentDraft, deleteDraft, draftId, newDraft, renameDraft, showD
 import { draftIndex } from "../drafts";
 import { compareOpen, renameDraftOpen } from "../dialogs";
 import { importDraft } from "../importDraftFile";
+import { keep } from "../dom";
 import { Modal } from "./Modal";
-import { shortWhen } from "./Comments";
-
-const keep = (e: MouseEvent) => e.preventDefault();
-
-/** When a draft was made, if it's known: "Dec 20". */
-function made(iso: string) {
-  const t = new Date(iso);
-  return iso && !Number.isNaN(t.getTime()) ? shortWhen(t) : "";
-}
+import { Menu, MenuAction, MenuCheck, MenuHeading } from "./Menu";
+import { LockIcon } from "./icons";
+import { shortWhen } from "./When";
 
 /** Delete the draft being worked on, if that's what's meant; the last one can't go. */
 export function deleteCurrentDraft() {
@@ -38,115 +33,48 @@ export function DraftSwitcher() {
   const d = currentDraft(b);
   void draftId.value;
   const i = draftIndex(b, d.id);
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      setOpen(false);
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", esc, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
-
-  const run = (fn: () => unknown) => () => {
-    setOpen(false);
-    void fn();
-  };
   const last = b.drafts.length - 1;
   return (
-    <div class="draft-switcher" ref={root}>
-      <button type="button" class="draft-step" aria-label="Previous draft" title={i > 0 ? `Back to ${b.drafts[i - 1].name}` : "This is the first draft"} disabled={i <= 0} onMouseDown={keep} onClick={() => stepDraft(-1)}>
-        ‹
-      </button>
-      <button type="button" class="draft-name" aria-haspopup="menu" aria-expanded={open} title="Drafts" onMouseDown={keep} onClick={() => setOpen(!open)}>
-        {d.locked && <LockIcon />}
-        <span class="draft-label">{d.name}</span>
-        <span class="draft-caret" aria-hidden="true">
-          ▾
-        </span>
-      </button>
-      <button type="button" class="draft-step" aria-label="Next draft" title={i < last ? `On to ${b.drafts[i + 1].name}` : "This is the newest draft"} disabled={i >= last} onMouseDown={keep} onClick={() => stepDraft(1)}>
-        ›
-      </button>
-      {open && (
-        <div class="menu draft-menu" role="menu">
-          <div class="menu-heading" aria-hidden="true">
-            Drafts
-          </div>
-          {b.drafts.map((x) => (
-            <button type="button" role="menuitemradio" aria-checked={x.id === d.id} key={x.id} onMouseDown={keep} onClick={run(() => showDraft(x.id))}>
-              <span>
-                <span class="check" aria-hidden="true">
-                  {x.id === d.id ? "✓" : ""}
-                </span>
-                {x.name}
-                {x.locked && <LockIcon />}
-              </span>
-              <kbd>{made(x.made)}</kbd>
-            </button>
-          ))}
-          <hr />
-          <button type="button" role="menuitem" onMouseDown={keep} onClick={run(newDraft)} title={`A copy of ${d.name}, with its notes and open comments`}>
-            <span>New draft</span>
+    <Menu
+      class="draft-switcher"
+      menuClass="draft-menu"
+      button={(opener) => (
+        <>
+          <button type="button" class="draft-step" aria-label="Previous draft" title={i > 0 ? `Back to ${b.drafts[i - 1].name}` : "This is the first draft"} disabled={i <= 0} onMouseDown={keep} onClick={() => stepDraft(-1)}>
+            ‹
           </button>
-          <button type="button" role="menuitem" onClick={run(importDraft)} title="Drafts from another copy of this project: one that's the same as a draft here brings only its new notes and comments">
-            <span>Import draft…</span>
-          </button>
-          <button type="button" role="menuitem" onClick={run(() => (renameDraftOpen.value = true))}>
-            <span>Rename draft…</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={b.drafts.length <= 1}
-            title="Two drafts side by side, scene by scene"
-            onClick={run(() => compareDrafts(b.drafts, i))}
-          >
-            <span>Compare drafts…</span>
-          </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={!!d.locked}
-            title={d.locked ? "Let its script, title page and notes be changed again" : "Keep its script, title page and notes as they are: it can still be commented on"}
-            onMouseDown={keep}
-            onClick={run(toggleLock)}
-          >
-            <span>
-              <span class="check" aria-hidden="true">
-                {d.locked ? "✓" : ""}
-              </span>
-              Lock draft
+          <button type="button" class="draft-name" title="Drafts" {...opener}>
+            {d.locked && <LockIcon />}
+            <span class="draft-label">{d.name}</span>
+            <span class="draft-caret" aria-hidden="true">
+              ▾
             </span>
           </button>
-          <button type="button" role="menuitem" disabled={b.drafts.length <= 1} onClick={run(deleteCurrentDraft)}>
-            <span>Delete draft…</span>
+          <button type="button" class="draft-step" aria-label="Next draft" title={i < last ? `On to ${b.drafts[i + 1].name}` : "This is the newest draft"} disabled={i >= last} onMouseDown={keep} onClick={() => stepDraft(1)}>
+            ›
           </button>
-        </div>
+        </>
       )}
-    </div>
-  );
-}
-
-/** A padlock: the draft is locked. */
-export function LockIcon() {
-  return (
-    <svg class="lock-icon" viewBox="0 0 16 16" width="13" height="13" aria-label="Locked" role="img">
-      <title>Locked: only comments can be added</title>
-      <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.6" />
-    </svg>
+    >
+      <MenuHeading>Drafts</MenuHeading>
+      {b.drafts.map((x) => (
+        <MenuCheck radio key={x.id} label={x.name} on={x.id === d.id} keys={shortWhen(x.made)} run={() => showDraft(x.id)}>
+          {x.locked && <LockIcon />}
+        </MenuCheck>
+      ))}
+      <hr />
+      <MenuAction label="New draft" title={`A copy of ${d.name}, with its notes and open comments`} run={newDraft} />
+      <MenuAction label="Import draft…" title="Drafts from another copy of this project: one that's the same as a draft here brings only its new notes and comments" run={importDraft} />
+      <MenuAction label="Rename draft…" run={() => (renameDraftOpen.value = true)} />
+      <MenuAction label="Compare drafts…" title="Two drafts side by side, scene by scene" disabled={b.drafts.length <= 1} run={() => compareDrafts(b.drafts, i)} />
+      <MenuCheck
+        label="Lock draft"
+        on={!!d.locked}
+        title={d.locked ? "Let its script, title page and notes be changed again" : "Keep its script, title page and notes as they are: it can still be commented on"}
+        run={toggleLock}
+      />
+      <MenuAction label="Delete draft…" disabled={b.drafts.length <= 1} run={deleteCurrentDraft} />
+    </Menu>
   );
 }
 

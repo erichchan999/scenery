@@ -2,20 +2,19 @@
 // tab's own menu at its start (printing the beat sheet), then Add Section;
 // the timeline's zoom and the tab's help at its end.
 
-import { TabMenu } from "./TabMenu";
-import { MenuAction } from "./Comments";
+import { MenuAction, TabMenu } from "./Menu";
 import { HelpButton } from "./HelpDialog";
 import { printBeatSheet } from "../print";
-import { newActBreak } from "../store";
+import { newDivider } from "../store";
 import { TimelineZoom } from "./Timeline";
 
 export function CardsToolbar() {
   return (
     <div class="cards-toolbar">
       <TabMenu label="Cards" title="Print the beat sheet">
-        {(close) => <MenuAction label="Print beat sheet…" keys="Ctrl+P" run={printBeatSheet} close={close} />}
+        <MenuAction label="Print beat sheet…" keys="Ctrl+P" run={printBeatSheet} />
       </TabMenu>
-      <button type="button" class="toolbar-action" title="A section before the scene selected (or at the end)" onClick={() => newActBreak()}>
+      <button type="button" class="toolbar-action" title="A section before the scene selected (or at the end)" onClick={() => newDivider()}>
         Add Section
       </button>
       <TimelineZoom />

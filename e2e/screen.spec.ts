@@ -11,7 +11,7 @@ async function emptyScratchSpot(page: Page) {
 
 test("timeline shows numbered scenes under act dividers", async ({ app: page }) => {
   await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 12 }, (_, i) => String(i + 1)));
-  await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III"]);
+  await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III"]);
   // Just the names: no count, no hints, no undo buttons, one action button.
   await expect(page.locator(".timeline .pane-label")).toHaveText("Timeline");
   await expect(page.locator(".scratch .pane-label")).toHaveText("Scratch");
@@ -192,7 +192,7 @@ test("zoom buttons step and reset", async ({ app: page }) => {
 
 test("Ctrl+wheel over the timeline zooms its cards, keeping the scene under the pointer where it was", async ({ app: page }) => {
   const scene = '.timeline [data-card-id="c6"]';
-  const section = await box(page, '[data-divider-id="d4"] .act-label');
+  const section = await box(page, '[data-divider-id="d4"] .divider-label');
   const a = await box(page, scene);
   const at = { x: a.x + a.width / 2, y: a.y + a.height * 0.75 };
   await page.mouse.move(at.x, at.y);
@@ -210,7 +210,7 @@ test("Ctrl+wheel over the timeline zooms its cards, keeping the scene under the 
   // The same spot on the same scene is still under the pointer.
   expect(Math.abs(b.y + b.height * 0.75 - at.y)).toBeLessThan(1.5);
   // Section names keep their size; the scratch area and the page don't zoom.
-  expect((await box(page, '[data-divider-id="d4"] .act-label')).height).toBeCloseTo(section.height, 0);
+  expect((await box(page, '[data-divider-id="d4"] .divider-label')).height).toBeCloseTo(section.height, 0);
   await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("100%");
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
 
@@ -356,10 +356,10 @@ test("Fit doesn't count a card grown while it's edited, and leaves a timeline wi
   // With only sections left, a timeline too short for them has no cards to shrink.
   await page.mouse.move(pane.x + pane.width / 2, pane.y + 40);
   await page.keyboard.press("Control+a");
-  for (const label of await page.locator(".act-label").all()) await label.click({ modifiers: ["Shift"] });
+  for (const label of await page.locator(".divider-label").all()) await label.click({ modifiers: ["Shift"] });
   await page.keyboard.press("Delete");
   await expect(page.locator(".timeline .slot")).toHaveCount(0);
-  await expect(page.locator(".act")).toHaveCount(3);
+  await expect(page.locator(".divider")).toHaveCount(3);
   await page.setViewportSize({ width: 1100, height: 520 });
   const bar = await box(page, ".splitbar");
   await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);

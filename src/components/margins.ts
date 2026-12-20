@@ -6,11 +6,11 @@
 // laying the cards out. See SCOPE.md, "Notes" and "Comments".
 
 import { batch } from "@preact/signals";
-import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isLocked, scriptSel, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
+import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isLocked, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
 import { isOnNothing, rangeAt } from "../anchors";
 import { isOpen } from "../drafts";
-import { caretAt, clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
-import { scriptEditor } from "../scriptHandle";
+import { clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
+import { lastSel, scriptEditor } from "../scriptHandle";
 import { notice } from "../files";
 import type { ScriptEditor } from "../scriptEditor";
 
@@ -35,16 +35,10 @@ export function marginsShowing(): { notes: boolean; comments: boolean } {
 
 // ---------- Starting one ----------
 
-/** Back to the script, the caret (or selection) somewhere in it. */
-export function backToScript(sel: Sel) {
-  const ed = scriptEditor;
-  if (ed) ed.select(clampSel(ed.lines, sel), false);
-}
-
 /** The selection in the script as it is this moment (the browser says it's changed a moment later). */
 function selectionNow(): Sel {
   const d = currentDraft();
-  return clampSel(d.script, scriptEditor?.selection() ?? scriptSel.peek() ?? caretAt(0, 0));
+  return clampSel(d.script, scriptEditor?.selection() ?? lastSel());
 }
 
 /** How many comments and notes have been started: each one's number. */

@@ -4,7 +4,7 @@ import { test, expect, box, firstLines, timelineEndSpot } from "./fixtures";
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const C1 = "INT. TAXI - NIGHT\nRuth drives the empty city, listening to her late husband's voice notes.";
 const editingCard = (page: Page) => page.locator(".card.editing");
-const actLabels = (page: Page) => page.locator(".act-label");
+const actLabels = (page: Page) => page.locator(".divider-label");
 
 /** Bottom right of the scratch area: empty in the sample board. */
 async function emptyScratchSpot(page: Page) {
@@ -289,18 +289,18 @@ test.describe("selection actions", () => {
   });
 });
 
-test.describe("sections (act breaks)", () => {
+test.describe("sections (dividers)", () => {
   test("add before the selected scene, rename, delete, undo", async ({ app: page }) => {
     await card(page, "c6").click();
     await page.getByRole("button", { name: "Add Section" }).click();
-    const input = page.locator(".act-input");
+    const input = page.locator(".divider-input");
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("New section");
     await page.keyboard.type("Midpoint"); // replaces the selected "New section"
     await page.keyboard.press("Enter");
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Midpoint", "Act III"]);
     // It sits right before scene 6.
-    const next = page.locator('.act:has(.act-label:text-is("Midpoint")) + .slot .card');
+    const next = page.locator('.divider:has(.divider-label:text-is("Midpoint")) + .slot .card');
     await expect(next).toHaveAttribute("data-card-id", "c6");
 
     await actLabels(page).filter({ hasText: "Act III" }).dblclick();
@@ -316,12 +316,12 @@ test.describe("sections (act breaks)", () => {
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Midpoint", "Finale"]);
   });
   test("a section named with nothing but spaces shows as untitled, still there to click", async ({ app: page }) => {
-    await page.locator('.act-label:text-is("Act II")').dblclick();
+    await page.locator('.divider-label:text-is("Act II")').dblclick();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
     await expect(actLabels(page)).toHaveText(["Act I", "Untitled section", "Act III"]);
     await actLabels(page).filter({ hasText: "Untitled section" }).click();
-    await expect(page.locator(".act.selected")).toHaveCount(1);
+    await expect(page.locator(".divider.selected")).toHaveCount(1);
   });
 });

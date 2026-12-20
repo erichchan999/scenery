@@ -169,7 +169,7 @@ export interface Draft {
 export interface Board {
   title: string;
   cards: Record<CardId, Card>;
-  /** Story order: scenes and act dividers. */
+  /** Story order: scenes, and the dividers between them (sections, on screen: an act, a sequence...). */
   timeline: TimelineItem[];
   /** Cards loose in the scratch area, by top-left corner in world units. */
   scratch: Record<CardId, Point>;
@@ -195,11 +195,11 @@ export const TIMELINE_GAP = 10;
 /** What an empty board title, or a card with nothing written on it, shows as. */
 export const UNTITLED = "Untitled";
 
-/** What an act break with no name shows as. */
-export const UNTITLED_SECTION = "Untitled section";
+/** What a divider with no name shows as. */
+export const UNTITLED_DIVIDER = "Untitled section";
 
-/** An act break's name as shown: one that's only spaces would be a blank, hard to find and click. */
-export const sectionName = (label: string) => (label.trim() ? label : UNTITLED_SECTION);
+/** A divider's name as shown: one that's only spaces would be a blank, hard to find and click. */
+export const dividerName = (label: string) => (label.trim() ? label : UNTITLED_DIVIDER);
 
 /** Scene number (1..N) of each card in the timeline, counting straight through the acts. */
 export function sceneNumbers(timeline: TimelineItem[]): Map<CardId, number> {

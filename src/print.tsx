@@ -6,7 +6,7 @@
 // It's drawn synchronously, so printing from the browser's own menu works too.
 
 import { render } from "preact";
-import { UNTITLED, sceneNumbers, sectionName, type Board, type Draft, type Tab } from "./model";
+import { UNTITLED, dividerName, sceneNumbers, type Board, type Draft, type Tab } from "./model";
 import { board, currentDraft, showTitlePage, tab } from "./store";
 import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
@@ -87,8 +87,8 @@ function BeatSheet({ board: b }: { board: Board }) {
           {b.timeline.map((item) => {
             if (item.type === "divider") {
               return (
-                <tr class="beats-act" key={item.id}>
-                  <td colSpan={3}>{sectionName(item.label)}</td>
+                <tr class="beats-divider" key={item.id}>
+                  <td colSpan={3}>{dividerName(item.label)}</td>
                 </tr>
               );
             }

@@ -1,7 +1,7 @@
 // The file parts of the top bar (menu, title, file name, Auto save) and the banner
 // under it for anything that stops saving.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { board, renameBoard } from "../store";
 import {
   allowSaving,
@@ -26,73 +26,34 @@ import {
 } from "../files";
 import { titleEditing } from "../dialogs";
 import { composing } from "../dom";
+import { Menu, MenuAction, MenuHeading } from "./Menu";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
 const SAVE_AS_LABEL = downloadsOnly ? "Download a copy" : "Save As…";
 
 export function FileMenu() {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-
-  // Set up and taken down as the menu opens and closes, not a frame later: a dialog opened
-  // from it would otherwise lose its first Esc to this one.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      setOpen(false);
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", esc, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
-
-  const item = (label: string, keys: string, run: () => unknown, disabled = false) => (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={disabled}
-      onClick={() => {
-        setOpen(false);
-        void run();
-      }}
-    >
-      <span>{label}</span>
-      <kbd>{keys}</kbd>
-    </button>
-  );
-
   return (
-    <div class="file-menu" ref={root}>
-      <button type="button" class="file-menu-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        File
-      </button>
-      {open && (
-        <div class="menu" role="menu">
-          <div class="menu-heading" aria-hidden="true">
-            Project
-          </div>
-          {item("New project", "", newBoard)}
-          {item("Open project…", "Ctrl+O", openBoard)}
-          {downloadsOnly ? (
-            item("Download a copy", "Ctrl+S", saveNow)
-          ) : (
-            <>
-              {item("Save", "Ctrl+S", saveNow)}
-              {item("Save As…", "Ctrl+Shift+S", saveAs)}
-              {item("Revert to saved", "", loadFileVersion, !fileName.value || !changedSinceSave.value)}
-            </>
-          )}
-        </div>
+    <Menu
+      class="file-menu"
+      button={(opener) => (
+        <button type="button" class="file-menu-button" {...opener}>
+          File
+        </button>
       )}
-    </div>
+    >
+      <MenuHeading>Project</MenuHeading>
+      <MenuAction label="New project" run={newBoard} />
+      <MenuAction label="Open project…" keys="Ctrl+O" run={openBoard} />
+      {downloadsOnly ? (
+        <MenuAction label="Download a copy" keys="Ctrl+S" run={saveNow} />
+      ) : (
+        <>
+          <MenuAction label="Save" keys="Ctrl+S" run={saveNow} />
+          <MenuAction label="Save As…" keys="Ctrl+Shift+S" run={saveAs} />
+          <MenuAction label="Revert to saved" run={loadFileVersion} disabled={!fileName.value || !changedSinceSave.value} />
+        </>
+      )}
+    </Menu>
   );
 }
 

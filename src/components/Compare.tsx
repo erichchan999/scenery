@@ -9,20 +9,21 @@
 
 import type { JSX } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { board, scriptSel, tab } from "../store";
+import { board, tab } from "../store";
 import { compareOpen } from "../dialogs";
 import { compareDrafts, tally, type LineRow, type SceneRow, type Section } from "../compare";
-import { atLeft, caretAt, clampSel, spaceBefore, type ScriptLine } from "../script";
-import { copyFrom, copyLines } from "../scriptClip";
-import { scriptEditor } from "../scriptHandle";
+import { atLeft, spaceBefore, type ScriptLine } from "../script";
+import { copyFrom } from "../scriptClip";
+import { backToScript } from "../scriptHandle";
 import type { Draft } from "../model";
-import { CloseIcon, CompareIcon, CopyIcon } from "./icons";
+import { CloseIcon, CompareIcon } from "./icons";
+import { CopyScript } from "./Body";
+import { useEscape } from "./Menu";
 
 /** Back to the script, the caret where it was. */
 function close() {
   compareOpen.value = null;
-  const ed = scriptEditor;
-  if (ed && tab.peek() === "script") ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)), false);
+  if (tab.peek() === "script") backToScript();
 }
 
 /** Scenes the same, this many or more in a row, fold into one bar. */
@@ -37,27 +38,6 @@ function rowsOf(r: SceneRow): LineRow[] {
   if (r.kind === "added") return r.new!.lines.map((_, k) => ({ kind: "added", old: null, new: k }));
   if (r.kind === "removed") return r.old!.lines.map((_, k) => ({ kind: "removed", old: k, new: null }));
   return r.new!.lines.map((_, k) => ({ kind: "same", old: k, new: k }));
-}
-
-/** Copy a scene (from its button), elements and all. */
-function CopyScene({ s, label }: { s: Section; label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      class="compare-copy"
-      title="Copy this scene, to paste into the script"
-      aria-label={label}
-      onClick={() => {
-        if (!copyLines(s.lines)) return;
-        setDone(true);
-        setTimeout(() => setDone(false), 1500);
-      }}
-    >
-      <CopyIcon />
-      <span>{done ? "Copied" : "Copy"}</span>
-    </button>
-  );
 }
 
 const sceneName = (s: Section) => (s.number === 0 ? "Before the first scene" : `Scene ${s.number}`);
@@ -90,7 +70,13 @@ function SceneView({ r, index, base }: { r: SceneRow; index: number; base: Recor
               {s && (
                 <>
                   <span class="compare-name">{head[side]}</span>
-                  <CopyScene s={s} label={`Copy ${sceneName(s).toLowerCase()} of the ${side === "old" ? "older" : "newer"} draft`} />
+                  <CopyScript
+                    lines={s.lines}
+                    class="compare-copy"
+                    title="Copy this scene, to paste into the script"
+                    label={`Copy ${sceneName(s).toLowerCase()} of the ${side === "old" ? "older" : "newer"} draft`}
+                    idle="Copy"
+                  />
                 </>
               )}
             </div>
@@ -189,17 +175,8 @@ export function CompareDrafts() {
   const [at, setAt] = useState(-1);
   const panel = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      close();
-    };
-    window.addEventListener("keydown", esc, true);
-    panel.current?.focus({ preventScroll: true });
-    return () => window.removeEventListener("keydown", esc, true);
-  }, []);
+  useEscape(true, close);
+  useLayoutEffect(() => panel.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {
     setUnfolded(new Set());
     setAt(-1);

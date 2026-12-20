@@ -116,7 +116,7 @@ test.describe("selecting with a box in the timeline", () => {
     await expect.poll(() => selectedIds(page), { timeout: 5000 }).toEqual(["c11", "c12", "c6", "c7", "c8", "c9"]);
     expect(await timeline.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await page.mouse.up();
-    await expect(page.locator(".act.selected")).toHaveCount(0);
+    await expect(page.locator(".divider.selected")).toHaveCount(0);
   });
 
   test("a plain click on empty timeline space clears the selection; a double-click still adds a scene", async ({ app: page }) => {
@@ -138,11 +138,11 @@ test.describe("Ctrl+A", () => {
     expect(await selectedIds(page)).toEqual(["s1", "s2", "s3", "s4", "s5"]);
   });
 
-  test("over the timeline: selects every scene and act break", async ({ app: page }) => {
+  test("over the timeline: selects every scene and divider", async ({ app: page }) => {
     await page.mouse.move(700, 150);
     await page.keyboard.press("Control+a");
     await expect(page.locator(".timeline .card.selected")).toHaveCount(12);
-    await expect(page.locator(".act.selected")).toHaveCount(3);
+    await expect(page.locator(".divider.selected")).toHaveCount(3);
     await expect(page.locator(".scratch .card.selected")).toHaveCount(0);
     await expect(page.locator(".sel-count")).toHaveText("15 selected");
   });

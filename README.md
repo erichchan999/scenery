@@ -49,18 +49,23 @@ which is how Firefox and Safari look to the app.
 | `src/browserBoards.ts`, `src/idb.ts` | Projects kept in the browser (IndexedDB) |
 | `src/fileFormat.ts` | The `.scenery` file: writing and (forgivingly) reading it |
 | `src/summary.ts` | What a project holds, for the start screen ("17 cards · 34 pages") |
-| `src/clip.ts`, `src/clipboard.ts` | Copy, cut and paste of cards |
-| `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and act breaks, and where a drop lands |
+| `src/cardClip.ts`, `src/cardClipboard.ts` | Copy, cut and paste of cards: what's copied, and the browser's copy and paste on the board |
+| `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and dividers (the timeline's sections), and where a drop lands |
 | `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
 | `src/scriptEditor.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand |
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
-| `src/scriptExport.ts`, `src/exportScript.ts` | The script as Final Draft and Fountain files, and saving them |
-| `src/scriptImport.ts`, `src/importScript.ts` | Final Draft, Fountain and laid-out text read into the script, and picking or dropping the file |
+| `src/exportScript.ts`, `src/exportScriptFile.ts` | The script as Final Draft and Fountain files, and saving them |
+| `src/importScript.ts`, `src/importScriptFile.ts` | Final Draft, Fountain and laid-out text read into the script, and picking or dropping the file |
 | `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |
 | `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
 | `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
 | `src/components/` | The UI (Preact) |
+
+A module named `…File.ts` picks the file (or saves it) for the one of the
+same name without `File`, which only reads or writes what's in it:
+`importScript.ts` and `importScriptFile.ts`, `exportScript.ts` and
+`exportScriptFile.ts`, `importDraft.ts` and `importDraftFile.ts`.
 
 Built with Vite, TypeScript and Preact into a single self-contained
 `index.html`. The drag system is hand-written: one system for the scratch

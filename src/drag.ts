@@ -1,4 +1,4 @@
-// Dragging cards and act breaks: within the scratch area, within the
+// Dragging cards and dividers (sections): within the scratch area, within the
 // timeline, and between the two. One controller for all of it.
 //
 // While dragging, the originals stay where they are (dimmed) and a preview
@@ -15,7 +15,7 @@ import { board, camera, change, selection, timelineZoom } from "./store";
 
 /** How far the pointer must move before a press becomes a drag. */
 const THRESHOLD = 4;
-/** Size of an act break in the drag preview. */
+/** Size of a divider in the drag preview. */
 const DIVIDER_GHOST = { w: 150, h: 30 };
 /** Offset between cards in the stacked preview over the timeline. */
 const STACK_STEP = 6;
@@ -72,7 +72,7 @@ interface Session {
 let session: Session | null = null;
 let suppressClick = false;
 
-/** Call from a card's or act break's pointerdown; a drag starts if the pointer then moves. */
+/** Call from a card's or divider's pointerdown; a drag starts if the pointer then moves. */
 export function armDrag(e: PointerEvent, anchor: string, el: HTMLElement) {
   if (e.button !== 0 || session) return;
   const r = el.getBoundingClientRect();
@@ -205,9 +205,9 @@ function update(s: Session) {
 function insertionAt(p: Point) {
   const timeline = document.querySelector(".pane.timeline")!;
   const flow = timeline.querySelector(".flow")!.getBoundingClientRect();
-  const items = [...timeline.querySelectorAll(".flow > .slot, .flow > .act")].map((el) => ({
+  const items = [...timeline.querySelectorAll(".flow > .slot, .flow > .divider")].map((el) => ({
     rect: el.getBoundingClientRect(),
-    divider: el.classList.contains("act"),
+    divider: el.classList.contains("divider"),
   }));
   return timelineInsertion(items, p, flow);
 }
@@ -219,7 +219,7 @@ export const timelineIndexAt = (p: Point) => insertionAt(p).index;
 function stack(s: Session, ids: string[]): GhostItem[] {
   const b = board.value;
   const order = [s.anchor, ...ids.filter((id) => id !== s.anchor)].slice(0, STACK_MAX);
-  // Cards as big as the timeline draws them; act breaks, like its section names, at one size.
+  // Cards as big as the timeline draws them; dividers, like their names there, at one size.
   const look = (id: string) => (id in b.cards ? { size: TIMELINE_CARD, scale: timelineZoom.value } : { size: DIVIDER_GHOST, scale: 1 });
   const anchor = look(s.anchor);
   const x0 = s.pointer.x - s.grab.fx * anchor.size.w * anchor.scale;

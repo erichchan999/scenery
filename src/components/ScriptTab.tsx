@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { LOCKED, board, currentDraft, draftId, editScript, groups, isLocked, redo, scriptCaretRequest, scriptSel, scriptZoom, setTitlePageShown, showTitlePage, tab, undo } from "../store";
-import { ELEMENT, ELEMENTS, PAGE, caretAt, clampSel, isBlank, type ElementType } from "../script";
+import { ELEMENT, ELEMENTS, PAGE, isEmptyScript, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
-import { setScriptEditor } from "../scriptHandle";
-import { commentKey } from "../dom";
+import { lastSel, scriptEditor, setScriptEditor } from "../scriptHandle";
+import { commentKey, keep } from "../dom";
 import { CommentsMenu, SelectionActions } from "./Comments";
 import { NoteLines, NotesMenu } from "./Notes";
 import { SideMargin } from "./Margin";
@@ -16,26 +16,22 @@ import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
 import { ElementIcon } from "./ElementIcon";
 import { FindBar } from "./FindBar";
-import { TabMenu } from "./TabMenu";
-import { MenuAction, MenuCheck } from "./Comments";
+import { MenuAction, MenuCheck, TabMenu } from "./Menu";
 import { HelpButton } from "./HelpDialog";
 import { titlePageOpen } from "../dialogs";
 import { printScript } from "../print";
-import { exportScript } from "../exportScript";
-import { importScript, importScriptFile } from "../importScript";
+import { exportScript } from "../exportScriptFile";
+import { importScript, importScriptFile } from "../importScriptFile";
 import { titlePageText, TITLE_ROW } from "../titlePage";
-
-/** The editor on the Script tab, while it's showing. */
-let editor: ScriptEditor | null = null;
 
 /** Make the line with the caret (or the lines selected) an element: the toolbar's buttons. In some script in a comment or note, while it has the keyboard, there. */
 export function setElementAtCaret(type: ElementType) {
-  (snippetAt.peek()?.editor ?? editor)?.setElement(type);
+  (snippetAt.peek()?.editor ?? scriptEditor)?.setElement(type);
 }
 
 /** Ctrl+A on the Script tab, wherever the keyboard is: all of the script. */
 export function selectAllScript() {
-  editor?.selectAll();
+  scriptEditor?.selectAll();
 }
 
 /**
@@ -157,7 +153,7 @@ function keepCaretInSight(scroller: HTMLElement) {
 function usePageLayout(pages: Page[], sheet: { current: HTMLElement | null }, scroller: { current: HTMLElement | null }): Aside[] {
   const [asides, setAsides] = useState<Aside[]>([]);
   useLayoutEffect(() => {
-    const ed = editor;
+    const ed = scriptEditor;
     const origin = sheet.current;
     if (!ed || !origin) return;
     let height = -1;
@@ -217,15 +213,13 @@ export function ScriptTab() {
       refused: () => (notice.value = LOCKED),
     });
     ed.setLocked(isLocked(board.peek()));
-    editor = ed;
     setScriptEditor(ed);
     ed.render(currentDraft(board.peek()).script);
     // Side by side with the cards being worked in, it waits for a click.
-    if (tab.peek() === "script" && !onTabs()) ed.select(clampSel(ed.lines, scriptSel.peek() ?? caretAt(0, 0)));
+    if (tab.peek() === "script" && !onTabs()) ed.select(lastSel());
     return () => {
       ed.destroy();
-      if (editor === ed) {
-        editor = null;
+      if (scriptEditor === ed) {
         setScriptEditor(null);
         clearMarks();
       }
@@ -240,7 +234,8 @@ export function ScriptTab() {
   const mounted = useRef(false);
   useLayoutEffect(() => {
     if (!mounted.current) return void (mounted.current = true);
-    if (active && editor && document.activeElement !== editor.root && !onTabs()) editor.select(clampSel(editor.lines, scriptSel.peek() ?? caretAt(0, 0)), false);
+    const ed = scriptEditor;
+    if (active && ed && document.activeElement !== ed.root && !onTabs()) ed.select(lastSel(), false);
   }, [active, arrangement]);
 
   // Side by side, a page wider than its half shrinks to fit it, and follows the divider, never
@@ -260,12 +255,12 @@ export function ScriptTab() {
 
   // A draft locked or unlocked (or another one worked on): its text can be changed, or not.
   useLayoutEffect(() => {
-    editor?.setLocked(locked);
+    scriptEditor?.setLocked(locked);
   }, [locked]);
 
   // Undo, redo, another version of the file: draw it.
   useLayoutEffect(() => {
-    editor?.render(script);
+    scriptEditor?.render(script);
   }, [script]);
 
   // After an undo or redo, the caret goes back to where it was for that change. Only one made
@@ -273,10 +268,11 @@ export function ScriptTab() {
   const request = scriptCaretRequest.value;
   const handled = useRef(request);
   useLayoutEffect(() => {
-    if (!request || request === handled.current || !editor) return;
+    const ed = scriptEditor;
+    if (!request || request === handled.current || !ed) return;
     handled.current = request;
-    editor.render(currentDraft(board.peek()).script);
-    editor.select(clampSel(editor.lines, request.sel ?? scriptSel.peek() ?? caretAt(0, 0)));
+    ed.render(currentDraft(board.peek()).script);
+    ed.select(request.sel ?? lastSel());
   }, [request]);
 
   // Last, once the lines are drawn.
@@ -288,9 +284,10 @@ export function ScriptTab() {
 
   // A click on the page beside the text, or below it: the caret goes to the nearest place in it.
   const onSheetDown = (e: MouseEvent) => {
-    if (e.button !== 0 || !editor || editor.root.contains(e.target as Node)) return;
+    const ed = scriptEditor;
+    if (e.button !== 0 || !ed || ed.root.contains(e.target as Node)) return;
     e.preventDefault();
-    editor.selectNear(e.clientX, e.clientY);
+    ed.selectNear(e.clientX, e.clientY);
   };
 
   const onWheel = (e: WheelEvent) => {
@@ -319,32 +316,32 @@ export function ScriptTab() {
       <FindBar />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => (picker.peek()?.editor ?? completion.peek()?.editor)?.reposition()}>
         <div class="script-spread">
-        <div class="script-column">
-        {showTitlePage.value && <ScreenTitlePage zoom={zoom} />}
-        <div
-          ref={sheet}
-          class="script-sheet"
-          style={{ "--script-zoom": String(zoom), minHeight: `${count * PAGE_STEP - PAGE_GAP}em` }}
-          onMouseDown={onSheetDown}
-        >
-          <div class="screen-pages" aria-hidden="true">
-            {Array.from({ length: count }, (_, i) => (
-              <div key={i} class="screen-page" style={{ top: `${i * PAGE_STEP}em` }}>
-                {i > 0 && <span class="page-number">{i + 1}.</span>}
+          <div class="script-column">
+            {showTitlePage.value && <ScreenTitlePage zoom={zoom} />}
+            <div
+              ref={sheet}
+              class="script-sheet"
+              style={{ "--script-zoom": String(zoom), minHeight: `${count * PAGE_STEP - PAGE_GAP}em` }}
+              onMouseDown={onSheetDown}
+            >
+              <div class="screen-pages" aria-hidden="true">
+                {Array.from({ length: count }, (_, i) => (
+                  <div key={i} class="screen-page" style={{ top: `${i * PAGE_STEP}em` }}>
+                    {i > 0 && <span class="page-number">{i + 1}.</span>}
+                  </div>
+                ))}
+                {asides.map((a, i) => (
+                  <div key={i} class="page-aside" style={{ top: `${a.top}em`, left: `${ELEMENT.character.left}ch` }}>
+                    {a.text}
+                  </div>
+                ))}
               </div>
-            ))}
-            {asides.map((a, i) => (
-              <div key={i} class="page-aside" style={{ top: `${a.top}em`, left: `${ELEMENT.character.left}ch` }}>
-                {a.text}
-              </div>
-            ))}
+              <div ref={holder} class="script-holder" />
+            </div>
           </div>
-          <div ref={holder} class="script-holder" />
-        </div>
-        </div>
-        {(margins.notes || margins.comments) && <SideMargin />}
-        {margins.notes && <NoteLines />}
-        <SelectionActions />
+          {(margins.notes || margins.comments) && <SideMargin />}
+          {margins.notes && <NoteLines />}
+          <SelectionActions />
         </div>
       </div>
       <ElementPicker />
@@ -375,8 +372,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
             aria-label={ELEMENT[t].name}
             title={`${ELEMENT[t].name} (Ctrl+${i + 1})`}
             disabled={locked}
-            // Keep the keyboard in the script.
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={keep}
             onClick={() => setElementAtCaret(t)}
           >
             <ElementIcon type={t} />
@@ -390,7 +386,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
         <NotesMenu />
         <CommentsMenu />
         <span class="script-pages" title="US Letter, Courier 12pt">
-          {lines.every(isBlank) ? (
+          {isEmptyScript(lines) ? (
             "No pages yet"
           ) : (
             <>
@@ -420,18 +416,14 @@ function ScriptMenu() {
   const shown = showTitlePage.value;
   return (
     <TabMenu label="Script" title="Import, title page, print, export">
-      {(close) => (
-        <>
-          <MenuAction label="Import…" keys="" run={importScript} close={close} disabled={locked} />
-          <MenuAction label="Title page…" keys="" run={() => (titlePageOpen.value = true)} close={close} disabled={locked} />
-          <MenuCheck label="Show title page" on={shown} run={() => setTitlePageShown(!shown)} close={close} />
-          <hr />
-          <MenuAction label="Print…" keys="Ctrl+P" run={printScript} close={close} />
-          <MenuAction label="Export as Final Draft…" keys="" run={() => exportScript("fdx")} close={close} />
-          <MenuAction label="Export as Fountain…" keys="" run={() => exportScript("fountain")} close={close} />
-          <MenuAction label="Export as Word…" keys="" run={() => exportScript("docx")} close={close} />
-        </>
-      )}
+      <MenuAction label="Import…" run={importScript} disabled={locked} />
+      <MenuAction label="Title page…" run={() => (titlePageOpen.value = true)} disabled={locked} />
+      <MenuCheck label="Show title page" on={shown} run={() => setTitlePageShown(!shown)} />
+      <hr />
+      <MenuAction label="Print…" keys="Ctrl+P" run={printScript} />
+      <MenuAction label="Export as Final Draft…" run={() => exportScript("fdx")} />
+      <MenuAction label="Export as Fountain…" run={() => exportScript("fountain")} />
+      <MenuAction label="Export as Word…" run={() => exportScript("docx")} />
     </TabMenu>
   );
 }

@@ -64,14 +64,14 @@ test("Ctrl+X cuts: paste moves the card somewhere else", async ({ app: page }) =
   await expect(page.locator(".timeline .card")).toHaveCount(13);
 });
 
-test("several cards and an act break copy and paste together, in story order", async ({ app: page }) => {
-  await page.locator(".act-label").getByText("Act II", { exact: true }).click();
+test("several cards and a divider copy and paste together, in story order", async ({ app: page }) => {
+  await page.locator(".divider-label").getByText("Act II", { exact: true }).click();
   await card(page, "c5").click({ modifiers: ["Shift"] });
   await card(page, "c6").click({ modifiers: ["Shift"] });
   await page.keyboard.press("Control+c");
   await card(page, "c12").click();
   await page.keyboard.press("Control+v");
-  await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III", "Act II"]);
+  await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III", "Act II"]);
   const h = await firstLines(page);
   expect(h).toHaveLength(14);
   expect(h.slice(12)).toEqual(["EXT. MOTORWAY SERVICES - NIGHT", "INT. TAXI - NIGHT"]);

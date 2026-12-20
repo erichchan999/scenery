@@ -21,7 +21,7 @@ import {
 import { Timeline, fitTimeline } from "./Timeline";
 import { Scratch, fitScratch } from "./Scratch";
 import { SplitBar } from "./SplitBar";
-import { SelectionBar } from "./Toolbar";
+import { SelectionBar } from "./SelectionBar";
 import { DragLayer } from "./DragLayer";
 import { StartScreen } from "./StartScreen";
 import { AutoSaveToggle, BoardTitle, FileBanner, FileMenu, SaveStatus } from "./FileBar";
@@ -48,7 +48,7 @@ import { CardsToolbar } from "./CardsToolbar";
 import { ThemeToggle } from "./ThemeToggle";
 import { TitlePageDialog } from "./TitlePageDialog";
 import { openFind } from "./FindBar";
-import { commentKey, elementKey, isTextField, shortcutKey } from "../dom";
+import { commentKey, elementKey, historyKey, isTextField, shortcutKey } from "../dom";
 
 /** Rename the board to what's typed in its title field, if that's open. */
 function finishTitle() {
@@ -117,15 +117,26 @@ function onKeyDown(e: KeyboardEvent) {
   if (isTextField(e.target)) return; // text fields (and the script) have their own undo, Delete, Enter
   if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return; // pressing a focused button
 
-  if (tab.value === "script") return scriptKey(e);
+  // The history of the tab being worked in: the cards', or the draft's.
+  const history = historyKey(e);
+  if (history) {
+    e.preventDefault();
+    if (history === "undo") undo();
+    else redo();
+  } else if (e.key === "?") {
+    helpOpen.value = tab.value;
+  } else if (tab.value === "script") {
+    scriptKey(e);
+  } else {
+    cardsKey(e);
+  }
+}
 
-  if (mod && key === "z" && !e.shiftKey) {
-    e.preventDefault();
-    undo();
-  } else if (mod && (key === "y" || (key === "z" && e.shiftKey))) {
-    e.preventDefault();
-    redo();
-  } else if (mod && key === "d") {
+/** Keys on the Cards tab, with the keyboard on the board (or a button). */
+function cardsKey(e: KeyboardEvent) {
+  const mod = e.ctrlKey || e.metaKey;
+  const key = shortcutKey(e);
+  if (mod && key === "d") {
     duplicateSelection();
   } else if (mod && key === "a") {
     // Everything in the area under the pointer; with the pointer elsewhere, everything.
@@ -145,8 +156,6 @@ function onKeyDown(e: KeyboardEvent) {
       e.preventDefault();
       openAddMenu(at, area);
     }
-  } else if (e.key === "?") {
-    helpOpen.value = "cards";
   } else if (e.key === "Escape") {
     clearSelection();
   } else if (e.key === "Enter" && selection.value.size === 1) {
@@ -158,15 +167,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 /** Keys on the Script tab with the keyboard outside the script (on a button, say). */
 function scriptKey(e: KeyboardEvent) {
-  const mod = e.ctrlKey || e.metaKey;
-  const key = shortcutKey(e);
-  if (mod && key === "z" && !e.shiftKey) {
-    e.preventDefault();
-    undo();
-  } else if (mod && (key === "y" || (key === "z" && e.shiftKey))) {
-    e.preventDefault();
-    redo();
-  } else if (mod && key === "a") {
+  if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === "a") {
     e.preventDefault();
     selectAllScript();
   } else if (elementKey(e) !== null) {
@@ -175,8 +176,6 @@ function scriptKey(e: KeyboardEvent) {
   } else if (commentKey(e)) {
     e.preventDefault();
     startComposing(commentKey(e)!);
-  } else if (e.key === "?") {
-    helpOpen.value = "script";
   }
 }
 

@@ -3,7 +3,7 @@ import type { Board } from "./model";
 import { firstDraft } from "./drafts";
 import { SCRATCH_CARD } from "./model";
 import { CASCADE_STEP } from "./ops";
-import { clipToText, copyItems, parseClip, pasteIntoScratch, pasteIntoTimeline, serializeClip, textToClip, type ClipItem } from "./clip";
+import { clipToText, copyItems, parseClip, pasteIntoScratch, pasteIntoTimeline, serializeClip, textToClip, type ClipItem } from "./cardClip";
 
 const board = (): Board => ({
   title: "T",
@@ -57,11 +57,11 @@ describe("clipboard formats", () => {
     ]);
   });
 
-  it("plain text: a paragraph per card, act breaks as # lines", () => {
+  it("plain text: a paragraph per card, dividers as # lines", () => {
     expect(clipToText(items)).toBe("# Act I\n\nINT. A\nSum A\n\nINT. B\n\nIdea S\n");
   });
 
-  it("plain text pastes back as the same cards and act breaks (without colours)", () => {
+  it("plain text pastes back as the same cards and dividers (without colours)", () => {
     expect(textToClip(clipToText(items))).toEqual([
       { type: "divider", label: "Act I" },
       { type: "card", card: { text: "INT. A\nSum A", color: null } },
@@ -70,7 +70,7 @@ describe("clipboard formats", () => {
     ]);
   });
 
-  it("plain text keeps a card with blank lines in it as one card, and an unnamed act break", () => {
+  it("plain text keeps a card with blank lines in it as one card, and an unnamed divider", () => {
     const tricky: ClipItem[] = [
       { type: "divider", label: "" },
       { type: "card", card: { text: "INT. A\nOne\n\n  \nTwo\n", color: null } },
@@ -124,7 +124,7 @@ describe("pasteIntoScratch", () => {
     expect(twice.board.scratch[twice.created[0]]).toEqual({ x: 100 + 2 * CASCADE_STEP, y: 50 + 2 * CASCADE_STEP });
   });
 
-  it("fans out timeline cards and leaves act breaks out", () => {
+  it("fans out timeline cards and leaves dividers out", () => {
     const items: ClipItem[] = copyItems(board(), ["d1", "a", "b"]);
     const { board: b, created } = pasteIntoScratch(board(), items, { x: 500, y: 500 }, newId);
     expect(created).toHaveLength(2);

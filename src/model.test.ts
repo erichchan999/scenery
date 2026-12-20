@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNTITLED_SECTION, sceneNumbers, sectionName, type TimelineItem } from "./model";
+import { UNTITLED_DIVIDER, sceneNumbers, dividerName, type TimelineItem } from "./model";
 import { sampleBoard } from "./sample";
 
 describe("sceneNumbers", () => {
@@ -30,10 +30,10 @@ describe("sample board", () => {
   });
 });
 
-describe("sectionName", () => {
+describe("dividerName", () => {
   it("is the label, unless that's empty or only spaces", () => {
-    expect(sectionName("Act II")).toBe("Act II");
-    expect(sectionName("")).toBe(UNTITLED_SECTION);
-    expect(sectionName("   ")).toBe(UNTITLED_SECTION);
+    expect(dividerName("Act II")).toBe("Act II");
+    expect(dividerName("")).toBe(UNTITLED_DIVIDER);
+    expect(dividerName("   ")).toBe(UNTITLED_DIVIDER);
   });
 });

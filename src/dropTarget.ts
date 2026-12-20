@@ -18,7 +18,7 @@ export interface FlowItem {
 /**
  * Where a drop at `p` lands in the timeline: before item `index`
  * (items.length means at the end), and where to draw the marker.
- * Items are in story order. Each act break is a row of its own; cards
+ * Items are in story order. Each divider is a row of its own; cards
  * that share a top edge share a row.
  */
 export function timelineInsertion(items: FlowItem[], p: Point, flow: ScreenBox): { index: number; marker: Rect } {
@@ -53,7 +53,7 @@ export function timelineInsertion(items: FlowItem[], p: Point, flow: ScreenBox):
     const i = row.items[0];
     const r = items[i].rect;
     if (p.y < r.top + r.height / 2) {
-      // Before the act break: the end of the previous act.
+      // Before the divider: the end of the previous section.
       return { index: i, marker: i > 0 && !items[i - 1].divider ? after(i - 1) : line(r.top - GAP / 2) };
     }
     const next = items[i + 1];

@@ -4,6 +4,7 @@
 
 import { kvDeleteStrict, kvGetStrict, kvList, kvUpdate } from "./idb";
 import { summaryOf } from "./summary";
+import { randomId } from "./drafts";
 
 const PREFIX = "board:";
 const key = (id: string) => PREFIX + id;
@@ -68,9 +69,7 @@ export function writeKept(fields: KeptFields, expected: number | null): Promise<
   });
 }
 
-const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-
-export const createKept = (fields: Omit<KeptFields, "id">) => writeKept({ id: newId(), ...fields }, null);
+export const createKept = (fields: Omit<KeptFields, "id">) => writeKept({ id: randomId(""), ...fields }, null);
 
 export const readKept = (id: string) => kvGetStrict<Kept>(key(id));
 

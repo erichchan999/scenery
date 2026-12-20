@@ -6,7 +6,7 @@ import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Point } from "../model";
-import { board, newActBreak, newScratchCard, newTimelineCard } from "../store";
+import { board, newDivider, newScratchCard, newTimelineCard } from "../store";
 import { timelineIndexAt } from "../drag";
 import type { Area } from "../pointer";
 import { composing } from "../dom";
@@ -63,7 +63,7 @@ const ITEMS: Item[] = [
     icon: SECTION_ICON,
     also: ["act", "break", "divider", "chapter", "sequence"],
     areas: ["timeline"], // sections only go in the timeline
-    add: (t) => t.area === "timeline" && newActBreak(t.index),
+    add: (t) => t.area === "timeline" && newDivider(t.index),
   },
 ];
 

@@ -4,6 +4,7 @@
 // <html data-theme="…">.
 
 import { effect, signal } from "@preact/signals";
+import { recall, remember } from "./prefs";
 
 export type ThemeId = "dark" | "light";
 
@@ -13,15 +14,10 @@ const DEFAULT: ThemeId = "dark";
 const THEME_KEY = "scenery.theme";
 
 function readTheme(): ThemeId {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === "dark" || saved === "light") return saved;
-    // Sketch, a theme there used to be, was drawn on white.
-    if (saved === "sketch") return "light";
-    return DEFAULT;
-  } catch {
-    return DEFAULT; // no storage here: the default
-  }
+  const saved = recall(THEME_KEY);
+  if (saved === "dark" || saved === "light") return saved;
+  // Sketch, a theme there used to be, was drawn on white.
+  return saved === "sketch" ? "light" : DEFAULT;
 }
 
 export const theme = signal<ThemeId>(readTheme());
@@ -29,11 +25,7 @@ export const theme = signal<ThemeId>(readTheme());
 /** Switch theme, and remember it in this browser. */
 export function setTheme(id: ThemeId) {
   theme.value = id;
-  try {
-    localStorage.setItem(THEME_KEY, id);
-  } catch {
-    // Not remembered next time; it still applies now.
-  }
+  remember(THEME_KEY, id);
 }
 
 /** Night to day, or day to night. */

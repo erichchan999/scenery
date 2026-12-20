@@ -32,6 +32,9 @@ export function historyKey(e: KeyboardEvent): "undo" | "redo" | null {
   return key === "y" ? "redo" : null;
 }
 
+/** Keep the keyboard (and the selection) where it is when a button's pressed: its onMouseDown. */
+export const keep = (e: MouseEvent) => e.preventDefault();
+
 /** Whether a point in the window is over an element. */
 export function isOver(el: Element | null, p: Point | null) {
   if (!el || !p) return false;

@@ -26,10 +26,11 @@ import {
   type TitlePage,
 } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, clampScriptZoom, clampSideSplit, clampSplit, clampZoom } from "./geometry";
-import { clampPos, comparePos, readScript, type Pos, type Script, type ScriptLine } from "./script";
+import { clampPos, comparePos, readLines, readScript, type Pos, type Script, type ScriptLine } from "./script";
 import { FIRST_DRAFT, draftNumberName, firstDraft } from "./drafts";
 import { wholeElement } from "./anchors";
-import { cleanBody, readBody, readLines, textBody } from "./blocks";
+import { cleanBody, readBody, textBody } from "./blocks";
+import { isNumber, isObject, list, str } from "./read";
 import { APP_NAME } from "./appName";
 import { ONE_GROUP, readGroups, type Groups } from "./tabs";
 
@@ -240,9 +241,7 @@ export function serialize(board: Board, view: SavedView): string {
   return `${head},\n  "drafts": ${drafts},\n  "people": ${people},\n  "deleted": ${deleted},\n  "view": ${viewText}\n}\n`;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : "");
-const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const num = (v: unknown, fallback: number) => (isNumber(v) ? v : fallback);
 
 /**
  * A card as saved, in a file or a copy on the clipboard. Version 1 gave a
@@ -278,7 +277,7 @@ function uniqueId(raw: unknown, seen: Set<string>, fallback: string): string {
 
 /** A place as saved, [line, offset], kept inside the script. */
 function readPos(data: unknown, lines: Script): Pos {
-  const [line, offset] = Array.isArray(data) ? data : [];
+  const [line, offset] = list(data);
   return clampPos(lines, { line: Math.floor(num(line, 0)), offset: Math.floor(num(offset, 0)) });
 }
 
@@ -290,13 +289,13 @@ function readPos(data: unknown, lines: Script): Pos {
 function readSaid(o: Record<string, unknown>): Block[] {
   if (Array.isArray(o.body)) return readBody(o.body);
   const body = textBody(str(o.text).replace(/\r\n?/g, "\n"));
-  const lines: ScriptLine[] = Array.isArray(o.suggestion) ? readLines(o.suggestion) : [];
+  const lines: ScriptLine[] = readLines(o.suggestion);
   return cleanBody(lines.length ? [...body, { type: "script", lines }] : body);
 }
 
 function readReplies(data: unknown): Reply[] {
   const seen = new Set<string>();
-  return (Array.isArray(data) ? data : []).filter(isObject).map((r, i) => {
+  return list(data).filter(isObject).map((r, i) => {
     const at = str(r.at);
     return { id: uniqueId(r.id, seen, `r${i + 1}`), by: str(r.by), at, changed: str(r.changed) || at, body: readSaid(r) };
   });
@@ -312,7 +311,7 @@ function readRange(o: Record<string, unknown>, lines: Script): { from: Pos; to: 
 /** Notes as saved, each kept on its draft's script. */
 function readNotes(data: unknown, lines: Script): Note[] {
   const seen = new Set<string>();
-  return (Array.isArray(data) ? data : []).filter(isObject).map((n, i) => {
+  return list(data).filter(isObject).map((n, i) => {
     const at = str(n.at);
     const note: Note = {
       id: uniqueId(n.id, seen, `n${i + 1}`),
@@ -335,7 +334,7 @@ function readNotes(data: unknown, lines: Script): Note[] {
  */
 function readComments(data: unknown, lines: Script, notes: readonly Note[]): Comment[] {
   const seen = new Set<string>();
-  return (Array.isArray(data) ? data : []).filter(isObject).map((c, i) => {
+  return list(data).filter(isObject).map((c, i) => {
     const at = str(c.at);
     const status: CommentStatus = COMMENT_STATUSES.includes(c.status as CommentStatus) ? (c.status as CommentStatus) : c.status === "accepted" || c.status === "rejected" ? "resolved" : "open";
     const note = typeof c.note === "string" && notes.some((n) => n.id === c.note) ? c.note : null;
@@ -368,7 +367,7 @@ function readEdits(data: unknown): Record<string, number> {
  */
 function readDrafts(data: Record<string, unknown>): Draft[] {
   const seen = new Set<string>();
-  const drafts = (Array.isArray(data.drafts) ? data.drafts : []).filter(isObject).map((d, i): Draft => {
+  const drafts = list(data.drafts).filter(isObject).map((d, i): Draft => {
     const script = readScript(d.script);
     const notes = readNotes(d.notes, script);
     return {
@@ -427,7 +426,7 @@ export function parseBoardFile(text: string): BoardFile {
   // Each card in at most one place; unknown references dropped.
   const seen = new Set<string>();
   const timeline: TimelineItem[] = [];
-  for (const item of Array.isArray(data.timeline) ? data.timeline : []) {
+  for (const item of list(data.timeline)) {
     if (!isObject(item) || typeof item.id !== "string") continue;
     const id = safeId(item.id);
     if (seen.has(id)) continue;

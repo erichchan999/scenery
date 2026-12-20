@@ -11,7 +11,7 @@
 
 import { BOLD, CONTINUED, ELEMENT, ELEMENTS, ITALIC, PAGE, UNDERLINE, atLeft, continuedLines, isBlank, printed, runsOf, spaceBefore, trimMarked, type ElementType, type Script } from "./script";
 import { TITLE_ROW, titlePageText } from "./titlePage";
-import { withFront, type Front } from "./scriptExport";
+import { withFront, type Front } from "./exportScript";
 
 // ---------- Zip ----------
 

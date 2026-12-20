@@ -14,7 +14,7 @@ import {
   timelineIndex,
 } from "./ops";
 import { emptyBoard } from "./fileFormat";
-import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./clip";
+import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./cardClip";
 import {
   FIRST_DRAFT,
   addDeleted,
@@ -35,6 +35,7 @@ import {
 import { editBetween, flatOffset, mapAnchors, textBetween, type Edit } from "./anchors";
 import { cleanBody, sameBody } from "./blocks";
 import { applyImport } from "./importDraft";
+import { recall, recallJSON, remember } from "./prefs";
 
 /** The project's content, cards and script: what undo/redo and saving cover. */
 export const board = signal<Board>(emptyBoard(UNTITLED));
@@ -82,21 +83,12 @@ const GROUPS_KEY = "scenery.tabGroups";
 
 /** The tab and arrangement last used, in any project. */
 export function lastView(): { tab: Tab; groups: Groups } {
-  try {
-    const t: Tab = localStorage.getItem(TAB_KEY) === "script" ? "script" : "cards";
-    return { tab: t, groups: readGroups(JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "null")) };
-  } catch {
-    return { tab: "cards", groups: ONE_GROUP }; // no storage here (or nothing readable): the default
-  }
+  return { tab: recall(TAB_KEY) === "script" ? "script" : "cards", groups: readGroups(recallJSON(GROUPS_KEY)) };
 }
 
-function remember() {
-  try {
-    localStorage.setItem(TAB_KEY, tab.value);
-    localStorage.setItem(GROUPS_KEY, JSON.stringify(groups.value));
-  } catch {
-    // Not remembered next time; it still applies now.
-  }
+function rememberView() {
+  remember(TAB_KEY, tab.value);
+  remember(GROUPS_KEY, JSON.stringify(groups.value));
 }
 
 /** Work in a tab: show it in its group, and send the keys to it. Remembered as the last used. */
@@ -108,7 +100,7 @@ export function showTab(t: Tab) {
       syncHistory();
     });
   }
-  remember();
+  rememberView();
 }
 
 /** Arrange the tabs (a tab dragged somewhere, say), working in `t`. */
@@ -117,7 +109,7 @@ export function arrangeTabs(g: Groups, t: Tab = tab.value) {
     groups.value = g;
     showTab(t);
   });
-  remember();
+  rememberView();
 }
 
 /** Ctrl+\: the tabs side by side, or back in one group, showing the one being worked in. */
@@ -132,7 +124,7 @@ export interface EditTarget {
   id: string;
   /** Caret position to start at; end of the text if absent. */
   caret?: number;
-  /** Select the whole text on start (used when naming a new act break). */
+  /** Select the whole text on start (used when naming a new divider). */
   selectAll?: boolean;
 }
 /** The card or divider whose text is being edited. */
@@ -149,14 +141,11 @@ let person: string | null = null;
  */
 export function me(): string {
   if (person) return person;
-  try {
-    person = localStorage.getItem(PERSON_KEY);
-    if (!person) {
-      person = randomId("p_");
-      localStorage.setItem(PERSON_KEY, person);
-    }
-  } catch {
-    person = randomId("p_"); // no storage here: someone new each time the page opens
+  person = recall(PERSON_KEY);
+  if (!person) {
+    // Where there's no storage, someone new each time the page opens.
+    person = randomId("p_");
+    remember(PERSON_KEY, person);
   }
   return person;
 }
@@ -412,8 +401,8 @@ export function renameBoard(title: string) {
 /** Where the script's caret (and selection) is, as the Script tab last saw it; null before it's been there. */
 export const scriptSel = signal<Sel | null>(null);
 
-/** How long a pause in typing still counts as the same undo step. */
-const TYPING_PAUSE = 1500;
+/** How long a pause in typing still counts as the same undo step (in the script, and in some script in a comment or note). */
+export const TYPING_PAUSE = 1500;
 
 /** The script step that typing in one place carries on: its kind of typing, and when it last did. */
 let typing: { step: Step; key: string; time: number } | null = null;
@@ -632,11 +621,14 @@ export function addComment(on: CommentOn, body: readonly Block[]): string | null
   return id;
 }
 
+/** A comment, reply or note saying `said` instead, changed now; the same one if that's what it says. */
+const reworded = <T extends { body: readonly Block[]; changed: string }>(x: T, said: Block[]): T => (sameBody(x.body, said) ? x : { ...x, body: said, changed: now() });
+
 /** Change what a comment says (it can't say nothing). */
 export function editComment(id: string, body: readonly Block[]) {
   const said = cleanBody(body);
   if (said.length === 0) return;
-  changeDraftNotes((d) => updateComment(d, id, (c) => (sameBody(c.body, said) ? c : { ...c, body: said, changed: now() })));
+  changeDraftNotes((d) => updateComment(d, id, (c) => reworded(c, said)));
 }
 
 /** Resolve a comment, or reopen it. */
@@ -667,7 +659,7 @@ export function addReply(id: string, body: readonly Block[]) {
 export function editReply(id: string, rid: string, body: readonly Block[]) {
   const said = cleanBody(body);
   if (said.length === 0) return;
-  changeDraftNotes((d) => updateReply(d, id, rid, (r) => (sameBody(r.body, said) ? r : { ...r, body: said, changed: now() })));
+  changeDraftNotes((d) => updateReply(d, id, rid, (r) => reworded(r, said)));
 }
 
 export function deleteReply(id: string, rid: string) {
@@ -700,7 +692,7 @@ export function addNote(from: Pos, to: Pos, element: boolean, body: readonly Blo
 export function editNote(id: string, body: readonly Block[]) {
   const said = cleanBody(body);
   if (said.length === 0 || isLocked()) return;
-  changeDraftNotes((d) => updateNote(d, id, (n) => (sameBody(n.body, said) ? n : { ...n, body: said, changed: now() })));
+  changeDraftNotes((d) => updateNote(d, id, (n) => reworded(n, said)));
 }
 
 /** Delete a note, and the comments on it; remembered as deleted, so importing a draft doesn't bring them back. */
@@ -736,13 +728,9 @@ const SHOW_KEY = "scenery.margins.2";
 /** Kept from when Show resolved was on to begin with (and saved so with the rest): read for the rest. */
 const OLD_SHOW_KEY = "scenery.margins";
 function readShow(): Shown {
-  try {
-    const now = localStorage.getItem(SHOW_KEY);
-    const v = JSON.parse(now ?? localStorage.getItem(OLD_SHOW_KEY) ?? "null") as Partial<Record<keyof Shown, unknown>> | null;
-    return { comments: v?.comments !== false, resolved: now !== null && v?.resolved === true, notes: v?.notes !== false };
-  } catch {
-    return { comments: true, resolved: false, notes: true };
-  }
+  const now = recall(SHOW_KEY) !== null;
+  const v = recallJSON(now ? SHOW_KEY : OLD_SHOW_KEY) as Partial<Record<keyof Shown, unknown>> | null;
+  return { comments: v?.comments !== false, resolved: now && v?.resolved === true, notes: v?.notes !== false };
 }
 const shown = readShow();
 export const showComments = signal(shown.comments);
@@ -759,30 +747,15 @@ export function setShown(patch: Partial<Shown>) {
     const c = composer.value;
     if (c && ((c.kind === "comment" && !next.comments) || (c.kind === "note" && !next.notes))) composer.value = null;
   });
-  try {
-    localStorage.setItem(SHOW_KEY, JSON.stringify(next));
-  } catch {
-    // Not remembered next time; it still applies now.
-  }
+  remember(SHOW_KEY, JSON.stringify(next));
 }
 
 /** The Script tab shows the title page before page 1 (and prints and exports it): on to begin with; remembered in this browser. */
 const TITLE_PAGE_KEY = "scenery.titlePage";
-export const showTitlePage = signal(readTitlePageShown());
-function readTitlePageShown(): boolean {
-  try {
-    return localStorage.getItem(TITLE_PAGE_KEY) !== "hidden";
-  } catch {
-    return true;
-  }
-}
+export const showTitlePage = signal(recall(TITLE_PAGE_KEY) !== "hidden");
 export function setTitlePageShown(on: boolean) {
   showTitlePage.value = on;
-  try {
-    localStorage.setItem(TITLE_PAGE_KEY, on ? "shown" : "hidden");
-  } catch {
-    // Not remembered next time; it still applies now.
-  }
+  remember(TITLE_PAGE_KEY, on ? "shown" : "hidden");
 }
 
 /**
@@ -858,10 +831,10 @@ export function stopEditing() {
   closeGroup();
 }
 
+/** A new card's or divider's id, not one the board has. */
 function newId(kind: "card" | "divider") {
-  const prefix = kind === "card" ? "c_" : "d_";
   for (;;) {
-    const id = prefix + Math.random().toString(36).slice(2, 8);
+    const id = randomId(kind === "card" ? "c_" : "d_");
     if (!idTaken(board.value, id)) return id;
   }
 }
@@ -912,8 +885,8 @@ function beforeSelectedInTimeline(): number | null {
   return indexes.length ? Math.min(...indexes) : null;
 }
 
-/** New section (act break) at a timeline position; by default before the selected timeline item, or at the end. */
-export function newActBreak(index = beforeSelectedInTimeline() ?? board.value.timeline.length): string {
+/** A new divider (a section, on screen) at a timeline position; by default before the selected timeline item, or at the end. */
+export function newDivider(index = beforeSelectedInTimeline() ?? board.value.timeline.length): string {
   const id = newId("divider");
   createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { selectAll: true });
   return id;

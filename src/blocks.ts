@@ -3,14 +3,13 @@
 // on Spotify. See SCOPE.md, "Comments" and "Notes".
 
 import type { Block } from "./model";
-import { ELEMENTS, lineOf, linesToText, type ElementType, type ScriptLine } from "./script";
+import { isBlank, lineOf, linesToText, readLines } from "./script";
+import { isNumber, isObject, list, str } from "./read";
 
 export const textBlock = (text: string): Block => ({ type: "text", text });
 
 /** Just some text, as a body: nothing at all, if it's blank. */
 export const textBody = (text: string): Block[] => (text.trim() ? [textBlock(text)] : []);
-
-const blank = (l: ScriptLine) => l.text.trim() === "";
 
 /**
  * A body as it's kept: text trimmed, blank text and script with nothing
@@ -29,8 +28,8 @@ export function cleanBody(body: readonly Block[]): Block[] {
     } else if (b.type === "script") {
       let from = 0;
       let to = b.lines.length;
-      while (from < to && blank(b.lines[from])) from++;
-      while (to > from && blank(b.lines[to - 1])) to--;
+      while (from < to && isBlank(b.lines[from])) from++;
+      while (to > from && isBlank(b.lines[to - 1])) to--;
       if (from < to) out.push({ type: "script", lines: b.lines.slice(from, to).map((l) => lineOf(l.type, l.text, l.style)) });
     } else if (b.type === "spotify" && !b.url) {
       // A song not yet put in (its link still to paste): nothing.
@@ -93,31 +92,16 @@ export function spotifyLink(text: string): SpotifyLink | null {
 
 // ---------- Reading ----------
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : "");
-const size = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+const size = (v: unknown) => (isNumber(v) && v > 0 ? Math.round(v) : 0);
 
 /** Pictures the project keeps itself, as data: an address anywhere else could tell someone it was looked at. */
 const PICTURE = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/;
 export const isPictureData = (src: string) => PICTURE.test(src);
 
-/** Lines of script as saved, forgivingly. */
-export function readLines(data: unknown): ScriptLine[] {
-  if (!Array.isArray(data)) return [];
-  return data.filter(isObject).map((l) =>
-    lineOf(
-      ELEMENTS.includes(l.type as ElementType) ? (l.type as ElementType) : "action",
-      // One element is one line of text: a line break inside one would make two.
-      str(l.text).replace(/\r\n?|\n/g, " "),
-      typeof l.style === "string" && /^[0-7]*$/.test(l.style) ? l.style : undefined,
-    ),
-  );
-}
-
 /** A body as saved, forgivingly: whatever isn't a block it knows is left out. */
 export function readBody(data: unknown): Block[] {
   const out: Block[] = [];
-  for (const b of Array.isArray(data) ? data : []) {
+  for (const b of list(data)) {
     if (!isObject(b)) continue;
     if (b.type === "text") out.push(textBlock(str(b.text).replace(/\r\n?/g, "\n")));
     else if (b.type === "script") out.push({ type: "script", lines: readLines(b.lines) });

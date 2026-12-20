@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BOLD, ITALIC, UNDERLINE, allMarked, joinWithPrevious, lineOf, markText, readScript, replace, setElement, slice, splitLine, type ScriptLine } from "./script";
 import { paginate } from "./paginate";
-import { toFdx, toFountain } from "./scriptExport";
-import { parseFountain } from "./scriptImport";
+import { toFdx, toFountain } from "./exportScript";
+import { parseFountain } from "./importScript";
 import { crc32, toDocx } from "./docx";
 import { emptyTitlePage } from "./model";
 

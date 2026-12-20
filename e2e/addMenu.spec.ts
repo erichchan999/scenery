@@ -175,7 +175,7 @@ test("pressing the menu's own space leaves the search box focused, so Esc still 
   await expect(page.locator('[data-card-id="s1"]')).toHaveClass(/selected/);
 });
 
-test("over the timeline, Section adds an act break where the pointer is, its name ready to type", async ({ app: page }) => {
+test("over the timeline, Section adds a divider where the pointer is, its name ready to type", async ({ app: page }) => {
   // The gap between scenes 2 and 3.
   const c2 = await box(page, '[data-card-id="c2"]');
   const c3 = await box(page, '[data-card-id="c3"]');
@@ -188,9 +188,9 @@ test("over the timeline, Section adds an act break where the pointer is, its nam
   await page.keyboard.type("The Chase");
   await page.keyboard.press("Enter");
 
-  await expect(page.locator(".act-label")).toHaveText(["Act I", "The Chase", "Act II", "Act III"]);
+  await expect(page.locator(".divider-label")).toHaveText(["Act I", "The Chase", "Act II", "Act III"]);
   // Right before scene 3, which now starts the new section.
-  const next = page.locator('.act:has(.act-label:text-is("The Chase")) + .slot .card');
+  const next = page.locator('.divider:has(.divider-label:text-is("The Chase")) + .slot .card');
   await expect(next).toHaveAttribute("data-card-id", "c3");
   // Scene numbers carry on through the acts, unchanged.
   await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 12 }, (_, i) => String(i + 1)));
@@ -220,9 +220,9 @@ test("Ctrl+Z straight after adding a section takes it away", async ({ app: page 
   await page.keyboard.press("Tab");
   await page.keyboard.type("section");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".act-input")).toBeFocused();
+  await expect(page.locator(".divider-input")).toBeFocused();
   await page.keyboard.press("Control+z");
-  await expect(page.locator(".act-label")).toHaveText(["Act I", "Act II", "Act III"]);
-  await expect(page.locator(".act-input")).toHaveCount(0);
+  await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III"]);
+  await expect(page.locator(".divider-input")).toHaveCount(0);
   await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
 });

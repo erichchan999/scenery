@@ -8,7 +8,6 @@ import {
   firstDraft,
   hasEditsBeyond,
   insertDraft,
-  isDetached,
   mergeEdits,
   nextDraftName,
   notesByPlace,
@@ -20,6 +19,7 @@ import {
   withPerson,
 } from "./drafts";
 import { emptyBoard } from "./fileFormat";
+import { isOnNothing } from "./anchors";
 import { textBody } from "./blocks";
 import type { Board, Comment, Draft, Note, Reply } from "./model";
 
@@ -152,9 +152,9 @@ describe("comments", () => {
   });
 
   it("are on nothing, once their text is gone (not one on a note)", () => {
-    expect(isDetached(comment("k", { to: { line: 0, offset: 0 } }))).toBe(true);
-    expect(isDetached(comment("k"))).toBe(false);
-    expect(isDetached(comment("k", { note: "n_a", to: { line: 0, offset: 0 } }))).toBe(false);
+    expect(isOnNothing(comment("k", { to: { line: 0, offset: 0 } }))).toBe(true);
+    expect(isOnNothing(comment("k"))).toBe(false);
+    expect(isOnNothing(comment("k", { note: "n_a", to: { line: 0, offset: 0 } }))).toBe(false);
   });
 });
 

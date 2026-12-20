@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ImportError, decodeText, looksLaidOut, parseFdx, parseFountain, parseLaidOut, parseScriptFile } from "./scriptImport";
-import { toFdx, toFountain } from "./scriptExport";
+import { ImportError, decodeText, looksLaidOut, parseFdx, parseFountain, parseLaidOut, parseScriptFile } from "./importScript";
+import { toFdx, toFountain } from "./exportScript";
 import { ELEMENT, PAGE, atLeft, inParens, shown, type ElementType, type ScriptLine } from "./script";
 import { paginate } from "./paginate";
 import { sampleScript } from "./sample";

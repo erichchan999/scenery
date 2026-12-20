@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { App } from "./components/App";
 import { autoSave, notice, startUp } from "./files";
-import { installClipboard } from "./clipboard";
+import { installClipboard } from "./cardClipboard";
 import { APP_NAME } from "./appName";
 import { SCRATCH_CARD, TIMELINE_CARD, TIMELINE_GAP } from "./model";
 import { elementStyles } from "./script";

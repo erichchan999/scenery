@@ -10,7 +10,7 @@ import {
   stopEditing,
   timelineZoom,
 } from "../store";
-import { sceneNumbers, sectionName, type Point } from "../model";
+import { dividerName, sceneNumbers, type Point } from "../model";
 import { MIN_ZOOM, clamp, clampZoom, wheelPixels } from "../geometry";
 import { Marquee, boxRect, isBox, type Box } from "./Marquee";
 import { renameDivider } from "../ops";
@@ -25,7 +25,7 @@ let timelineEl: HTMLElement | null = null;
 function nearestItem(el: HTMLElement, p: Point): HTMLElement | null {
   let nearest: HTMLElement | null = null;
   let best = Infinity;
-  for (const item of el.querySelectorAll<HTMLElement>(".flow > .slot, .flow > .act")) {
+  for (const item of el.querySelectorAll<HTMLElement>(".flow > .slot, .flow > .divider")) {
     const r = item.getBoundingClientRect();
     const dx = Math.max(r.left - p.x, 0, p.x - r.right);
     const dy = Math.max(r.top - p.y, 0, p.y - r.bottom);
@@ -154,7 +154,7 @@ export function fitTimeline() {
 const emptyAt = (e: MouseEvent) => {
   // What's under the pointer, not e.target: pointer capture retargets clicks.
   const under = document.elementFromPoint(e.clientX, e.clientY);
-  return !!under?.closest(".pane.timeline") && !under.closest(".card, .act, button, textarea, input, .pane-head");
+  return !!under?.closest(".pane.timeline") && !under.closest(".card, .divider, button, textarea, input, .pane-head");
 };
 
 /** How far past the top or bottom edge, in pixels, gives the fastest scroll while drawing a box. */
@@ -164,10 +164,10 @@ const SCROLL_MAX = 20; // pixels per frame
 /** Timeline items a box (in window coordinates) touches: scenes by their card, sections by their label. */
 function itemsInBox(el: HTMLElement, r: ReturnType<typeof boxRect>): string[] {
   const hits: string[] = [];
-  for (const item of el.querySelectorAll<HTMLElement>(".flow > .slot, .flow > .act")) {
-    const isSection = item.classList.contains("act");
-    const face = isSection ? item.querySelector(".act-label, .act-input") : item;
-    const id = isSection ? item.dataset.dividerId : item.querySelector<HTMLElement>("[data-card-id]")?.dataset.cardId;
+  for (const item of el.querySelectorAll<HTMLElement>(".flow > .slot, .flow > .divider")) {
+    const isDivider = item.classList.contains("divider");
+    const face = isDivider ? item.querySelector(".divider-label, .divider-input") : item;
+    const id = isDivider ? item.dataset.dividerId : item.querySelector<HTMLElement>("[data-card-id]")?.dataset.cardId;
     if (!face || !id) continue;
     const b = face.getBoundingClientRect();
     if (b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) hits.push(id);
@@ -318,7 +318,7 @@ export function Timeline() {
       <div class="flow">
         {timeline.map((item) =>
           item.type === "divider" ? (
-            <ActBreak key={item.id} id={item.id} label={item.label} />
+            <DividerView key={item.id} id={item.id} label={item.label} />
           ) : (
             <div class="slot" key={item.id}>
               <CardView id={item.id} card={cards[item.id]} variant="timeline" number={numbers.get(item.id)} />
@@ -332,7 +332,7 @@ export function Timeline() {
   );
 }
 
-function ActBreak({ id, label }: { id: string; label: string }) {
+function DividerView({ id, label }: { id: string; label: string }) {
   const target = editing.value?.id === id ? editing.value : null;
   const selected = selection.value.has(id);
   const press = useSelectable(id, !!target, () => startEditing({ id }));
@@ -350,7 +350,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
   const dragged = draggingIds.value.has(id);
   return (
     <div
-      class={`act${selected ? " selected" : ""}${dragged ? " dragged" : ""}`}
+      class={`divider${selected ? " selected" : ""}${dragged ? " dragged" : ""}`}
       data-divider-id={id}
       {...press}
       onDblClick={() => !target && startEditing({ id })}
@@ -358,7 +358,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
       {target ? (
         <input
           ref={input}
-          class="act-input"
+          class="divider-input"
           value={label}
           aria-label="Section name"
           size={Math.max(8, label.length + 1)}
@@ -376,7 +376,7 @@ function ActBreak({ id, label }: { id: string; label: string }) {
           onBlur={() => editing.value?.id === id && stopEditing()}
         />
       ) : (
-        <span class="act-label">{sectionName(label)}</span>
+        <span class="divider-label">{dividerName(label)}</span>
       )}
     </div>
   );

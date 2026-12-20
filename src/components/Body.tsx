@@ -9,15 +9,15 @@ import type { Block } from "../model";
 import { caretAt, clampSel, type ElementType, type Script, type Sel } from "../script";
 import { ScriptEditor, completion, picker } from "../scriptEditor";
 import { copyFrom, copyLines, readClip } from "../scriptClip";
-import { spotifyLink, textBlock } from "../blocks";
+import { isEmptyBody, spotifyLink, textBlock } from "../blocks";
 import { pictureFiles, pictureFromFile } from "../pictures";
 import { notice } from "../files";
 import { pictureOpen } from "../dialogs";
+import { TYPING_PAUSE } from "../store";
+import { keep } from "../dom";
 import { CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
 import { Marked } from "./Marked";
-
-/** Keep the keyboard (and the selection) where it is when a button's pressed. */
-export const keep = (e: MouseEvent) => e.preventDefault();
+import { useEscape } from "./Menu";
 
 /**
  * The script in a comment or note that has the keyboard, and the element of
@@ -94,9 +94,6 @@ export function GrowingText({
   );
 }
 
-/** Typing that carries on in one place, within this long, is one undo step. */
-const TYPING_PAUSE = 1500;
-
 /**
  * A few lines of script to write, with the Script tab's own keys (Enter,
  * Tab, Ctrl+1…7, an element picked from the list) and its element buttons,
@@ -165,15 +162,29 @@ export function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: 
   return <div ref={holder} class="snippet" />;
 }
 
-/** Some script, as it would read on the page: copied (with the button, or Ctrl+C), it pastes into the script as script. */
-export function ScriptView({ lines }: { lines: Script }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** A button that copies some script, to paste into the script as script: it says it has, for a moment (and, with `idle`, what it does until then). */
+export function CopyScript({ lines, class: cls, title, label, idle }: { lines: Script; class: string; title: string; label: string; idle?: string }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
+  useLayoutEffect(() => () => clearTimeout(timer.current), []);
   const copy = () => {
     if (!copyLines(lines)) return;
     setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(false), 1500);
   };
+  const said = copied ? "Copied" : idle;
+  return (
+    <button type="button" class={cls} title={title} aria-label={label} onClick={copy}>
+      <CopyIcon />
+      {said && <span>{said}</span>}
+    </button>
+  );
+}
+
+/** Some script, as it would read on the page: copied (with the button, or Ctrl+C), it pastes into the script as script. */
+export function ScriptView({ lines }: { lines: Script }) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
     <div class="block-script">
       <div ref={ref} class="snippet read" onCopy={(e) => copyFrom(e, ref.current!, lines)}>
@@ -183,10 +194,7 @@ export function ScriptView({ lines }: { lines: Script }) {
           </div>
         ))}
       </div>
-      <button type="button" class="block-copy" title="Copy it, to paste into the script" aria-label="Copy the script" onClick={copy}>
-        <CopyIcon />
-        {copied && <span>Copied</span>}
-      </button>
+      <CopyScript lines={lines} class="block-copy" title="Copy it, to paste into the script" label="Copy the script" />
     </div>
   );
 }
@@ -218,6 +226,12 @@ export function SpotifyFrame({ url }: { url: string }) {
       referrerpolicy="no-referrer"
     />
   );
+}
+
+/** Under a comment or note that's on nothing any more: what it was on, if that's known (cut short). */
+export function OnNothing({ what, quote }: { what: string; quote: string }) {
+  const said = quote.length > 80 ? `${quote.slice(0, 79)}…` : quote;
+  return <p class="comment-gone">{quote ? `${what} is gone: “${said}”` : `${what} is gone.`}</p>;
 }
 
 /** What a comment, reply or note says. */
@@ -370,11 +384,12 @@ export function BodyEditor({
     for (let i = list.findIndex((x) => x.key === key) + step; i >= 0 && i < list.length; i += step) if (list[i].block.type === "text") return list[i];
     return undefined;
   };
-  const focusText = (key: number, at: "start" | "end") => {
+  /** Give the keyboard to text `key`, its caret `at` characters in (or at its end); `scroll`: scrolled to, if it's out of sight. */
+  const focusText = (key: number, at: number | "end", scroll = false) => {
     const el = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${key}"]`);
     if (!el) return;
-    el.focus({ preventScroll: false });
-    const p = at === "start" ? 0 : el.value.length;
+    el.focus({ preventScroll: !scroll });
+    const p = at === "end" ? el.value.length : Math.min(at, el.value.length);
     el.setSelectionRange(p, p);
   };
 
@@ -396,13 +411,13 @@ export function BodyEditor({
       const t = textNext(key, -1);
       if (t) {
         e.preventDefault();
-        focusText(t.key, "end");
+        focusText(t.key, "end", true);
       }
     } else if (plain && e.key === "ArrowDown" && collapsed && !el.value.slice(el.selectionEnd).includes("\n")) {
       const t = textNext(key, 1);
       if (t) {
         e.preventDefault();
-        focusText(t.key, "start");
+        focusText(t.key, 0, true);
       }
     } else if (plain && ((e.key === "Backspace" && atStart) || (e.key === "Delete" && atEnd))) {
       const embed = list[i + (e.key === "Backspace" ? -1 : 1)];
@@ -419,12 +434,7 @@ export function BodyEditor({
       const into = a?.key ?? key;
       remove(embed.key);
       where.current = { key: into, at };
-      requestAnimationFrame(() => {
-        const t = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${into}"]`);
-        if (!t) return;
-        t.focus({ preventScroll: true });
-        t.setSelectionRange(Math.min(at, t.value.length), Math.min(at, t.value.length));
-      });
+      requestAnimationFrame(() => focusText(into, at));
     } else if (armed !== null && e.key !== "Shift") setArmed(null);
   };
   const setBlock = (key: number, block: Block) => change((list) => list.map((x) => (x.key === key ? { key, block } : x)));
@@ -453,7 +463,7 @@ export function BodyEditor({
   const setSong = (key: number, url: string) => {
     setBlock(key, { type: "spotify", url });
     const next = textNext(key, 1);
-    if (next) requestAnimationFrame(() => focusText(next.key, "start"));
+    if (next) requestAnimationFrame(() => focusText(next.key, 0, true));
   };
 
   /** The song waiting for its link taken out (Esc): back to the text before it, where the song was. */
@@ -461,13 +471,7 @@ export function BodyEditor({
     const back = textNext(key, -1);
     const at = back?.block.type === "text" ? back.block.text.length : 0;
     remove(key);
-    if (!back) return;
-    requestAnimationFrame(() => {
-      const t = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${back.key}"]`);
-      if (!t) return;
-      t.focus({ preventScroll: true });
-      t.setSelectionRange(at, at);
-    });
+    if (back) requestAnimationFrame(() => focusText(back.key, at));
   };
 
   /** A link typed in a song waiting for one: if it's good, what's posted has the song. */
@@ -505,9 +509,7 @@ export function BodyEditor({
   // What's just been put in gets the keyboard (script, as it's drawn; text, here).
   useLayoutEffect(() => {
     if (fresh === null) return;
-    const el = root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-key="${fresh}"]`);
-    el?.focus({ preventScroll: true });
-    el?.setSelectionRange(0, 0);
+    focusText(fresh, 0);
     setFresh(null);
   }, [fresh]);
 
@@ -521,7 +523,7 @@ export function BodyEditor({
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
         const last = current.current[current.current.length - 1];
-        if (last) focusText(last.key, "end");
+        if (last) focusText(last.key, "end", true);
       }}
       onDragOver={(e) => {
         if (!hasFiles(e)) return;
@@ -619,6 +621,45 @@ export function BodyEditor({
 }
 
 /**
+ * What a comment, reply or note says, being written (or changed): `action`
+ * (or Ctrl+Enter) posts it, once it says something; Cancel (or Esc) doesn't.
+ */
+export function WriteBody({
+  initial = [],
+  label,
+  action,
+  post,
+  cancel,
+  startScript,
+}: {
+  initial?: readonly Block[];
+  label: string;
+  action: string;
+  post: (body: Block[]) => void;
+  cancel: () => void;
+  startScript?: () => Script | null;
+}) {
+  const [body, setBody] = useState<Block[]>(initial.slice());
+  const ready = !isEmptyBody(body);
+  const run = () => {
+    if (ready) post(body);
+  };
+  return (
+    <div class="comment-edit" onKeyDownCapture={postKeys(run, cancel)}>
+      <BodyEditor initial={initial} set={setBody} placeholder={label} label={label} focus startScript={startScript} />
+      <div class="comment-actions">
+        <button type="button" class="primary" disabled={!ready} title="Ctrl+Enter" onClick={run}>
+          {action}
+        </button>
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * A song put in, waiting for its link: a box to paste it in (pasted, it's
  * the player at once; typed, Enter or Add). Esc takes it out again.
  */
@@ -674,17 +715,7 @@ function SpotifyAsk({ add, close, typed }: { add: (url: string) => void; close: 
 /** A picture, as big as the window lets it be: Esc or a click puts it away. */
 export function PictureViewer() {
   const p = pictureOpen.value;
-  useLayoutEffect(() => {
-    if (!p) return;
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      pictureOpen.value = null;
-    };
-    window.addEventListener("keydown", esc, true);
-    return () => window.removeEventListener("keydown", esc, true);
-  }, [p]);
+  useEscape(p !== null, () => (pictureOpen.value = null));
   if (!p) return null;
   return (
     <div class="picture-viewer" role="dialog" aria-modal="true" aria-label={p.alt || "Picture"} onClick={() => (pictureOpen.value = null)}>

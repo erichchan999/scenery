@@ -43,6 +43,7 @@ import {
 import { titleEditing } from "./dialogs";
 import { APP_NAME } from "./appName";
 import { sameGroups } from "./tabs";
+import { recall, remember } from "./prefs";
 
 /** Autosave waits this long after the last change. */
 export const SAVE_DELAY = 800;
@@ -83,23 +84,11 @@ export const changedSinceSave = signal(false);
 const AUTO_SAVE_KEY = "scene-cards.autosave";
 
 /** Whether changes write themselves into the board's file. On unless turned off; remembered in this browser. */
-export const autoSave = signal(readAutoSave());
-
-function readAutoSave() {
-  try {
-    return localStorage.getItem(AUTO_SAVE_KEY) !== "off";
-  } catch {
-    return true; // no storage here: the default
-  }
-}
+export const autoSave = signal(recall(AUTO_SAVE_KEY) !== "off");
 
 export function setAutoSave(on: boolean) {
   autoSave.value = on;
-  try {
-    localStorage.setItem(AUTO_SAVE_KEY, on ? "on" : "off");
-  } catch {
-    // Not remembered next time; it still applies now.
-  }
+  remember(AUTO_SAVE_KEY, on ? "on" : "off");
 }
 
 export type ProblemKind = "conflict" | "unreadable" | "permission" | "missing" | "error";

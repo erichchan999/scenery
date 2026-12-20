@@ -1,4 +1,6 @@
-// Copy and paste: what goes on the clipboard, and putting it back on a board.
+// Copy and paste of cards: what goes on the clipboard, and putting it back on
+// a board. (cardClipboard.ts listens for the browser's copy and paste; the
+// script's lines have their own, scriptClip.ts.)
 //
 // Copies carry two formats: our own (cards with colour and layout, for
 // pasting into this or another board) and plain text (for pasting into
@@ -7,6 +9,7 @@
 import { SCRATCH_CARD, UNTITLED, type Board, type Card, type Point, type TimelineItem } from "./model";
 import { CASCADE_STEP, clampIndex, orderedDragIds, uniqueIds, type NewId } from "./ops";
 import { readCard } from "./fileFormat";
+import { isNumber, str } from "./read";
 
 /** Clipboard type for our own format. */
 export const CLIP_TYPE = "application/x-scenery";
@@ -17,7 +20,7 @@ export type ClipItem =
   | { type: "card"; card: Card; at?: Point }
   | { type: "divider"; label: string };
 
-/** The selected cards and act breaks, in story order (as a drag would place them). */
+/** The selected cards and dividers, in story order (as a drag would place them). */
 export function copyItems(b: Board, ids: Iterable<string>): ClipItem[] {
   return orderedDragIds(b, ids).flatMap((id): ClipItem[] => {
     if (id in b.cards) return [b.scratch[id] ? { type: "card", card: b.cards[id], at: b.scratch[id] } : { type: "card", card: b.cards[id] }];
@@ -40,19 +43,17 @@ export function parseClip(text: string): ClipItem[] | null {
   }
   const d = data as { format?: unknown; items?: unknown };
   if (d?.format !== CLIP_FORMAT || !Array.isArray(d.items)) return null;
-  const str = (v: unknown) => (typeof v === "string" ? v : "");
-  const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
   return d.items.flatMap((raw): ClipItem[] => {
     const i = raw as { type?: unknown; card?: Record<string, unknown>; at?: { x?: unknown; y?: unknown }; label?: unknown };
     if (i?.type === "divider") return [{ type: "divider", label: str(i.label) }];
     if (i?.type !== "card" || typeof i.card !== "object" || !i.card) return [];
     const card = readCard(i.card);
-    return [i.at && num(i.at.x) && num(i.at.y) ? { type: "card", card, at: { x: i.at.x as number, y: i.at.y as number } } : { type: "card", card }];
+    return [i.at && isNumber(i.at.x) && isNumber(i.at.y) ? { type: "card", card, at: { x: i.at.x, y: i.at.y } } : { type: "card", card }];
   });
 }
 
 /**
- * Plain text: one paragraph per card, act breaks as "# Act II". Readable
+ * Plain text: one paragraph per card, dividers as "# Act II". Readable
  * anywhere, and pastes back as the same cards.
  */
 export function clipToText(items: ClipItem[]): string {
@@ -72,7 +73,7 @@ export function textToClip(text: string): ClipItem[] {
     .filter(Boolean)
     .map((block): ClipItem => {
       const lines = block.split("\n").map((line) => line.trim());
-      // "# Act II" is an act break; a bare "#" is one without a name.
+      // "# Act II" is a divider; a bare "#" is one without a name.
       if (lines.length === 1 && /^#+(\s|$)/.test(lines[0])) return { type: "divider", label: lines[0].replace(/^#+\s*/, "") };
       return { type: "card", card: { text: lines.join("\n"), color: null } };
     });
@@ -96,7 +97,7 @@ export function pasteIntoTimeline(b: Board, items: ClipItem[], index: number, ne
 }
 
 /**
- * Paste the cards into the scratch area (act breaks can't go there).
+ * Paste the cards into the scratch area (dividers can't go there).
  * With `at`, the first card is centred there; without, scratch cards land
  * just below and right of where they were copied from. Copied scratch cards
  * keep their arrangement; others fan out. Never exactly on top of a card

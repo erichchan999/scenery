@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toFdx, toFountain } from "./scriptExport";
+import { toFdx, toFountain } from "./exportScript";
 import type { ElementType, ScriptLine } from "./script";
 import { emptyTitlePage } from "./model";
 

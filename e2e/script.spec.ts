@@ -6,7 +6,7 @@ import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
 import { firstDraft } from "../src/drafts";
 import { sampleBoard, sampleScript } from "../src/sample";
 import type { ElementType, ScriptLine } from "../src/script";
-import { toFdx, toFountain } from "../src/scriptExport";
+import { toFdx, toFountain } from "../src/exportScript";
 
 const editor = (page: Page) => page.locator(".script-text");
 const scriptTab = (page: Page) => page.getByRole("tab", { name: "Script" });

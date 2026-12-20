@@ -27,7 +27,7 @@ interface Props {
 export const colorStyle = (color: ColorName | null) => (color ? { "--c": `var(--${color})` } : undefined);
 
 /**
- * Pressing and clicking a card or act break. A press selects it (Shift:
+ * Pressing and clicking a card or divider. A press selects it (Shift:
  * adds or removes it) and can start a drag. Clicking the only selected
  * item edits it; clicking one of several selected narrows the selection to it.
  */

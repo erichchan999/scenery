@@ -6,6 +6,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { activeComment, activeNote, board, composer, currentDraft, showResolved } from "../store";
 import { comparePos } from "../script";
+import { placeOf } from "../drafts";
 import { commentCards } from "./Comments";
 import { noteCards } from "./Notes";
 import { GAP, NEW, layOutCards, marginsShowing, refreshMargins, setLayout } from "./margins";
@@ -43,8 +44,7 @@ export function SideMargin() {
           if (!c) return { card, id, y: null };
           // On a note: just under its card; or, with the notes hidden, level with where the note is (what it was on when it was written may have moved).
           const under = c.note !== null ? noteAt.get(c.note) : undefined;
-          const at = c.note !== null ? (notesById.get(c.note)?.from ?? c.from) : c.from;
-          return { card, id, y: under ? origin + under.bottom + GAP : ed.topOf(at) };
+          return { card, id, y: under ? origin + under.bottom + GAP : ed.topOf(placeOf(draft, c)) };
         }),
         now?.kind === "comment" ? NEW : activeComment.peek(),
         notes,

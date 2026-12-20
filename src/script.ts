@@ -5,6 +5,8 @@
 // Each edit returns new lines, reusing every line it didn't change: the
 // editor redraws only the lines that are new objects.
 
+import { isObject, list, str } from "./read";
+
 export const ELEMENTS = ["scene", "action", "character", "parenthetical", "dialogue", "transition", "shot"] as const;
 export type ElementType = (typeof ELEMENTS)[number];
 
@@ -481,19 +483,23 @@ export const looksLikeSceneHeading = (text: string) => /^(?:int|ext|est|i\/e|int
 
 // ---------- Reading and writing ----------
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Lines as saved (in a file, or copied), forgivingly: anything that isn't a line is left out. */
+export function readLines(data: unknown): ScriptLine[] {
+  return list(data)
+    .filter(isObject)
+    .map((l) =>
+      lineOf(
+        ELEMENTS.includes(l.type as ElementType) ? (l.type as ElementType) : "action",
+        // One element is one line of text: a line break inside one would make two.
+        str(l.text).replace(/\r\n?|\n/g, " "),
+        typeof l.style === "string" && /^[0-7]*$/.test(l.style) ? l.style : undefined,
+      ),
+    );
+}
 
-/** Lines as saved (in a file, or copied), forgivingly: anything that isn't a line is left out; there's always at least one. */
+/** A script as saved, forgivingly (see readLines): there's always at least one line. */
 export function readScript(data: unknown): ScriptLine[] {
-  const lines: ScriptLine[] = [];
-  for (const item of Array.isArray(data) ? data : []) {
-    if (!isObject(item)) continue;
-    const type = ELEMENTS.includes(item.type as ElementType) ? (item.type as ElementType) : "action";
-    // One element is one line of text: a line break inside one would make two.
-    const text = typeof item.text === "string" ? item.text.replace(/\r\n?|\n/g, " ") : "";
-    const style = typeof item.style === "string" && /^[0-7]*$/.test(item.style) ? item.style : undefined;
-    lines.push(lineOf(type, text, style));
-  }
+  const lines = readLines(data);
   return lines.length ? lines : emptyScript();
 }
 

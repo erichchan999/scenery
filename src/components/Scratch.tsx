@@ -3,7 +3,7 @@ import { board, camera, clearSelection, newScratchCard, selection, stopEditing }
 import { SCRATCH_CARD, type Point } from "../model";
 import { fitRects, toWorld, wheelPixels, zoomAt } from "../geometry";
 import { CardView } from "./CardView";
-import { Marquee, type Box } from "./Marquee";
+import { Marquee, boxRect, type Box } from "./Marquee";
 import { releaseButtonFocus } from "../dom";
 import { ZoomControls } from "./ZoomControls";
 
@@ -93,8 +93,9 @@ export function Scratch() {
       const m = { x0: b.from.x, y0: b.from.y, x1: e.clientX - r.left, y1: e.clientY - r.top };
       setMarquee(m);
       const cam = camera.value;
-      const a = toWorld({ x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1) }, cam);
-      const z = toWorld({ x: Math.max(m.x0, m.x1), y: Math.max(m.y0, m.y1) }, cam);
+      const c = boxRect(m);
+      const a = toWorld({ x: c.left, y: c.top }, cam);
+      const z = toWorld({ x: c.right, y: c.bottom }, cam);
       const hit = Object.entries(board.value.scratch)
         .filter(([, p]) => p.x < z.x && p.x + SCRATCH_CARD.w > a.x && p.y < z.y && p.y + SCRATCH_CARD.h > a.y)
         .map(([id]) => id);
