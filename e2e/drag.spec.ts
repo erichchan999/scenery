@@ -109,7 +109,7 @@ test.describe("in the timeline", () => {
   test("zoomed out, the preview is as small as the scenes and the drop lands where it points", async ({ app: page }) => {
     await page.getByRole("button", { name: "Zoom the timeline out" }).click();
     await page.getByRole("button", { name: "Zoom the timeline out" }).click();
-    await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("64%");
+    await expect(page.locator(".cards-toolbar .zoom-controls .pct")).toHaveText("64%");
     const start = await order(page);
     const c1 = await box(page, '.timeline [data-card-id="c1"]');
     await press(page, { x: c1.x + c1.width * 0.25, y: c1.y + c1.height / 2 });

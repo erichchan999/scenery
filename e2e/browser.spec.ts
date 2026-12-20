@@ -185,7 +185,7 @@ test("Open project… keeps a copy of the file; opening it again unchanged doesn
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(title(page)).toHaveText("The Last Fare");
   await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("80%");
-  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("60%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).toHaveText("60%");
   await kept(page);
 
   // Ctrl+O shows the same Open dialog; choosing nothing changes nothing.

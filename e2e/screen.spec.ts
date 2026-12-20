@@ -16,7 +16,11 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   await expect(page.locator(".timeline .pane-label")).toHaveText("Timeline");
   await expect(page.locator(".scratch .pane-label")).toHaveText("Scratch");
   // A bar along the top of the tab, as the Script tab has: its menu at the start, then Add Section; its help at the end; the timeline under it.
-  await expect(page.locator(".cards-toolbar button")).toHaveText([/^Cards/, "Add Section", "?"]);
+  await expect(page.locator(".cards-toolbar > button, .cards-toolbar .tab-menu-button")).toHaveText([/^Cards/, "Add Section", "?"]);
+  await expect(page.locator(".cards-toolbar .zoom-controls")).toHaveAccessibleName("Timeline zoom");
+  await expect(page.locator(".timeline .pane-head .zoom-controls")).toHaveCount(0);
+  // The zoom right by the ?, at the end.
+  const zoomBox = await box(page, ".cards-toolbar .zoom-controls");
   await expect(page.locator(".timeline .pane-head button", { hasText: "Add Section" })).toHaveCount(0);
   const bar = await box(page, ".cards-toolbar");
   const menu = await box(page, ".cards-toolbar .tab-menu-button");
@@ -24,6 +28,8 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   const timeline = await box(page, ".timeline");
   expect(menu.x - bar.x).toBeLessThan(24);
   expect(bar.x + bar.width - (help.x + help.width)).toBeLessThan(24);
+  expect(help.x - (zoomBox.x + zoomBox.width)).toBeLessThan(20);
+  expect(help.x - (zoomBox.x + zoomBox.width)).toBeGreaterThanOrEqual(0);
   expect(timeline.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   await expect(page.locator(".cards-toolbar")).toHaveCSS("border-bottom-style", "solid");
   await expect(page.getByRole("button", { name: /undo|redo/i })).toHaveCount(0);
@@ -193,7 +199,7 @@ test("Ctrl+wheel over the timeline zooms its cards, keeping the scene under the 
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -200);
   await page.keyboard.up("Control");
-  await expect(page.locator(".timeline .zoom-controls .pct")).not.toHaveText("100%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).not.toHaveText("100%");
 
   // The card is drawn bigger, lettering and all, and takes that much room in its row.
   const b = await box(page, scene);
@@ -216,7 +222,7 @@ test("Ctrl+wheel over the timeline zooms its cards, keeping the scene under the 
 });
 
 test("the timeline's zoom buttons step and reset; Fit and Ctrl+0 show the whole story", async ({ app: page }) => {
-  const pct = page.locator(".timeline .zoom-controls .pct");
+  const pct = page.locator(".cards-toolbar .zoom-controls .pct");
   const slot = page.locator(".timeline .slot").first();
   await page.getByRole("button", { name: "Zoom the timeline in" }).click();
   await expect(pct).toHaveText("125%");
@@ -231,7 +237,7 @@ test("the timeline's zoom buttons step and reset; Fit and Ctrl+0 show the whole 
   const timeline = page.locator(".pane.timeline");
   const scrolls = () => timeline.evaluate((el) => el.scrollHeight > el.clientHeight);
   expect(await scrolls()).toBe(true);
-  await page.locator(".pane.timeline").getByRole("button", { name: "Fit" }).click();
+  await page.getByRole("toolbar", { name: "Timeline zoom" }).getByRole("button", { name: "Fit" }).click();
   expect(await scrolls()).toBe(false);
   const fitted = (await pct.textContent())!;
   expect(parseInt(fitted)).toBeLessThan(100);
@@ -272,7 +278,7 @@ test("a long Ctrl+wheel pinch keeps the same spot under the pointer all the way"
   // Many small steps, each scrolling in whole pixels: without care, the spot creeps (5px by the end here).
   for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -3);
   await page.keyboard.up("Control");
-  await expect(page.locator(".timeline .zoom-controls .pct")).not.toHaveText("100%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).not.toHaveText("100%");
   const b = await box(page, scene);
   expect(b.width).toBeGreaterThan(a.width * 1.15);
   expect(Math.abs(b.y + b.height * 0.6 - at.y)).toBeLessThan(1);
@@ -285,7 +291,7 @@ test("zoomed in past the timeline's width, Ctrl+wheel keeps the spot under the p
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -400); // as far as 200%
   await page.keyboard.up("Control");
-  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("200%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).toHaveText("200%");
   expect(await timeline.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100);
 
   const scene = '.timeline [data-card-id="c1"]';
@@ -297,14 +303,14 @@ test("zoomed in past the timeline's width, Ctrl+wheel keeps the spot under the p
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, 20);
   await page.keyboard.up("Control");
-  await expect(page.locator(".timeline .zoom-controls .pct")).not.toHaveText("200%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).not.toHaveText("200%");
   const b = await box(page, scene);
   expect(Math.abs(b.x + b.width * 0.8 - at.x)).toBeLessThan(1);
   expect(Math.abs(b.y + b.height * 0.5 - at.y)).toBeLessThan(1);
 });
 
 test("Ctrl+wheel while drawing a box in the timeline doesn't zoom it", async ({ app: page }) => {
-  const pct = page.locator(".timeline .zoom-controls .pct");
+  const pct = page.locator(".cards-toolbar .zoom-controls .pct");
   const spot = await timelineEndSpot(page);
   await page.mouse.move(spot.x, spot.y);
   await page.mouse.down();
@@ -321,7 +327,7 @@ test("Ctrl+wheel while drawing a box in the timeline doesn't zoom it", async ({ 
 test("a selected scene's ring stays as thick on screen at any timeline zoom", async ({ app: page }) => {
   await page.getByRole("button", { name: "Zoom the timeline out" }).click();
   await page.getByRole("button", { name: "Zoom the timeline out" }).click();
-  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("64%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).toHaveText("64%");
   await page.locator('.timeline [data-card-id="c2"]').click();
   const ring = await page.locator('.timeline [data-card-id="c2"]').evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth));
   // (Outlines are drawn in whole pixels: 2px / 0.64 comes out at 3.)
@@ -330,8 +336,8 @@ test("a selected scene's ring stays as thick on screen at any timeline zoom", as
 });
 
 test("Fit doesn't count a card grown while it's edited, and leaves a timeline with no scenes at 100%", async ({ app: page }) => {
-  const pct = page.locator(".timeline .zoom-controls .pct");
-  const fit = page.locator(".pane.timeline").getByRole("button", { name: "Fit" });
+  const pct = page.locator(".cards-toolbar .zoom-controls .pct");
+  const fit = page.getByRole("toolbar", { name: "Timeline zoom" }).getByRole("button", { name: "Fit" });
   await fit.click();
   const fitted = (await pct.textContent())!;
   await pct.click();

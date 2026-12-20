@@ -394,7 +394,7 @@ test("Open project… loads a board with its view", async ({ served: page }) => 
   await expect(page.locator(".timeline .card")).toHaveCount(12);
   await expect(page.locator(".board-title")).toHaveText("The Last Fare");
   await expect(page.locator(".scratch .zoom-controls .pct")).toHaveText("80%");
-  await expect(page.locator(".timeline .zoom-controls .pct")).toHaveText("60%");
+  await expect(page.locator(".cards-toolbar .zoom-controls .pct")).toHaveText("60%");
   await saved(page, "Fare.scenery");
 });
 

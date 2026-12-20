@@ -87,17 +87,16 @@ switch that off).
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
   Sections (act breaks) sit between cards as a labelled break and start a
-  new row. Its header is just the word "Timeline" and its zoom buttons
-  (**Add Section** is in the bar above it); the scratch area's is just
-  "Scratch". No undo/redo
-  buttons: use Ctrl+Z / Ctrl+Y.
+  new row. Its header is just the word "Timeline" (**Add Section** and its
+  zoom buttons are in the bar above it); the scratch area's is just
+  "Scratch". No undo/redo buttons: use Ctrl+Z / Ctrl+Y.
 - The timeline zooms too, to see more of the story at once or read the
-  cards bigger: Ctrl+wheel over it, or **−** / **+** in its header (20%–200%;
+  cards bigger: Ctrl+wheel over it, or **−** / **+** in the bar above it, by the ? (20%–200%;
   the percentage between them goes back to 100%). The cards change size,
   lettering and all, and re-wrap to the width; section names and the gaps
   between cards stay as they are. Ctrl+wheel keeps the scene or section
   under the pointer where it is on screen; the buttons keep the top of the
-  view where it is (so, scrolled to the top, they stay under the pointer).
+  view where it is.
   A selected card's ring stays as thick as ever. **Fit** (or Ctrl+0 with
   the pointer over the timeline) makes the cards just small enough for the
   whole story to show without scrolling, never past 100% (and no smaller
@@ -110,9 +109,9 @@ switch that off).
 - Empty areas say what to do: an empty timeline says to double-click or
   drag cards up; an empty scratch area says to double-click.
 - A bar along the top, as the Script tab has, over the timeline: **Cards ▾**
-  (Print beat sheet…) at its start, then **Add Section**, and **?** at its
-  end, which (as the ?
-  key does) lists every mouse action and shortcut. The browser tab shows the project's name and a card icon.
+  (Print beat sheet…) at its start, then **Add Section**; at its end the
+  timeline's zoom (− 100% + Fit) and **?**, which (as the ? key does) lists
+  every mouse action and shortcut. The browser tab shows the project's name and a card icon.
 - If something unexpected goes wrong inside the app, a banner says so
   rather than failing silently; saving carries on.
 - A divider bar between them sets how much room each gets; the split is

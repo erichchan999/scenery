@@ -75,8 +75,7 @@ const GESTURE_MS = 400;
  * way the scratch area does: instead the scene or section nearest `at` (a
  * point in the window) stays where it is on screen, the timeline scrolling to
  * keep it there. Without a point (the zoom buttons), what's at the top of the
- * view stays there, and so do the buttons themselves while it's scrolled to
- * the top.
+ * view stays there.
  */
 export function zoomTimelineTo(zoom: number, at?: Point) {
   const z = clampZoom(zoom);
@@ -104,6 +103,21 @@ export function zoomTimelineTo(zoom: number, at?: Point) {
     gesture = at && anchor ? { at, anchor, left: el.scrollLeft, top: el.scrollTop, time: performance.now() } : null;
   }
   timelineZoom.value = z;
+}
+
+/** The timeline's zoom buttons: in the Cards tab's bar, over it. */
+export function TimelineZoom() {
+  return (
+    <ZoomControls
+      label="Timeline zoom"
+      zoom={timelineZoom.value}
+      zoomTo={(z) => zoomTimelineTo(z)}
+      fit={fitTimeline}
+      outLabel="Zoom the timeline out"
+      inLabel="Zoom the timeline in"
+      fitTitle="Fit every scene in view (Ctrl+0)"
+    />
+  );
 }
 
 /** Zoom out (or in, up to 100%) as far as it takes to see every scene and section without scrolling. */
@@ -300,15 +314,6 @@ export function Timeline() {
     >
       <div class="pane-head">
         <div class="pane-label">Timeline</div>
-        <ZoomControls
-          label="Timeline zoom"
-          zoom={zoom}
-          zoomTo={(z) => zoomTimelineTo(z)}
-          fit={fitTimeline}
-          outLabel="Zoom the timeline out"
-          inLabel="Zoom the timeline in"
-          fitTitle="Fit every scene in view (Ctrl+0)"
-        />
       </div>
       <div class="flow">
         {timeline.map((item) =>

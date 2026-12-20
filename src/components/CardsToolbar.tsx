@@ -1,12 +1,13 @@
 // The bar along the top of the Cards tab, as the Script tab has one: the
 // tab's own menu at its start (printing the beat sheet), then Add Section;
-// its help at its end.
+// the timeline's zoom and the tab's help at its end.
 
 import { TabMenu } from "./TabMenu";
 import { MenuAction } from "./Comments";
 import { HelpButton } from "./HelpDialog";
 import { printBeatSheet } from "../print";
 import { newActBreak } from "../store";
+import { TimelineZoom } from "./Timeline";
 
 export function CardsToolbar() {
   return (
@@ -17,6 +18,7 @@ export function CardsToolbar() {
       <button type="button" class="toolbar-action" title="A section before the scene selected (or at the end)" onClick={() => newActBreak()}>
         Add Section
       </button>
+      <TimelineZoom />
       <HelpButton tab="cards" />
     </div>
   );
