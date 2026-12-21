@@ -506,6 +506,31 @@ test.describe("pages", () => {
     expect(await page.evaluate(() => getSelection()!.focusNode!.parentElement!.closest(".ln")!.textContent)).toBe("INT. TAXI - NIGHT");
   });
 
+  test("scrolled to where a page starts and typed in there, the view stays where it is", async ({ app: page }) => {
+    await openScript(page);
+    const scroller = page.locator(".script-scroll");
+    // Page two's top just below the top of the view: the lines at the top of it are the first in view.
+    const first = await scroller.evaluate((s) => {
+      const two = document.querySelectorAll(".screen-page")[1];
+      s.scrollTop += two.getBoundingClientRect().top - s.getBoundingClientRect().top - 40;
+      const top = two.getBoundingClientRect().top;
+      return [...document.querySelectorAll(".script-text .ln")].findIndex((l) => l.getBoundingClientRect().top > top);
+    });
+    expect(first).toBeGreaterThan(0);
+    const scrolled = await scroller.evaluate((s) => s.scrollTop);
+    const where = () => scroller.evaluate((s) => new Promise<number>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(s.scrollTop)))));
+
+    await line(page, first).click();
+    await page.keyboard.press("End");
+    expect(await where()).toBe(scrolled);
+    await page.keyboard.type("x");
+    await expect(line(page, first)).toHaveText(/x$/);
+    expect(await where()).toBe(scrolled);
+    await page.keyboard.press("Backspace");
+    await expect(line(page, first)).not.toHaveText(/x$/);
+    expect(await where()).toBe(scrolled);
+  });
+
   test("Ctrl+wheel zooms the page; Ctrl+0 goes back to 100%", async ({ app: page }) => {
     await openScript(page);
     const pct = page.locator(".script-toolbar .pct");

@@ -858,7 +858,11 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .script-toolbar .zoom-controls button:hover { color: var(--text); }
 .script-toolbar .zoom-controls .pct { min-width: 42px; }
 
-.script-scroll { flex: 1; min-height: 0; overflow: auto; padding: 28px 24px 64px; background: var(--bg); }
+/* No scroll anchoring: laying out the pages takes each page's top margin off
+   to measure, then puts it back, and Chrome, anchored to a page's first line,
+   would scroll to "keep it in place" past where it was. The view keeps the
+   caret in sight itself. */
+.script-scroll { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 28px 24px 64px; background: var(--bg); }
 /* Side by side, every pixel across goes to the page. */
 .view.split .script-scroll { padding-left: 8px; padding-right: 8px; }
 
