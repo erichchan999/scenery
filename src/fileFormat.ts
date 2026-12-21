@@ -141,8 +141,6 @@ function noteText(n: Note, indent: string): string {
   return fields(
     [
       `"id": ${quoted(n.id)}`,
-      `"by": ${quoted(n.by)}`,
-      `"at": ${quoted(n.at)}`,
       `"element": ${n.element}`,
       `"from": ${posText(n.from)}`,
       `"to": ${posText(n.to)}`,
@@ -187,8 +185,6 @@ function draftText(d: Draft, indent: string): string {
       `"id": ${quoted(d.id)}`,
       `"name": ${quoted(d.name)}`,
       `"made": ${quoted(d.made)}`,
-      `"from": ${d.from === null ? "null" : quoted(d.from)}`,
-      `"by": ${quoted(d.by)}`,
       ...(d.locked ? [`"locked": true`] : []),
       `"titlePage": ${block(d.titlePage, inner)}`,
       `"script": ${linesText(d.script, inner)}`,
@@ -292,8 +288,6 @@ function readNotes(data: unknown, lines: Script): Note[] {
   return list(data).filter(isObject).map((n, i) => {
     const note: Note = {
       id: uniqueId(n.id, seen, `n${i + 1}`),
-      by: str(n.by),
-      at: str(n.at),
       element: n.element === true,
       ...readRange(n, lines),
       quote: str(n.quote).replace(/\r\n?/g, "\n"),
@@ -337,8 +331,6 @@ function readDrafts(data: unknown): Draft[] {
       id: uniqueId(d.id, seen, i === 0 ? FIRST_DRAFT : `d${i + 1}`),
       name: str(d.name).trim() || draftNumberName(i + 1),
       made: str(d.made),
-      from: typeof d.from === "string" ? d.from : null,
-      by: str(d.by),
       script,
       titlePage: readTitlePage(d.titlePage),
       notes,
@@ -349,10 +341,11 @@ function readDrafts(data: unknown): Draft[] {
   return drafts.length ? drafts : [firstDraft()];
 }
 
-/** Everyone who made something, by id; each a name (everyone is "Guest" for now). */
-function readPeople(data: unknown): Record<string, Person> {
+/** Everyone who wrote a comment or reply in `drafts`, by id; each a name (everyone is "Guest" for now). */
+function readPeople(data: unknown, drafts: readonly Draft[]): Record<string, Person> {
+  const wrote = new Set(drafts.flatMap((d) => d.comments.flatMap((c) => [c.by, ...c.replies.map((r) => r.by)])));
   const people: Record<string, Person> = {};
-  if (isObject(data)) for (const [id, p] of Object.entries(data)) if (isObject(p)) people[safeId(id)] = { name: str(p.name) };
+  if (isObject(data)) for (const [id, p] of Object.entries(data)) if (isObject(p) && wrote.has(id)) people[safeId(id)] = { name: str(p.name) };
   return people;
 }
 
@@ -438,7 +431,7 @@ export function parseBoardFile(text: string): BoardFile {
     timeline,
     scratch,
     drafts,
-    people: readPeople(data.people),
+    people: readPeople(data.people, drafts),
     deleted: Array.isArray(data.deleted) ? [...new Set(data.deleted.filter((id): id is string => typeof id === "string"))] : [],
   };
   return { board, view };

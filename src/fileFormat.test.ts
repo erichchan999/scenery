@@ -194,15 +194,13 @@ describe("drafts, notes and comments in the file (version 5)", () => {
   });
   const note: Note = {
     id: "n_one",
-    by: "p_ruth",
-    at: "2026-12-20T09:00:00.000Z",
     element: true,
     from: { line: 1, offset: 0 },
     to: { line: 1, offset: 27 },
     quote: "The vault door stands open.",
     body: [textBlock("The vault, as I see it:"), { type: "image", src: PNG, alt: "Vault", width: 1, height: 1 }, { type: "spotify", url: SONG }],
   };
-  const draft = (patch: Partial<Draft> = {}): Draft => ({ ...firstDraft(script), made: "2026-12-01T09:00:00.000Z", by: "p_ruth", ...patch });
+  const draft = (patch: Partial<Draft> = {}): Draft => ({ ...firstDraft(script), made: "2026-12-01T09:00:00.000Z", ...patch });
   const project = (): Board => ({
     ...emptyBoard("Heist"),
     drafts: [
@@ -210,7 +208,6 @@ describe("drafts, notes and comments in the file (version 5)", () => {
       draft({
         id: "d_two",
         name: "Producer's pass",
-        from: "d1",
         titlePage: { ...emptyTitlePage(), draft: "Second draft" },
         notes: [note],
         comments: [
@@ -260,7 +257,7 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     const { board } = parseBoardFile(
       file({
         drafts: [
-          { script: [{ type: "action", text: "One." }], comments: [{ body: [{ type: "text", text: "Hm" }], from: [0, 9], to: [-3, 1], status: "maybe" }, { id: 5, from: "x", to: [9, 9] }] },
+          { script: [{ type: "action", text: "One." }], comments: [{ by: "p", body: [{ type: "text", text: "Hm" }], from: [0, 9], to: [-3, 1], status: "maybe" }, { id: 5, from: "x", to: [9, 9] }] },
           { id: "d1", name: "  ", script: "nope", comments: "nope", notes: "nope" },
           {
             id: "d_s",
@@ -275,7 +272,7 @@ describe("drafts, notes and comments in the file (version 5)", () => {
           "junk",
         ],
         deleted: ["a", 3, "a"],
-        people: { p: { name: 4 }, q: "x" },
+        people: { p: { name: 4 }, q: "x", r: { name: "Guest" } },
       }),
     );
     expect(board.drafts.map((d) => [d.id, d.name])).toEqual([
@@ -298,6 +295,7 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     // On a note that isn't there: kept, on nothing.
     expect(s.comments[2]).toMatchObject({ note: null, from: { line: 1, offset: 1 }, to: { line: 1, offset: 1 } });
     expect(board.deleted).toEqual(["a"]);
+    // Only who wrote a comment or reply here.
     expect(board.people).toEqual({ p: { name: "" } });
   });
 

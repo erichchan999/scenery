@@ -116,8 +116,6 @@ export interface Comment {
  */
 export interface Note {
   id: string;
-  by: string;
-  at: string;
   /** On the whole element `from` is in, rather than on the text from `from` to `to`. */
   element: boolean;
   from: Pos;
@@ -137,10 +135,6 @@ export interface Draft {
   name: string;
   /** When it was made (ISO 8601). */
   made: string;
-  /** The draft it was copied from. */
-  from: string | null;
-  /** Who made it. */
-  by: string;
   /** The screenplay, line by line: always at least one line. */
   script: readonly ScriptLine[];
   titlePage: TitlePage;
@@ -163,7 +157,7 @@ export interface Board {
   scratch: Record<CardId, Point>;
   /** The script's drafts, oldest first: always at least one. */
   drafts: readonly Draft[];
-  /** Everyone who made a draft, a comment or a reply, by id. */
+  /** Everyone who wrote a comment or a reply, by id. */
   people: Readonly<Record<string, Person>>;
   /** Drafts deleted, by id: undoing a step from before one went (here, or in another tab) doesn't bring it back. */
   deleted: readonly string[];

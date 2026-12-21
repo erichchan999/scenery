@@ -933,8 +933,6 @@ Auto save setting and the folder the file dialogs remember.
       "id": "d1",
       "name": "Draft 1",
       "made": "2026-12-01T09:00:00.000Z",
-      "from": null,
-      "by": "p_3k9x0q2m7a1b5c8d4e6f",
       "titlePage": { "credit": "", "authors": "Maya Reyes", "source": "", "draft": "First draft", "contact": "maya@example.com" },
       "script": [
         { "type": "scene", "text": "INT. DINER - NIGHT" },
@@ -945,8 +943,6 @@ Auto save setting and the folder the file dialogs remember.
       "notes": [
         {
           "id": "n_2w3e4r5t6y7u8i9o0p1a",
-          "by": "p_3k9x0q2m7a1b5c8d4e6f",
-          "at": "2026-12-02T09:30:00.000Z",
           "element": true,
           "from": [0, 0],
           "to": [0, 18],
@@ -992,9 +988,8 @@ Auto save setting and the folder the file dialogs remember.
 A card is its `text` and `color`.
 
 `drafts` are the script's drafts, in the order the menu lists them. Each
-has an `id`, its `name`, when it was `made`, the draft it was made
-`from` (null for the first), who made it (`by`, an id in `people`), its
-`titlePage`, its `script`, its `notes` and its `comments`.
+has an `id`, its `name`, when it was `made`, its `titlePage`, its
+`script`, its `notes` and its `comments`.
 
 `script` is the screenplay, a line of the file for each of its lines: the
 element (`scene`, `action`, `character`, `parenthetical`, `dialogue`,
@@ -1016,8 +1011,10 @@ characters into it. A note with `element` true is on the whole of the
 element its `from` is in. `quote` is the text it was put on, to say what
 it was if that's deleted. A comment's `note` is null, or the id of the note
 it's on (its `from` and `to` are then where the note is, and its `quote`
-empty). `status` is `open` or `resolved`. `at` is when it was written, as
-it is for a reply.
+empty). `status` is `open` or `resolved`. A comment's `by` is who wrote
+it (an id in `people`) and `at` when, and so are a reply's. Notes are the
+writer's own, so they say neither; several on the same text are in the
+order they were written.
 
 What a note, comment or reply says is its `body`: blocks, in order, each
 `text` (some words, as typed), `script` (lines, as in `script`), `image`
@@ -1027,13 +1024,14 @@ link to one elsewhere; its `alt`, and its size in pixels) or `spotify`
 `open.spotify.com`). A block the app doesn't know, or a picture that isn't
 one, is left out.
 
-`people` is everyone who has made a draft, a note, a comment or a reply, by id,
-with a name. Until there are accounts every name is `"Guest"`, and the id
-is made for each browser the first time it's needed (and kept there); an
-account would give a person a name, and the file a place for it, without
-changing anything else. `deleted` lists the ids of drafts deleted, so that
-undoing a step from before one went, here or in another tab with the same
-project open, doesn't bring it back.
+`people` is everyone who has written a comment or a reply, by id, with a
+name; anyone else in it is left out when the file opens. Until there are
+accounts every name is `"Guest"`, and the id is made for each browser the
+first time it's needed (and kept there); an account would give a person a
+name, and the file a place for it, without changing anything else. `deleted`
+lists the ids of drafts deleted, so that undoing a step from before one
+went, here or in another tab with the same project open, doesn't bring it
+back.
 
 Every file is saved as version 5, from 20 December 2026, when drafts came
 in. A file of an earlier version doesn't open any more: the app says it

@@ -500,12 +500,11 @@ export function stepDraft(step: -1 | 1) {
 export function newDraft(): string {
   const b = board.value;
   const d = currentDraft(b);
-  const by = me();
   const id = randomId("d_");
-  const made = copyDraft(d, { id, name: nextDraftName(b.drafts), by, made: now(), newId: randomId });
+  const made = copyDraft(d, { id, name: nextDraftName(b.drafts), made: now(), newId: randomId });
   batch(() => {
     stopEditing();
-    board.value = withPerson(insertDraft(b, made), by);
+    board.value = insertDraft(b, made);
     draftSels.set(id, scriptSel.value);
     showDraft(id);
   });
@@ -576,9 +575,16 @@ function followScript(was: Draft) {
   if (now && now.script !== was.script) moveComposer(was.script, now.script);
 }
 
-/** A change to the notes or comments of the draft being worked on, as one step in its history. Whoever makes it is someone the project knows. */
-function changeDraftNotes(fn: (d: Draft) => Draft) {
-  change((b) => withPerson(updateDraft(b, currentDraft(b).id, fn), me()), "script");
+/**
+ * A change to the notes or comments of the draft being worked on, as one
+ * step in its history. Who wrote a comment or reply in it, `by`, is someone
+ * the project knows.
+ */
+function changeDraftNotes(fn: (d: Draft) => Draft, by?: string) {
+  change((b) => {
+    const next = updateDraft(b, currentDraft(b).id, fn);
+    return by && next !== b ? withPerson(next, by) : next;
+  }, "script");
 }
 
 /** Where on the draft a comment is: some of its text, or one of its notes. */
@@ -599,7 +605,7 @@ export function addComment(on: CommentOn, body: readonly Block[]): string | null
     const to = "to" in on ? on.to : onNote!.from;
     const c: Comment = { id, by, at, note, from, to, quote: note === null ? textBetween(d.script, from, to) : "", body: said, status: "open", replies: [] };
     return { ...d, comments: [...d.comments, c] };
-  });
+  }, by);
   batch(() => {
     composer.value = null;
     activeComment.value = id;
@@ -636,9 +642,8 @@ export function deleteComment(id: string) {
 export function addReply(id: string, body: readonly Block[]) {
   const said = cleanBody(body);
   if (said.length === 0) return;
-  const at = now();
-  const reply = { id: randomId("r_"), by: me(), at, body: said };
-  changeDraftNotes((d) => updateComment(d, id, (c) => ({ ...c, replies: [...c.replies, reply] })));
+  const reply = { id: randomId("r_"), by: me(), at: now(), body: said };
+  changeDraftNotes((d) => updateComment(d, id, (c) => ({ ...c, replies: [...c.replies, reply] })), reply.by);
 }
 
 export function editReply(id: string, rid: string, body: readonly Block[]) {
@@ -659,10 +664,8 @@ export function addNote(from: Pos, to: Pos, element: boolean, body: readonly Blo
   const said = cleanBody(body);
   if (said.length === 0 || isLocked()) return null;
   const id = randomId("n_");
-  const at = now();
-  const by = me();
   changeDraftNotes((d) => {
-    const n: Note = { id, by, at, element, from, to, quote: textBetween(d.script, from, to), body: said };
+    const n: Note = { id, element, from, to, quote: textBetween(d.script, from, to), body: said };
     return { ...d, notes: [...d.notes, n] };
   });
   batch(() => {
@@ -784,19 +787,16 @@ export function importDrafts(theirs: Board, ids: readonly string[], from: string
  */
 export function importAsDraft(name: string, script: Script, titlePage: TitlePage | null, title?: string): Draft {
   const before = board.value;
-  const by = me();
   const d: Draft = {
     id: randomId("d_"),
     name: unusedName(name.trim() || nextDraftName(before.drafts), before.drafts),
     made: now(),
-    from: null,
-    by,
     script,
     titlePage: titlePage ?? currentDraft(before).titlePage,
     notes: [],
     comments: [],
   };
-  let after = withPerson(insertDraft(before, d), by);
+  let after = insertDraft(before, d);
   if (title && title !== after.title) after = { ...after, title };
   imported(before, after, d.id);
   return d;

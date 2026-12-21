@@ -35,8 +35,6 @@ const comment = (id: string, patch: Partial<Comment> = {}): Comment => ({
 });
 const note = (id: string, patch: Partial<Note> = {}): Note => ({
   id,
-  by: "p",
-  at: "2026-12-20T10:00:00.000Z",
   element: false,
   from: { line: 0, offset: 0 },
   to: { line: 0, offset: 1 },
@@ -66,8 +64,8 @@ describe("a new draft", () => {
       notes: [note("n_a")],
       comments: [comment("k_open", { replies: [reply("r_a", "Yes")] }), comment("k_done", { status: "resolved" }), comment("k_on_note", { note: "n_a" })],
     };
-    const copy = copyDraft(d, { id: "d_2", name: "Draft 2", by: "p_me", made: "now", newId: (p) => `${p}${++n}` });
-    expect(copy).toMatchObject({ id: "d_2", name: "Draft 2", from: "d1", by: "p_me", made: "now", script: d.script, titlePage: d.titlePage });
+    const copy = copyDraft(d, { id: "d_2", name: "Draft 2", made: "now", newId: (p) => `${p}${++n}` });
+    expect(copy).toMatchObject({ id: "d_2", name: "Draft 2", made: "now", script: d.script, titlePage: d.titlePage });
     expect(copy.notes).toEqual([{ ...d.notes[0], id: "n_1" }]);
     expect(copy.comments).toEqual([
       { ...d.comments[0], id: "k_2", replies: [{ ...d.comments[0].replies[0], id: "r_3" }] },

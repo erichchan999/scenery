@@ -601,7 +601,6 @@ test.describe("drafts", () => {
     await expect.poll(async () => (await fileOf(page)).drafts.map((d: Draft) => d.name)).toEqual(["Draft 1", "Draft 2"]);
     const saved = await fileOf(page);
     expect(saved.view.draft).toBe(saved.drafts[1].id);
-    expect(saved.drafts[1]).toMatchObject({ from: "d1", by: saved.drafts[0].comments[0].by });
     expect(saved.drafts[1].comments.map((c: Comment) => c.body)).toEqual([[text("How hard?")]]);
     expect(saved.drafts[1].comments[0].id).not.toBe(saved.drafts[0].comments[0].id);
     expect(saved.drafts[1].notes.map((n: Note) => n.body)).toEqual([[text("Strip lights: green.")]]);
@@ -676,8 +675,6 @@ test.describe("importing a draft", () => {
   };
   const LEN_NOTE: Note = {
     id: "n_len",
-    by: "p_len",
-    at: AT,
     element: true,
     from: { line: 7, offset: 0 },
     to: { line: 7, offset: sampleScript()[7].text.length },
@@ -791,7 +788,7 @@ test.describe("comparing drafts", () => {
     const b = sampleBoard();
     const one = b.drafts[0];
     const script = one.script.map((l, i) => (i === 5 ? { ...l, text: "Ruth smiles. She plays it again, louder." } : l)).filter((_, i) => i < 22 || i > 28);
-    return { ...b, drafts: [one, { ...one, id: "d2", name: "Draft 2", from: one.id, script: [...script, ...NEW_SCENE] }] };
+    return { ...b, drafts: [one, { ...one, id: "d2", name: "Draft 2", script: [...script, ...NEW_SCENE] }] };
   }
 
   /** Open a project with two drafts, and compare them from the drafts menu. */

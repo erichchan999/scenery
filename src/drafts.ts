@@ -24,8 +24,8 @@ export function randomId(prefix: string): string {
 export const draftNumberName = (n: number) => `Draft ${n}`;
 
 /** A project's first draft: an empty script, unless it's given one. */
-export function firstDraft(script: Script = emptyScript(), titlePage: TitlePage = emptyTitlePage(), made = "", by = ""): Draft {
-  return { id: FIRST_DRAFT, name: draftNumberName(1), made, from: null, by, script, titlePage, notes: [], comments: [] };
+export function firstDraft(script: Script = emptyScript(), titlePage: TitlePage = emptyTitlePage(), made = ""): Draft {
+  return { id: FIRST_DRAFT, name: draftNumberName(1), made, script, titlePage, notes: [], comments: [] };
 }
 
 /** Where draft `id` is in the list; -1 if there's none. */
@@ -74,7 +74,6 @@ export function unusedName(base: string, drafts: readonly Pick<Draft, "name">[])
 export interface NewDraft {
   id: string;
   name: string;
-  by: string;
   made: string;
   /** A new id for each note, comment and reply copied. */
   newId: (prefix: string) => string;
@@ -101,7 +100,7 @@ function copiesOf(d: Draft, comments: readonly Comment[], newId: (prefix: string
  */
 export function copyDraft(d: Draft, n: NewDraft): Draft {
   const { notes, comments } = copiesOf(d, d.comments.filter(isOpen), n.newId);
-  return { id: n.id, name: n.name, made: n.made, from: d.id, by: n.by, script: d.script, titlePage: d.titlePage, notes, comments };
+  return { id: n.id, name: n.name, made: n.made, script: d.script, titlePage: d.titlePage, notes, comments };
 }
 
 /**
@@ -179,8 +178,8 @@ export function placeOf(d: Pick<Draft, "notes">, c: { from: Pos; note: string | 
 export const byPlace = (d: Pick<Draft, "notes">) => (a: Comment, b: Comment) =>
   comparePos(placeOf(d, a), placeOf(d, b)) || Number(a.note !== null) - Number(b.note !== null) || comparePos(a.to, b.to) || a.at.localeCompare(b.at);
 
-/** Notes in the order they come in the script; on the same place, the older first. */
-export const notesByPlace = (a: Note, b: Note) => comparePos(a.from, b.from) || comparePos(a.to, b.to) || a.at.localeCompare(b.at);
+/** Notes in the order they come in the script; on the same place, in the order they were written. */
+export const notesByPlace = (a: Note, b: Note) => comparePos(a.from, b.from) || comparePos(a.to, b.to);
 
 /** Still to be dealt with. */
 export const isOpen = (c: Comment) => c.status === "open";

@@ -359,7 +359,7 @@ describe("drafts", () => {
     expect(draftId.value).toBe(id);
     expect(board.value.drafts.map((d) => d.name)).toEqual(["Draft 1", "Draft 2"]);
     const d = currentDraft();
-    expect(d).toMatchObject({ from: "d1", by: me(), script: [line("Hello.")] });
+    expect(d).toMatchObject({ name: "Draft 2", script: [line("Hello.")] });
     expect(d.comments.map((c) => bodyText(c.body))).toEqual(["Warmer?"]);
     expect(d.comments[0].id).not.toBe(open);
     expect(d.notes.map((x) => bodyText(x.body))).toEqual(["Hopper."]);
@@ -443,7 +443,7 @@ describe("drafts", () => {
     expect(draftId.value).toBe(d.id);
     // Named after the file, unless a draft has that name; the title page of the draft it came from, as the file had none.
     expect(board.value.drafts.map((x) => x.name)).toEqual(["Brick", "Brick 2"]);
-    expect(currentDraft()).toMatchObject({ script: [line("Theirs.")], from: null, notes: [], comments: [] });
+    expect(currentDraft()).toMatchObject({ script: [line("Theirs.")], notes: [], comments: [] });
     expect(board.value.title).toBe("Brick & Steel");
     const withPage = importAsDraft("Steel", [line("Again.")], page);
     expect(withPage.titlePage.authors).toBe("Ruth Okafor");
@@ -622,7 +622,7 @@ describe("notes", () => {
 
   it("are on some of the text or a whole element, by a guest, and picked out; one that says nothing isn't written", () => {
     const n = addNote(at(1, 0), at(1, 20), true, [textBlock("A Hopper painting."), { type: "spotify", url: SONG }]);
-    expect(notes()).toEqual([expect.objectContaining({ id: n, by: me(), element: true, quote: "Rain on the windows.", body: [textBlock("A Hopper painting."), { type: "spotify", url: SONG }] })]);
+    expect(notes()).toEqual([expect.objectContaining({ id: n, element: true, quote: "Rain on the windows.", body: [textBlock("A Hopper painting."), { type: "spotify", url: SONG }] })]);
     expect(activeNote.value).toBe(n);
     expect(addNote(at(1, 0), at(1, 4), false, [textBlock(" ")])).toBeNull();
     expect(notes()).toHaveLength(1);

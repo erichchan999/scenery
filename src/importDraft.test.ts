@@ -25,8 +25,6 @@ const comment = (id: string, patch: Partial<Comment> = {}): Comment => ({
 });
 const note = (id: string, patch: Partial<Note> = {}): Note => ({
   id,
-  by: "p_len",
-  at: T1,
   element: true,
   from: at(1, 0),
   to: at(1, 27),
@@ -35,7 +33,7 @@ const note = (id: string, patch: Partial<Note> = {}): Note => ({
   ...patch,
 });
 const reply = (id: string, text: string): Reply => ({ id, by: "p_len", at: T1, body: textBody(text) });
-const draft = (patch: Partial<Draft> = {}): Draft => ({ ...firstDraft(script), made: T1, by: "p_me", ...patch });
+const draft = (patch: Partial<Draft> = {}): Draft => ({ ...firstDraft(script), made: T1, ...patch });
 const project = (...drafts: Draft[]): Board => ({ ...emptyBoard("Heist"), drafts, people: { p_me: { name: "Guest" } } });
 const opts = () => {
   let n = 0;
@@ -63,7 +61,6 @@ describe("importing a project's drafts", () => {
       ["k_4", "n_1"],
     ]);
     expect(d.comments[0].replies.map((r) => [r.id, r.body])).toEqual([["r_3", textBody("Agreed.")]]);
-    expect(d).toMatchObject({ from: null });
   });
 
   it("keeps a name no draft here has; gives each of several the name it'd have if all came in, and that's the name it comes in as, whichever are asked for", () => {
