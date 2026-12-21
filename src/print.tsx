@@ -7,7 +7,7 @@
 
 import { render } from "preact";
 import { UNTITLED, dividerName, sceneNumbers, type Board, type Draft, type Tab } from "./model";
-import { board, currentDraft, showTitlePage, tab } from "./store";
+import { board, currentDraft, tab } from "./store";
 import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
 import { isEmptyScript } from "./script";
@@ -23,7 +23,7 @@ function mountPrint(what: Tab) {
     root.id = "print-root";
     document.body.append(root);
   }
-  render(what === "script" ? <ScriptPages title={board.value.title} draft={currentDraft()} withTitlePage={showTitlePage.value} /> : <BeatSheet board={board.value} />, root);
+  render(what === "script" ? <ScriptPages title={board.value.title} draft={currentDraft()} /> : <BeatSheet board={board.value} />, root);
   document.body.classList.add("printing");
 }
 
@@ -110,7 +110,7 @@ function BeatSheet({ board: b }: { board: Board }) {
 // ---------- The script ----------
 
 /**
- * The title page (printed while the Script tab shows it, even with only the
+ * The title page (always printed first, even with only the
  * title on it): the title a third of the way down with who wrote it under
  * it, the draft bottom right, contact details bottom left. It has no page number, and the script's pages count from 1
  * after it.
@@ -133,15 +133,15 @@ export function TitlePageSheet({ title, draft }: { title: string; draft: Draft }
 /**
  * The script on US Letter pages, laid out by paginate.ts (the same pages the
  * Script tab shows), each row in its element's place; page numbers top right
- * from page 2, as is usual. The title page first, if it's shown (as the
- * Script tab shows it).
+ * from page 2, as is usual. The title page first, always (hidden on the
+ * Script tab or not).
  */
-function ScriptPages({ title, draft, withTitlePage }: { title: string; draft: Draft; withTitlePage: boolean }) {
+function ScriptPages({ title, draft }: { title: string; draft: Draft }) {
   const pages = paginate(draft.script);
   return (
     <div class="print-script">
       <style>{"@page { size: 8.5in 11in; margin: 0; }"}</style>
-      {withTitlePage && <TitlePageSheet title={title} draft={draft} />}
+      <TitlePageSheet title={title} draft={draft} />
       {pages.map((p, i) => (
         <section class="script-page" key={i}>
           {i > 0 && <div class="page-number">{i + 1}.</div>}

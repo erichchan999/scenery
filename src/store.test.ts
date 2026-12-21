@@ -29,6 +29,7 @@ import {
   editScript,
   editing,
   groups,
+  importAsDraft,
   importDrafts,
   loadBoard,
   me,
@@ -425,13 +426,39 @@ describe("drafts", () => {
     editScript([line("Ours.")], caretAt(0, 0), caretAt(0, 5));
     const theirs: Board = { ...fresh(), drafts: [{ ...firstDraft([line("One.")]), id: "x1", name: "X1" }, { ...firstDraft([line("Two.")]), id: "x2", name: "X2" }] };
     importDrafts(theirs, ["x1", "x2"], "F");
-    expect(ids()).toEqual(["d1", "x1", "x2"]);
-    deleteDraft("x2");
+    const [, one, two] = ids();
+    expect(board.value.drafts.map((d) => d.name)).toEqual(["Draft 1", "X1", "X2"]);
+    deleteDraft(two);
     undo();
     expect(ids()).toEqual(["d1"]);
     redo();
-    expect(ids()).toEqual(["d1", "x1"]);
-    expect(board.value.deleted).toEqual(["x2"]);
+    expect(ids()).toEqual(["d1", one]);
+    expect(board.value.deleted).toEqual([two]);
+  });
+
+  it("a script imported comes in as a new draft at the end, worked on; Ctrl+Z takes it out and goes back", () => {
+    editScript([line("Ours.")], caretAt(0, 0), caretAt(0, 5));
+    renameDraft("d1", "Brick");
+    const page = { ...currentDraft().titlePage, authors: "Ruth Okafor" };
+    const d = importAsDraft("Brick", [line("Theirs.")], null, "Brick & Steel");
+    expect(draftId.value).toBe(d.id);
+    // Named after the file, unless a draft has that name; the title page of the draft it came from, as the file had none.
+    expect(board.value.drafts.map((x) => x.name)).toEqual(["Brick", "Brick 2"]);
+    expect(currentDraft()).toMatchObject({ script: [line("Theirs.")], from: null, notes: [], comments: [] });
+    expect(board.value.title).toBe("Brick & Steel");
+    const withPage = importAsDraft("Steel", [line("Again.")], page);
+    expect(withPage.titlePage.authors).toBe("Ruth Okafor");
+    undo();
+    expect(draftId.value).toBe(d.id);
+    expect(ids()).toEqual(["d1", d.id]);
+    undo();
+    expect(draftId.value).toBe("d1");
+    expect(ids()).toEqual(["d1"]);
+    expect(board.value.title).toBe("T");
+    expect(currentDraft().script).toEqual([line("Ours.")]);
+    redo();
+    expect(ids()).toEqual(["d1", d.id]);
+    expect(draftId.value).toBe(d.id);
   });
 
   it("counts changes to its text as made in this copy of the project", () => {
@@ -559,16 +586,21 @@ describe("comments", () => {
     expect([showComments.value, showResolved.value, showNotes.value]).toEqual([true, false, true]);
   });
 
-  it("imported from another copy of the same draft, in one step that Ctrl+Z takes back", () => {
+  it("imported from another copy of the same draft: a new draft with them, worked on; the draft here as it was; Ctrl+Z takes it out", () => {
     const d = currentDraft();
     const theirs: Board = {
       ...board.value,
       drafts: [{ ...d, comments: [{ id: "k_theirs", by: "p_len", at: "", changed: "", note: null, from: at(1, 0), to: at(1, 4), quote: "Rain", body: textBody("From Len"), status: "open", replies: [] }] }],
     };
-    expect(importDrafts(theirs, ["d1"], "Len's copy")?.id).toBe("d1");
+    const made = importDrafts(theirs, ["d1"], "Len's copy")!;
+    expect(made.id).not.toBe("d1");
+    expect(made.name).toBe("Draft 1 (Len's copy)");
+    expect(draftId.value).toBe(made.id);
     expect(comments().map(said)).toEqual(["From Len"]);
+    expect(board.value.drafts[0].comments).toEqual([]);
     undo();
-    expect(comments()).toEqual([]);
+    expect(draftId.value).toBe("d1");
+    expect(board.value.drafts.map((x) => x.id)).toEqual(["d1"]);
   });
 
   it("a draft imported that isn't here comes in as a new draft, after the others, and is worked on", () => {

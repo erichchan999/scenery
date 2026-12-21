@@ -570,21 +570,26 @@ test.describe("pages", () => {
   });
 });
 
-/** The Script tab's own menu. */
+/** The Script tab's own menu: what's the script's, whichever draft. */
 const scriptMenu = (page: Page) => page.getByRole("button", { name: "Script menu" });
+/** The drafts menu: what's done with the draft being worked on (importing, printing, exporting). */
+const draftsMenu = (page: Page) => page.locator(".script-toolbar .draft-name");
 
-/** Script → Export…, and the kind of file chosen. */
+/** The drafts menu → Export…, and the kind of file chosen. */
 async function exportAs(page: Page, kind: "Final Draft" | "Fountain" | "Word") {
-  await scriptMenu(page).click();
+  await draftsMenu(page).click();
   await page.getByRole("menuitem", { name: "Export…" }).click();
   await page.getByRole("dialog", { name: "Export the script" }).getByRole("button", { name: new RegExp(`^${kind} `) }).click();
 }
 
 test.describe("export", () => {
 
-  test("to Final Draft, Fountain and Word, from the Script tab's menu, named after the project", async ({ app: page }) => {
+  test("to Final Draft, Fountain and Word, from the drafts menu, named after the project, the title page always with it", async ({ app: page }) => {
     await openScript(page);
-    // The title page is shown, so it goes too: even with only the title on it.
+    // The title page always goes too, even with only the title on it, and even hidden on the Script tab.
+    await scriptMenu(page).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show title page" }).click();
+    await expect(page.locator(".screen-title-page")).toHaveCount(0);
     const front = { title: "The Last Fare", page: sampleBoard().drafts[0].titlePage, always: true };
     await exportAs(page, "Final Draft");
     await expect(page.getByRole("dialog", { name: "Export the script" })).toHaveCount(0);
@@ -602,16 +607,17 @@ test.describe("export", () => {
     await expect(page.locator(".file-status")).toHaveText(SAMPLE_FILE);
 
     // Next time, the kind last used has the keyboard: Enter exports to it again.
-    await scriptMenu(page).click();
+    await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Export…" }).click();
     const dialog = page.getByRole("dialog", { name: "Export the script" });
     await expect(dialog.getByRole("button", { name: /^Word / })).toBeFocused();
-    await expect(dialog).toContainText("The title page goes with it.");
+    // Nothing to say about the title page: it always goes.
+    await expect(dialog).not.toContainText("title page");
   });
 
   test("cancelling either dialog does nothing; an empty script has nothing to export", async ({ app: page }) => {
     await openScript(page);
-    await scriptMenu(page).click();
+    await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Export…" }).click();
     await page.getByRole("dialog", { name: "Export the script" }).getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog", { name: "Export the script" })).toHaveCount(0);
@@ -624,13 +630,13 @@ test.describe("export", () => {
     await line(page, 0).click();
     await page.keyboard.press("Control+a");
     await page.keyboard.press("Backspace");
-    await scriptMenu(page).click();
+    await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Export…" }).click();
     await expect(page.locator(".banner")).toContainText("There's nothing to export yet: the script is empty.");
     await expect(page.getByRole("dialog", { name: "Export the script" })).toHaveCount(0);
   });
 
-  test("each tab has its own menu: the script's on the Script tab, the cards' on the Cards tab; the File menu, the project's", async ({ app: page }) => {
+  test("each tab has its own menu: the script's on the Script tab, the cards' on the Cards tab; the File menu, the project's; the drafts menu, a draft's", async ({ app: page }) => {
     await page.getByRole("button", { name: "File" }).click();
     await expect(page.getByRole("menuitem")).toHaveText([/^New project$/, /^Open project…Ctrl\+O$/, /^SaveCtrl\+S$/, /^Save As…/, /^Revert to saved$/]);
     await page.keyboard.press("Escape");
@@ -639,11 +645,28 @@ test.describe("export", () => {
     await page.keyboard.press("Escape");
 
     await openScript(page);
+    // The script's, whichever draft: whether the title page shows on screen.
     await scriptMenu(page).click();
-    await expect(page.getByRole("menu", { name: "Script" }).getByRole("menuitem")).toHaveText([/^Import…$/, /^Title page…$/, /^Print…Ctrl\+P$/, /^Export…$/]);
-    // One list, no groups.
-    await expect(page.getByRole("menu", { name: "Script" }).locator("hr")).toHaveCount(0);
-    await expect(page.getByRole("menuitemcheckbox", { name: "Show title page" })).toHaveAttribute("aria-checked", "true");
+    const script = page.getByRole("menu", { name: "Script" });
+    await expect(script.getByRole("menuitem")).toHaveCount(0);
+    await expect(script.getByRole("menuitemcheckbox", { name: "Show title page" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    // A draft's: the drafts, then making drafts, then what's sent out of this one, then the rest;
+    // one Import new draft…, for every kind of file.
+    await draftsMenu(page).click();
+    const drafts = page.locator(".draft-menu");
+    await expect(drafts.getByRole("menuitem")).toHaveText([
+      /^New draft$/,
+      /^Import new draft…$/,
+      /^Print…Ctrl\+P$/,
+      /^Export…$/,
+      /^Compare drafts…$/,
+      /^Title page…$/,
+      /^Rename draft…$/,
+      /^Delete draft…$/,
+    ]);
+    await expect(drafts.locator("hr")).toHaveCount(3);
+    await expect(drafts.getByRole("menuitem", { name: /Import draft/ })).toHaveCount(0);
   });
 });
 
@@ -665,39 +688,35 @@ test.describe("import", () => {
     ["transition", "CUT TO:"],
   ];
 
-  test("Script → Import a script: in place of the script, once you say so, and Ctrl+Z puts it back", async ({ app: page }) => {
+  test("the drafts menu → Import new draft…: a new draft, named after the file, nothing asked or replaced; Ctrl+Z takes it out", async ({ app: page }) => {
     await writeFile(page, "Brick.fountain", BRICK);
     await controls(page, { open: "Brick.fountain" });
     const asked: string[] = [];
-    page.once("dialog", (d) => {
+    page.on("dialog", (d) => {
       asked.push(d.message());
-      void d.accept();
+      void d.dismiss();
     });
     await openScript(page);
-    await scriptMenu(page).click();
-    await page.getByRole("menuitem", { name: "Import…" }).click();
+    await draftsMenu(page).click();
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
     await expect.poll(() => lines(page)).toEqual(BRICK_LINES);
-    expect(asked[0]).toContain("Replace the script with “Brick.fountain”?");
-    // Its title page came with it; the project already had a name, so it keeps it.
-    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts[0].titlePage.authors).toBe("Stu Maschwitz");
+    expect(asked).toEqual([]);
+    await expect(page.locator(".script-toolbar .draft-label")).toHaveText("Brick");
+    await expect(page.locator(".banner")).toContainText("Imported “Brick.fountain” as a new draft, “Brick”. Ctrl+Z on the Script tab takes it back.");
+    // Its title page came with it; the project already had a name, so it keeps it. The draft it was on is as it was.
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts.map((d: { name: string }) => d.name)).toEqual(["Draft 1", "Brick"]);
+    const file = await readBoard(page, SAMPLE_FILE);
+    expect(file.drafts[1].titlePage.authors).toBe("Stu Maschwitz");
+    expect(file.drafts[0].script).toEqual(sampleScript());
     await expect(page.locator(".board-title")).toHaveText("The Last Fare");
 
     await page.keyboard.press("Control+z");
+    await expect(page.locator(".script-toolbar .draft-label")).toHaveText("Draft 1");
     await expect.poll(() => lines(page)).toEqual(sampleScript().map((l) => [l.type, l.text]));
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts).toHaveLength(1);
   });
 
-  test("said no to, it leaves the script as it was", async ({ app: page }) => {
-    await writeFile(page, "Brick.fountain", BRICK);
-    await controls(page, { open: "Brick.fountain" });
-    page.once("dialog", (d) => void d.dismiss());
-    await openScript(page);
-    await scriptMenu(page).click();
-    await page.getByRole("menuitem", { name: "Import…" }).click();
-    await expect.poll(() => page.evaluate(() => document.querySelectorAll(".script-text .ln").length)).toBe(sampleScript().length);
-    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
-  });
-
-  test("a Final Draft file dropped on the page; into an empty script, nothing to ask", async ({ app: page }) => {
+  test("a Final Draft file dropped on the page; into a draft with nothing in it, that draft", async ({ app: page }) => {
     await blankScript(page);
     const fdx = toFdx([L("scene", "int. diner - night"), L("action", "Rain."), L("shot", "close on the cup")]);
     await page.evaluate((text) => {
@@ -751,8 +770,8 @@ test.describe("import", () => {
     await writeFile(page, "Script.pdf", "%PDF-1.7");
     await controls(page, { open: "Script.pdf" });
     await openScript(page);
-    await scriptMenu(page).click();
-    await page.getByRole("menuitem", { name: "Import…" }).click();
+    await draftsMenu(page).click();
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
     await expect(page.locator(".banner")).toContainText("Couldn't import Script.pdf. PDFs can't be imported.");
   });
 });
@@ -761,7 +780,7 @@ test.describe("title page", () => {
 
   test("filled in, it's saved with the project, prints before the script, and Ctrl+Z on the Script tab takes it back", async ({ app: page }) => {
     await openScript(page);
-    await scriptMenu(page).click();
+    await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Title page…" }).click();
     const dialog = page.getByRole("dialog", { name: "Title page" });
     await expect(dialog.getByLabel("Title")).toBeFocused();
@@ -799,9 +818,9 @@ test.describe("title page", () => {
     await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts[0].titlePage.authors).toBe("");
   });
 
-  test("what's in a box is what prints: the credit as it prints, the date at a click, the page beside them; hidden, it isn't shown", async ({ app: page }) => {
+  test("what's in a box is what prints: the credit as it prints, the date at a click, the page beside them; hidden, it isn't shown but still prints", async ({ app: page }) => {
     await openScript(page);
-    await scriptMenu(page).click();
+    await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Title page…" }).click();
     const dialog = page.getByRole("dialog", { name: "Title page" });
     // No made-up examples in the boxes: the credit's the one thing filled in, as it prints.
@@ -825,20 +844,29 @@ test.describe("title page", () => {
     await expect(dialog.getByRole("button", { name: "+ Today's date" })).toBeDisabled();
     await expect(preview.locator(".title-draft")).toHaveText(today);
 
-    // Hidden, it's neither shown before page 1 nor printed.
-    await dialog.getByLabel("Show it before page 1, and print and export it").uncheck();
-    await expect(dialog.locator("figcaption")).toHaveText("Hidden: not shown, printed or exported");
+    // Whether it's shown isn't asked here: that's Script → Show title page.
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    // No caption under the page beside the boxes.
+    await expect(dialog).not.toContainText("As it prints");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".screen-title-page")).toHaveCount(0);
     await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).drafts[0].titlePage).toEqual({ credit: "", authors: "Ruth Okafor", source: "", draft: today, contact: "" });
+
+    // Hidden, it isn't shown before page 1; it still prints.
+    await scriptMenu(page).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show title page" }).click();
+    await expect(page.locator(".screen-title-page")).toHaveCount(0);
     await scriptMenu(page).click();
     await expect(page.getByRole("menuitemcheckbox", { name: "Show title page" })).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    await expect(page.locator("#print-root .title-page .title-middle > div")).toHaveText(["THE LAST FARE", "", "Written by", "", "Ruth Okafor"]);
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   });
 
   test("Esc or Cancel leaves it as it was", async ({ app: page }) => {
     await openScript(page);
-    await scriptMenu(page).click();
+    await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Title page…" }).click();
     const dialog = page.getByRole("dialog", { name: "Title page" });
     await dialog.getByLabel("Author").fill("Nobody");

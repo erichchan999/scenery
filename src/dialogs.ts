@@ -5,16 +5,16 @@ import type { DraftImport } from "./importDraft";
 /** The mouse and keyboard help sheet: the help for which tab. */
 export const helpOpen = signal<Tab | null>(null);
 
-/** The Script tab's menu → Title page. */
+/** The drafts menu → Title page. */
 export const titlePageOpen = signal(false);
 
-/** The Script tab's menu → Export: which kind of file to export the script as. */
+/** The drafts menu → Export: which kind of file to export the draft as. */
 export const exportOpen = signal(false);
 
 /** The Script tab's drafts menu → Rename draft. */
 export const renameDraftOpen = signal(false);
 
-/** What importing another project file's drafts would do, waiting for a yes (Import draft…). */
+/** What importing another project file's drafts would do, waiting for which of them (the drafts menu → Import new draft…). */
 export interface ImportOffer {
   /** The file's name. */
   name: string;

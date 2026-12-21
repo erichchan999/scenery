@@ -1,9 +1,9 @@
-// The Script tab's menu → Export…: which kind of file (ExportDialog), then
-// the script (and its title page, if it's shown) as a Final Draft, Fountain
+// The drafts menu → Export…: which kind of file (ExportDialog), then
+// the draft's script and its title page as a Final Draft, Fountain
 // or Word file, saved where you choose (Chrome, Edge) or downloaded
 // (elsewhere). See exportScript.ts and docx.ts for what's in each.
 
-import { board, currentDraft, showTitlePage } from "./store";
+import { board, currentDraft } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";
 import { download } from "./browserBoards";
 import { fileNameFromTitle } from "./fileFormat";
@@ -66,7 +66,7 @@ export function lastExportFormat(): ExportFormat {
 
 const nothingToExport = () => isEmptyScript(currentDraft(board.value).script);
 
-/** Script → Export…: ask which kind of file; or say why there's nothing to export. */
+/** The drafts menu → Export…: ask which kind of file; or say why there's nothing to export. */
 export function openExport() {
   if (nothingToExport()) {
     notice.value = "There's nothing to export yet: the script is empty.";
@@ -86,8 +86,8 @@ export async function exportScript(format: ExportFormat) {
   }
   remember(LAST_FORMAT, format);
   const f = FORMATS[format];
-  // The title page goes with it as the Script tab shows it: if it's shown, even with only the title on it.
-  const data = f.make(lines, showTitlePage.value ? { title: b.title, page: draft.titlePage, always: true } : undefined);
+  // The title page always goes with it, even with only the title on it (hidden on the Script tab or not).
+  const data = f.make(lines, { title: b.title, page: draft.titlePage, always: true });
   const name = fileNameFromTitle(b.title, f.extension);
   if (!savesToDisk) return download(name, data);
 

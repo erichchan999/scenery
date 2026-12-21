@@ -586,7 +586,6 @@ const UNSUPPORTED: Record<string, string> = {
   ".doc": "Older Word files (.doc) can't be imported. Open it in Word and save it as a Word Document (.docx) first.",
   ".celtx": "Celtx projects can't be imported. Export it as .fdx first.",
   ".highland": "Highland files can't be imported. Export it as Fountain or .fdx first.",
-  ".scenery": "That's a project: open it with File → Open project.",
 };
 
 /** Read a screenplay file into lines of the script, by its name and what's in it. */

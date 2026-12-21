@@ -1,5 +1,5 @@
 import { batch, effect, signal } from "@preact/signals";
-import { UNTITLED, type Block, type Board, type CardId, type ColorName, type Comment, type CommentStatus, type Draft, type Note, type Point, type Tab } from "./model";
+import { UNTITLED, type Block, type Board, type CardId, type ColorName, type Comment, type CommentStatus, type Draft, type Note, type Point, type Tab, type TitlePage } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, type Camera } from "./geometry";
 import { caretAt, ordered, type Pos, type Sel, type Script } from "./script";
 import { ONE_GROUP, readGroups, toggleSplit, type Groups } from "./tabs";
@@ -26,6 +26,7 @@ import {
   nextDraftName,
   randomId,
   removeDraft,
+  unusedName,
   updateComment,
   updateDraft,
   updateNote,
@@ -750,7 +751,11 @@ export function setShown(patch: Partial<Shown>) {
   remember(SHOW_KEY, JSON.stringify(next));
 }
 
-/** The Script tab shows the title page before page 1 (and prints and exports it): on to begin with; remembered in this browser. */
+/**
+ * The Script tab shows the title page before page 1: on to begin with;
+ * remembered in this browser. Only on screen: printing and exporting always
+ * have it.
+ */
 const TITLE_PAGE_KEY = "scenery.titlePage";
 export const showTitlePage = signal(recall(TITLE_PAGE_KEY) !== "hidden");
 export function setTitlePageShown(on: boolean) {
@@ -759,24 +764,62 @@ export function setTitlePageShown(on: boolean) {
 }
 
 /**
- * Import drafts `ids` of another project file (see importDraft.ts), as one
- * step in the history of the first draft it changes or brings in, which is
- * worked on: Ctrl+Z there takes it all back. That draft; null if nothing came in.
+ * An import: the project as it is after it, with `target` the draft it
+ * brought in or changed, which is worked on. One step in that draft's
+ * history: Ctrl+Z there takes it all back, and goes back to the draft
+ * worked on before.
+ */
+function imported(before: Board, after: Board, target: string) {
+  const was = currentDraft(before).id;
+  batch(() => {
+    stopEditing();
+    board.value = after;
+    showDraft(target);
+    record({ before, after, draftBefore: was, draftAfter: target }, "script");
+    syncHistory();
+  });
+}
+
+/**
+ * Import drafts `ids` of another project file (see importDraft.ts), each as
+ * a new draft at the end, as one step in the history of the first of them,
+ * which is worked on: Ctrl+Z there takes it all back. That draft; null if
+ * none came in.
  */
 export function importDrafts(theirs: Board, ids: readonly string[], from: string): Draft | null {
   const before = board.value;
   const after = applyImport(before, theirs, ids, { newId: randomId, from });
   if (after === before) return null;
-  const target = after.drafts.find((d) => !before.drafts.includes(d)) ?? currentDraft(after);
-  const was = currentDraft(before).id;
-  batch(() => {
-    stopEditing();
-    board.value = after;
-    showDraft(target.id);
-    record({ before, after, draftBefore: was, draftAfter: target.id }, "script");
-    syncHistory();
-  });
+  const target = after.drafts[before.drafts.length];
+  imported(before, after, target.id);
   return target;
+}
+
+/**
+ * A script from another program's file, as a new draft at the end, worked
+ * on: named `name` (or "name 2"... if a draft has that name), its title page
+ * the file's, or else the one of the draft being worked on, as New draft's
+ * is. `title` names the project too. Ctrl+Z on it takes it out again.
+ */
+export function importAsDraft(name: string, script: Script, titlePage: TitlePage | null, title?: string): Draft {
+  const before = board.value;
+  const by = me();
+  const d: Draft = {
+    id: randomId("d_"),
+    name: unusedName(name.trim() || nextDraftName(before.drafts), before.drafts),
+    made: now(),
+    from: null,
+    by,
+    edits: {},
+    script,
+    titlePage: titlePage ?? currentDraft(before).titlePage,
+    notes: [],
+    comments: [],
+  };
+  let after = withPerson(insertDraft(before, d), by);
+  if (title && title !== after.title) after = { ...after, title };
+  imported(before, after, d.id);
+  return d;
 }
 
 // ---------- Selection ----------

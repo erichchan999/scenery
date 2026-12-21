@@ -3,7 +3,7 @@
 Write a screenplay, and lay out its scenes on index cards. A project has two
 tabs: **Script**, a screenplay editor that keeps to the standard format as you
 type (prints it, title page and all, exports it to Final Draft, Fountain
-and Word, and imports scripts from them or from text), and
+and Word, and imports scripts from them or from text as new drafts), and
 **Cards**, a freeform **scratch area** for loose ideas above a **timeline**
 that is the story. The two are separate; use either or both. It's one page
 that runs in the browser. Every project is kept in the browser's own storage,
@@ -56,7 +56,8 @@ which is how Firefox and Safari look to the app.
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
 | `src/exportScript.ts`, `src/docx.ts`, `src/exportScriptFile.ts` | The script as Final Draft, Fountain and Word files, and choosing which and saving it |
-| `src/importScript.ts`, `src/importDocx.ts`, `src/importScriptFile.ts` | Final Draft, Fountain, Word and laid-out text read into the script, and picking or dropping the file |
+| `src/importScript.ts`, `src/importDocx.ts`, `src/importScriptFile.ts` | Final Draft, Fountain, Word and laid-out text read in as a new draft, and picking or dropping the file (a script or a project) |
+| `src/importDraft.ts`, `src/importDraftFile.ts` | Another project file's drafts brought in as new drafts, and which of them to import |
 | `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |
 | `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
 | `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |

@@ -17,12 +17,10 @@ import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
 import { ElementIcon } from "./ElementIcon";
 import { FindBar } from "./FindBar";
-import { MenuAction, MenuCheck, TabMenu } from "./Menu";
+import { MenuCheck, TabMenu } from "./Menu";
 import { HelpButton } from "./HelpDialog";
 import { titlePageOpen } from "../dialogs";
-import { printScript } from "../print";
-import { openExport } from "../exportScriptFile";
-import { importScript, importScriptFile } from "../importScriptFile";
+import { importFile } from "../importScriptFile";
 import { titlePageText } from "../titlePage";
 import { TitlePageSheet } from "./TitlePageDialog";
 
@@ -298,7 +296,7 @@ export function ScriptTab() {
     zoomScriptTo(scriptZoom.value * Math.exp(-wheelPixels(e, scroller.current?.clientHeight ?? 800).y * 0.002), { x: e.clientX, y: e.clientY });
   };
 
-  // A screenplay file dropped on the page: imported, in place of the script. (Not on a note or comment.)
+  // A screenplay or project file dropped on the page: imported, as the drafts menu's Import new draft… does. (Not on a note or comment.)
   const hasFiles = (e: DragEvent) => (e.dataTransfer?.types.includes("Files") ?? false) && !(e.target instanceof Element && e.target.closest(".side-margin"));
   const onDragOver = (e: DragEvent) => {
     if (!hasFiles(e)) return;
@@ -309,7 +307,7 @@ export function ScriptTab() {
     const file = e.dataTransfer?.files[0];
     if (!hasFiles(e) || !file) return;
     e.preventDefault();
-    void importScriptFile(file);
+    void importFile(file);
   };
 
   return (
@@ -451,17 +449,16 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
   );
 }
 
-/** The Script tab's own menu: bringing a script in, its title page, printing and exporting it. */
+/**
+ * The Script tab's own menu: what's the script's, whichever draft. What's
+ * done with one draft (its title page, importing, printing, exporting) is
+ * in the drafts menu.
+ */
 function ScriptMenu() {
-  const locked = isLocked(board.value);
   const shown = showTitlePage.value;
   return (
-    <TabMenu label="Script" title="Import, title page, print, export">
-      <MenuAction label="Import…" run={importScript} disabled={locked} />
-      <MenuAction label="Title page…" run={() => (titlePageOpen.value = true)} disabled={locked} />
-      <MenuCheck label="Show title page" on={shown} run={() => setTitlePageShown(!shown)} />
-      <MenuAction label="Print…" keys="Ctrl+P" run={printScript} />
-      <MenuAction label="Export…" run={openExport} />
+    <TabMenu label="Script" title="Show title page">
+      <MenuCheck label="Show title page" title="On screen, before page 1: it always prints and exports" on={shown} run={() => setTitlePageShown(!shown)} />
     </TabMenu>
   );
 }

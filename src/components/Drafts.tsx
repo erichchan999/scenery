@@ -1,11 +1,15 @@
 // The Script tab's drafts: which one is being worked on, a step back or on
-// to the next, and making, renaming and deleting them. See SCOPE.md, "Drafts".
+// to the next; making, importing, comparing, renaming and deleting them;
+// and what's done with the one being worked on (printing it, exporting it,
+// its title page). See SCOPE.md, "Drafts".
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { board, currentDraft, deleteDraft, draftId, newDraft, renameDraft, showDraft, stepDraft, toggleLock } from "../store";
 import { draftIndex } from "../drafts";
-import { compareOpen, renameDraftOpen } from "../dialogs";
-import { importDraft } from "../importDraftFile";
+import { compareOpen, renameDraftOpen, titlePageOpen } from "../dialogs";
+import { importAny } from "../importScriptFile";
+import { printScript } from "../print";
+import { openExport } from "../exportScriptFile";
 import { keep } from "../dom";
 import { Modal } from "./Modal";
 import { Menu, MenuAction, MenuCheck, MenuHeading } from "./Menu";
@@ -27,7 +31,12 @@ function compareDrafts(drafts: readonly { id: string }[], i: number) {
   compareOpen.value = i > 0 ? { older: drafts[i - 1].id, newer: drafts[i].id } : { older: drafts[0].id, newer: drafts[1].id };
 }
 
-/** ‹ Draft 2 ▾ ›: the draft being worked on, the ones either side, and a menu of them all. */
+/**
+ * ‹ Draft 2 ▾ ›: the draft being worked on, the ones either side, and a menu
+ * of them all; then what makes drafts (New, Import), what's sent out of
+ * this one (Print, Export), and the rest (Compare, Title page, Rename,
+ * Lock, Delete).
+ */
 export function DraftSwitcher() {
   const b = board.value;
   const d = currentDraft(b);
@@ -43,7 +52,7 @@ export function DraftSwitcher() {
           <button type="button" class="draft-step" aria-label="Previous draft" title={i > 0 ? `Back to ${b.drafts[i - 1].name}` : "This is the first draft"} disabled={i <= 0} onMouseDown={keep} onClick={() => stepDraft(-1)}>
             ‹
           </button>
-          <button type="button" class="draft-name" title="Drafts" {...opener}>
+          <button type="button" class="draft-name" title="Drafts: import, print, export, compare, title page" {...opener}>
             {d.locked && <LockIcon />}
             <span class="draft-label">{d.name}</span>
             <span class="draft-caret" aria-hidden="true">
@@ -64,9 +73,14 @@ export function DraftSwitcher() {
       ))}
       <hr />
       <MenuAction label="New draft" title={`A copy of ${d.name}, with its notes and open comments`} run={newDraft} />
-      <MenuAction label="Import draft…" title="Drafts from another copy of this project: one that's the same as a draft here brings only its new notes and comments" run={importDraft} />
-      <MenuAction label="Rename draft…" run={() => (renameDraftOpen.value = true)} />
+      <MenuAction label="Import new draft…" title="A script (Final Draft, Fountain, Word, text), or drafts from another project, as new drafts" run={importAny} />
+      <hr />
+      <MenuAction label="Print…" keys="Ctrl+P" title={`${d.name}, its title page first`} run={printScript} />
+      <MenuAction label="Export…" title={`${d.name}, its title page first, as a Final Draft, Fountain or Word file`} run={openExport} />
+      <hr />
       <MenuAction label="Compare drafts…" title="Two drafts side by side, scene by scene" disabled={b.drafts.length <= 1} run={() => compareDrafts(b.drafts, i)} />
+      <MenuAction label="Title page…" title={d.locked ? "The draft is locked" : `${d.name}'s title page`} disabled={!!d.locked} run={() => (titlePageOpen.value = true)} />
+      <MenuAction label="Rename draft…" run={() => (renameDraftOpen.value = true)} />
       <MenuCheck
         label="Lock draft"
         on={!!d.locked}

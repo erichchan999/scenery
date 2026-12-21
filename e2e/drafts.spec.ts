@@ -577,7 +577,7 @@ test.describe("drafts", () => {
     await page.getByRole("menuitem", { name: "Resolve" }).click();
 
     await page.locator(".draft-name").click();
-    await page.getByRole("menuitem", { name: "New draft" }).click();
+    await page.getByRole("menuitem", { name: "New draft", exact: true }).click();
     await expect(draftName(page)).toHaveText("Draft 2");
     await expect(editor(page)).toBeFocused();
     await expect(card(page)).toHaveText(/How hard\?/); // the open one came; the resolved one didn't
@@ -616,7 +616,7 @@ test.describe("drafts", () => {
     await page.locator(".draft-name").click();
     await expect(page.getByRole("menuitem", { name: "Delete draft…" })).toBeDisabled();
     await expect(page.getByRole("menuitem", { name: "Compare drafts…" })).toBeDisabled();
-    await page.getByRole("menuitem", { name: "New draft" }).click();
+    await page.getByRole("menuitem", { name: "New draft", exact: true }).click();
 
     await page.locator(".draft-name").click();
     await page.getByRole("menuitem", { name: "Rename draft…" }).click();
@@ -640,25 +640,24 @@ test.describe("drafts", () => {
     expect((await fileOf(page)).drafts).toHaveLength(1);
   });
 
-  test("Import goes into the draft being worked on, in place of it, once you say so", async ({ app: page }) => {
+  test("Import new draft… makes a new draft at the end, even from a locked one, and leaves the one worked on as it was", async ({ app: page }) => {
     await openScript(page);
     await page.locator(".draft-name").click();
-    await page.getByRole("menuitem", { name: "New draft" }).click();
+    await page.getByRole("menuitem", { name: "New draft", exact: true }).click();
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitemcheckbox", { name: "Lock draft" }).click();
     await writeFile(page, "Diner.fountain", "INT. DINER - NIGHT\n\nRain on the windows.\n");
     await controls(page, { open: "Diner.fountain" });
-    const asked: string[] = [];
-    page.once("dialog", (d) => {
-      asked.push(d.message());
-      void d.accept();
-    });
-    await page.getByRole("button", { name: "Script menu" }).click();
-    await page.getByRole("menuitem", { name: "Import…" }).click();
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
     await expect.poll(() => lines(page)).toEqual([
       ["scene", "INT. DINER - NIGHT"],
       ["action", "Rain on the windows."],
     ]);
-    expect(asked[0]).toContain("Replace “Draft 2” with “Diner.fountain”?");
+    await expect(draftName(page)).toHaveText("Diner");
+    await expect.poll(async () => (await fileOf(page)).drafts.map((d: Draft) => d.name)).toEqual(["Draft 1", "Draft 2", "Diner"]);
     await page.getByRole("button", { name: "Previous draft" }).click();
+    await expect(draftName(page)).toHaveText("Draft 2");
     await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
   });
 });
@@ -695,45 +694,46 @@ test.describe("importing a draft", () => {
     return { ...b, drafts: [change(b.drafts[0])], people: { p_len: { name: "Guest" } } };
   };
 
-  test("from a copy of the project sent back: the same draft, so only its new notes and comments come in; Ctrl+Z takes it back", async ({ app: page }) => {
+  test("from a copy of the project sent back, the same draft as here: a new draft all the same, with its notes and comments; the draft here as it was; Ctrl+Z takes it out", async ({ app: page }) => {
     await openScript(page);
     await writeFile(page, "Back from Len.scenery", serialize(copy((d) => ({ ...d, notes: [LEN_NOTE], comments: [LEN_COMMENT] })), DEFAULT_VIEW));
     await controls(page, { open: "Back from Len.scenery" });
 
+    // Its one draft comes straight in: nothing to choose.
     await page.locator(".draft-name").click();
-    await page.getByRole("menuitem", { name: "Import draft…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Import draft" });
-    await expect(dialog.locator(".import-from")).toHaveText("From Back from Len.scenery:");
-    await expect(dialog.locator(".import-list li")).toHaveText(["Draft 1 — the same as “Draft 1” here: 1 new note, 1 new comment"]);
-    await expect(dialog.getByRole("checkbox")).toBeChecked();
-    await dialog.getByRole("button", { name: "Import" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(draftName(page)).toHaveText("Draft 1");
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
+    await expect(draftName(page)).toHaveText("Draft 1 (Back from Len)");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(said(card(page))).toHaveText("Love this line.");
     await expect(said(noteCard(page))).toHaveText("The laundromat on Kings Road.");
-    await expect(page.locator(".banner")).toContainText("Imported from “Back from Len.scenery”. Ctrl+Z on the Script tab takes it back.");
-    await expect.poll(async () => (await fileOf(page)).drafts[0].comments.map((c: Comment) => c.id)).toEqual(["k_len"]);
-    expect((await fileOf(page)).drafts[0].notes.map((n: Note) => n.id)).toEqual(["n_len"]);
+    await expect(page.locator(".banner")).toContainText("Imported “Back from Len.scenery” as a new draft, “Draft 1 (Back from Len)”. Ctrl+Z on the Script tab takes it back.");
+    await expect.poll(async () => (await fileOf(page)).drafts.map((d: Draft) => d.name)).toEqual(["Draft 1", "Draft 1 (Back from Len)"]);
+    const file = await fileOf(page);
+    expect(file.drafts[0].comments).toEqual([]);
+    expect(file.drafts[0].notes).toEqual([]);
+    // Ids of its own: nothing shares one with what's here.
+    expect(file.drafts[1].comments.map((c: Comment) => c.id)).not.toContain("k_len");
+    expect(file.drafts[1].notes).toHaveLength(1);
 
     await line(page, 0).click();
     await page.keyboard.press("Control+z");
+    await expect(draftName(page)).toHaveText("Draft 1");
     await expect(card(page)).toHaveCount(0);
     await expect(noteCard(page)).toHaveCount(0);
+    await expect.poll(async () => (await fileOf(page)).drafts).toHaveLength(1);
   });
 
-  test("a draft changed there comes in as a new draft, beside the one it was, with its comments", async ({ app: page }) => {
+  test("a draft changed there comes in as a new draft, with its comments", async ({ app: page }) => {
     const changed = (l: ScriptLine, i: number) => (i === 5 ? { ...l, text: "Ruth smiles. She plays it again, louder." } : l);
     await writeFile(page, "Len's pass.scenery", serialize(copy((d) => ({ ...d, script: d.script.map(changed), edits: { c_len: 4 }, comments: [LEN_COMMENT] })), DEFAULT_VIEW));
     await controls(page, { open: "Len's pass.scenery" });
     await openScript(page);
     await page.locator(".draft-name").click();
-    await page.getByRole("menuitem", { name: "Import draft…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Import draft" });
-    await expect(dialog.locator(".import-list li")).toHaveText(["Draft 1 — a new draft, “Draft 1 (Len's pass)”, with its 1 comment"]);
-    await dialog.getByRole("button", { name: "Import" }).click();
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
 
     await expect(page.getByRole("tab", { name: "Script" })).toHaveAttribute("aria-selected", "true");
     await expect(draftName(page)).toHaveText("Draft 1 (Len's pass)");
+    await expect(page.locator(".banner")).toContainText("Imported “Len's pass.scenery” as a new draft, “Draft 1 (Len's pass)”.");
     await expect(line(page, 5)).toHaveText("Ruth smiles. She plays it again, louder.");
     await expect(said(card(page))).toHaveText("Love this line.");
     await page.getByRole("button", { name: "Previous draft" }).click();
@@ -742,14 +742,46 @@ test.describe("importing a draft", () => {
     await expect(card(page)).toHaveCount(0);
   });
 
-  test("a copy with nothing new says so", async ({ app: page }) => {
-    await writeFile(page, "Same.scenery", serialize(sampleBoard(), DEFAULT_VIEW));
-    await controls(page, { open: "Same.scenery" });
+  test("from a file of several drafts: which of them, all to begin with, and how many", async ({ app: page }) => {
+    const b = sampleBoard();
+    const at = (d: Draft, id: string, name: string, text: string): Draft => ({ ...d, id, name, made: AT, script: d.script.map((l, i) => (i === 5 ? { ...l, text } : l)) });
+    const theirs: Board = {
+      ...b,
+      drafts: [{ ...b.drafts[0], comments: [LEN_COMMENT] }, at(b.drafts[0], "d_two", "Draft 2", "Ruth laughs."), at(b.drafts[0], "d_three", "Polish", "Ruth hums.")],
+      people: { p_len: { name: "Guest" } },
+    };
+    await writeFile(page, "Len.scenery", serialize(theirs, DEFAULT_VIEW));
+    await controls(page, { open: "Len.scenery" });
     await openScript(page);
     await page.locator(".draft-name").click();
-    await page.getByRole("menuitem", { name: "Import draft…" }).click();
-    await expect(page.locator(".banner")).toContainText("“Same.scenery” has nothing this project hasn't already: its draft is the same as here, with no notes or comments new to them.");
-    await expect(page.getByRole("dialog", { name: "Import draft" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Import from “Len.scenery”" });
+    // Each as a new draft: the name it gets here, if a draft has its own, and what's on it.
+    await expect(dialog.locator(".import-list li")).toHaveText(["Draft 1 as “Draft 1 (Len)” · 1 comment", "Draft 2", "Polish"]);
+    const all = dialog.getByRole("checkbox", { name: "All 3 drafts" });
+    await expect(all).toBeChecked();
+    await expect(dialog.getByRole("button", { name: "Import 3 drafts" })).toBeEnabled();
+    // One left out: not all, and one fewer.
+    await dialog.getByRole("checkbox", { name: /^Polish/ }).uncheck();
+    await expect(all).not.toBeChecked();
+    expect(await all.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(true);
+    // None, then all again.
+    await all.click();
+    await expect(dialog.locator(".import-list input:checked")).toHaveCount(3);
+    await all.click();
+    await expect(dialog.locator(".import-list input:checked")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Import" })).toBeDisabled();
+    await dialog.getByRole("checkbox", { name: /^Draft 1/ }).check();
+    await dialog.getByRole("checkbox", { name: /^Draft 2/ }).check();
+    await dialog.getByRole("button", { name: "Import 2 drafts" }).click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".banner")).toContainText("Imported 2 drafts from “Len.scenery”. Ctrl+Z on the Script tab takes it back.");
+    await expect(draftName(page)).toHaveText("Draft 1 (Len)");
+    await expect.poll(async () => (await fileOf(page)).drafts.map((d: Draft) => d.name)).toEqual(["Draft 1", "Draft 1 (Len)", "Draft 2"]);
+    const file = await fileOf(page);
+    expect(file.drafts[0].comments).toEqual([]);
+    expect(file.drafts[1].comments.map((c: Comment) => c.body)).toEqual([LEN_COMMENT.body]);
   });
 });
 

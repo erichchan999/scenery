@@ -77,8 +77,8 @@ const SCRIPT_KEYS: [string, string][] = [
   ["Ctrl+F", "Find in the script (Enter: next · Shift+Enter: back)"],
   ["Ctrl+wheel · Ctrl+0", "Zoom · back to 100%"],
   ...FILE_KEYS,
-  ["Ctrl+P", "Print the script"],
-  ["Drop a script file", "Import it (.fdx, .fountain, .docx, .txt)"],
+  ["Ctrl+P", "Print the draft"],
+  ["Drop a script or project file", "Import it as a new draft (.fdx, .fountain, .docx, .txt, .scenery)"],
 ];
 
 const Table = ({ rows }: { rows: [string, string][] }) => (

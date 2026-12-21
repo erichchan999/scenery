@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { titlePageOpen } from "../dialogs";
 import { Modal } from "./Modal";
-import { board, changeDraft, currentDraft, setTitlePageShown, showTitlePage } from "../store";
+import { board, changeDraft, currentDraft } from "../store";
 import { DEFAULT_CREDIT, TITLE_PAGE_FIELDS, UNTITLED, type TitlePage } from "../model";
 import { TITLE_ROW, titlePageText, type MiddlePart, type TitlePageText } from "../titlePage";
 
@@ -37,7 +37,7 @@ export function TitlePageSheet({ t, lit }: { t: TitlePageText; lit?: Part | null
 const todayText = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
 /**
- * Script → Title page…: the title (the project's own) and what goes round it,
+ * The drafts menu → Title page…: the title (the project's own) and what goes round it,
  * on the draft being worked on (each draft has its own), with the page as it
  * prints beside them. What's in a box is what prints, and an empty box prints
  * nothing: nothing is filled in but the credit, which a title page with a
@@ -51,7 +51,6 @@ export function TitlePageDialog() {
     const p = currentDraft(b).titlePage;
     return { ...p, credit: p.credit.trim() || DEFAULT_CREDIT };
   });
-  const [shown, setShown] = useState(showTitlePage.peek());
   const [focused, setFocused] = useState<Part | null>("title");
   const first = useRef<HTMLInputElement>(null);
   const draftBox = useRef<HTMLTextAreaElement>(null);
@@ -73,7 +72,6 @@ export function TitlePageDialog() {
         (d) => (samePage ? d : { ...d, titlePage: next }),
         (cur) => (cur.title === t ? cur : { ...cur, title: t }),
       );
-    if (shown !== showTitlePage.peek()) setTitlePageShown(shown);
     close();
   };
 
@@ -162,17 +160,12 @@ export function TitlePageDialog() {
                 <textarea id="title-page-draft" rows={4} ref={draftBox} {...field("draft")} />
               </div>
             </div>
-            <label class="title-show">
-              <input type="checkbox" checked={shown} onChange={(e) => setShown(e.currentTarget.checked)} />
-              Show it before page 1, and print and export it
-            </label>
           </div>
-          <figure class="title-preview-wrap" aria-hidden="true">
-            <div class={`screen-title-page title-preview${shown ? "" : " hidden"}`}>
+          <div class="title-preview-wrap" aria-hidden="true">
+            <div class="screen-title-page title-preview">
               <TitlePageSheet t={preview} lit={focused} />
             </div>
-            <figcaption>{shown ? "As it prints" : "Hidden: not shown, printed or exported"}</figcaption>
-          </figure>
+          </div>
         </div>
         <div class="modal-actions">
           <button type="button" onClick={close}>

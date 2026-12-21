@@ -24,15 +24,15 @@ switch that off).
 | Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
 | Script | Standard screenplay format as you type: scene, action, character, parenthetical, dialogue, transition, shot, each with its icon. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
-| Pages | US Letter, Courier 12pt, 54 lines a page, spaced and broken as Final Draft's standard template does it, and shown as you write. An optional title page |
+| Pages | US Letter, Courier 12pt, 54 lines a page, spaced and broken as Final Draft's standard template does it, and shown as you write. A title page, always printed and exported (hidden on screen if you like) |
 | Organising | Colour per card from a fixed palette; no named legend |
 | Delete | Card is removed; Ctrl+Z / Ctrl+Y undo and redo. No bin |
 | Saving | Always kept in the browser. Chrome: Ctrl+S saves to the project's file (the first time, choose it); Auto save writes it live (a switch turns it off); Save As makes a copy; Revert to saved |
 | Drafts | The script has drafts, all in the one project and file: a new one copies the draft you're on (its notes and open comments too), and every draft stays editable. ‹ › and a menu in the Script tab's toolbar go from one to another. Two drafts compare side by side, scene by scene. Save As copies the whole project, drafts and all |
-| Comments | On the script only, Google Docs style: select some text, comment, reply, resolve. A comment can have some script in it (a change you'd make, in the script's own format, to copy into the script), pictures and songs on Spotify. Each comment belongs to its draft. Everyone is **Guest** until there are accounts; the file keeps who wrote what for when there are. A copy of the project sent out to be read and sent back comes in with **Import draft**: only what's new, if its drafts are the same |
+| Comments | On the script only, Google Docs style: select some text, comment, reply, resolve. A comment can have some script in it (a change you'd make, in the script's own format, to copy into the script), pictures and songs on Spotify. Each comment belongs to its draft. Everyone is **Guest** until there are accounts; the file keeps who wrote what for when there are. A copy of the project sent out to be read and sent back comes in with **Import new draft…** in the drafts menu: its drafts as new drafts, comments and all, beside yours |
 | Notes | The writer's own, beside the script: pictures, songs on Spotify, script, words, on some of the text or a whole element, with a dotted line from it to the note. Notes can be commented on |
-| Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all |
-| Import | Script: Final Draft (`.fdx`), Fountain, Word (`.docx`), or text laid out as a screenplay, in place of the draft you're on (plain text also pastes into either tab) |
+| Export | Cards: print a beat sheet. Script: print the draft you're on or save it as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all |
+| Import | Script: Final Draft (`.fdx`), Fountain, Word (`.docx`), or text laid out as a screenplay, as a new draft; another project's drafts, those you choose (plain text also pastes into either tab) |
 | Look | Dark (to begin with) or Light, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
 
 ## How it behaves
@@ -78,11 +78,12 @@ switch that off).
   Switching finishes any edit of a card. Only two sides, left and right:
   not one above the other.
 - Each tab has its own undo (see Undo). Ctrl+P prints the tab showing
-  (side by side, the side being worked in). Each tab has its own menu for
-  its own printing and exports (**Script ▾** at the start of the Script
-  tab's toolbar, **Cards ▾** at the start of the Cards tab's: both at the
-  top left) and
-  its own **?** for its help; the File menu is the project's.
+  (side by side, the side being worked in). Each tab has its own menu
+  (**Script ▾** at the start of the Script tab's toolbar, for what's the
+  script's whichever draft; **Cards ▾** at the start of the Cards tab's,
+  for printing the beat sheet: both at the top left) and its own **?** for
+  its help; the File menu is the project's. The script's printing, exports
+  and imports are a draft's, so they're in the drafts menu (see Drafts).
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
@@ -212,9 +213,10 @@ switch that off).
   width of US Letter, in Courier 12pt (Courier Prime, built in), with the
   usual margins and each element in its place. Dark shows a dark page,
   Light a white one; it prints the same whatever the theme.
-- Above it, a toolbar: the **Script** menu (Import…, Title page…, Show
-  title page, Print…, Export…: one list, no groups); the
-  draft you're on (see Drafts); the seven elements as buttons, each with its icon
+- Above it, a toolbar: the **Script** menu (what's the script's,
+  whichever draft: Show title page); the draft you're on and its menu,
+  where its title page, importing, printing and exporting are (see
+  Drafts); the seven elements as buttons, each with its icon
   (a clapperboard for a scene, lines of text for action, a person for a
   character, brackets for a parenthetical, a speech bubble for dialogue, an
   arrow to a line for a transition, a camera for a shot), the one the caret
@@ -231,8 +233,7 @@ switch that off).
   draft's name, the counts or the system's font.
 - The title page shows before page 1, as it prints (see Title page), to
   begin with; a click on it changes it. Script → **Show title page** hides
-  it (and leaves it out of printing and exports); remembered in this
-  browser.
+  it on screen, remembered in this browser; it still prints and exports.
 - Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
   **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
   100%; **Fit** makes the page as wide as the room it has, and keeps it so
@@ -421,9 +422,12 @@ marks the app's own choice.
   from before drafts opens with its script as Draft 1.
 - The toolbar shows the draft you're on, **‹ Draft 2 ▾ ›**: ‹ and › go to
   the draft before and after it; the name opens a menu of every draft
-  (with the day each was made), and **New draft**, **Import draft…**,
-  **Rename draft…**, **Compare drafts…**, **Lock draft** and **Delete
-  draft…**.
+  (with the day each was made), then three groups: what makes drafts,
+  **New draft** and **Import new draft…** (see Importing a script,
+  Importing a draft); what sends the one you're on out, **Print…** and
+  **Export…** (see Print and export); and the rest, **Compare drafts…**
+  (see Comparing drafts), **Title page…** (see Title page), **Rename
+  draft…**, **Lock draft** and **Delete draft…**.
 - **New draft** copies the draft you're on, its title page, its notes and
   its comments still open (copies of them: dealing with one in the new
   draft leaves the old draft's as it was). It goes at the end, named **Draft 3**
@@ -435,8 +439,8 @@ marks the app's own choice.
 - **Lock draft** sets a draft in stone until it's unlocked (the same menu
   item, ticked while it's locked, and a padlock by its name, and by its
   name in the list of drafts): its script,
-  title page and notes can't be changed, and no script can be imported
-  into it (a draft imported into it brings only comments), but it can
+  title page and notes can't be changed (importing while you're on it
+  makes a new draft, as always), but it can
   still be read, selected, copied, printed, exported and
   commented on (comments can be replied to, resolved and deleted as
   usual). Trying to type in it says it's locked. Locking and unlocking is
@@ -447,8 +451,8 @@ marks the app's own choice.
   “Draft 2” and its 2 notes and 3 comments? This can't be undone."), then
   you're on the one before it. The last draft can't be deleted.
 - Which draft you're on is saved with the project, and it opens on it.
-  Printing, exporting, the title page, the page count and Import are the
-  draft you're on; the start screen says how many drafts a project has.
+  Printing, exporting, the title page and the page count are the draft
+  you're on; the start screen says how many drafts a project has.
 - A Save As copy of the project (draft1.scenery, draft2.scenery...) still
   works as before; it copies every draft.
 
@@ -552,26 +556,24 @@ marks the app's own choice.
 ### Importing a draft
 - For sending the project out to be read: someone opens a copy of the
   `.scenery` file in Scenery, adds notes and comments, and sends it back.
-  **Import draft…** in the drafts menu asks for that copy and lists its drafts, each with what
-  importing it would do, ticked to import (all but one deleted here):
-  - a draft that's **the same** as one here (its text unchanged there)
-    brings only what's new on it: notes, comments and replies new here,
-    and notes and comments changed there more recently than here (what a
-    comment says, or that it was resolved). They go on the same text in
-    this project's draft, found where it is now, even if the script's moved
-    on since;
-  - any other draft (its text changed there, or only that copy has it)
-    comes in as **a new draft**, notes, comments and all, just after the
-    draft it was here (or at the end), named for where it's from if this
-    project has a draft of that name ("Draft 2 (Back from Len)"). You
-    compare them and copy over what you want.
-- **Import** brings in what's ticked as one change that Ctrl+Z on the
-  Script tab takes back, and goes to the draft it changed or brought in.
-  Nothing here is taken out or written over, and nothing deleted here comes
-  back (unless a whole draft deleted here is ticked: it comes in anew).
-- A copy with nothing new says so, and changes nothing.
-- Into a locked draft only comments (and replies) come in: its notes stay
-  as they are, and comments on notes that didn't come in are left out too.
+  **Import new draft…** in the drafts menu (the same one as for a script,
+  or the file dropped on the page) takes that copy, and each draft chosen
+  from it comes in as **a new draft** at the end, its notes, comments and
+  replies with it, even one that looks the same as a draft here: nothing
+  is laid over the drafts you have. It's named for where it's from if
+  this project has a draft of that name ("Draft 1 (Back from Len)"). You
+  compare them and copy over what you want.
+- A copy with one draft comes straight in, and says so ("Imported “Back
+  from Len.scenery” as a new draft, “Draft 1 (Back from Len)”"). One with
+  more asks which, in a short list headed with the file's name: **All 3
+  drafts**, ticked, then each draft, ticked too, with the name it'll have
+  here if that's another, and what's on it ("Draft 1 as “Draft 1 (Len)” ·
+  2 comments"). Untick some, or All for none; **Import 2 drafts** says how
+  many.
+- Importing brings in what's chosen as one change that Ctrl+Z on the
+  Script tab takes back, and goes to the first draft it brought in.
+  Nothing here is taken out or written over, and a locked draft is no
+  different: what comes in is new drafts beside it.
 
 ### Comparing drafts
 - **Compare drafts…** in the drafts menu shows two drafts side by side,
@@ -663,8 +665,8 @@ marks the app's own choice.
 - **Open project…** (Ctrl+O): the chosen file becomes the project's file.
   Opening a file that's already in the list opens that project.
 - The **File** menu is the project's: New project, Open project…, Save,
-  Save As…, Revert to saved. Each tab's own printing and exports are in
-  its own menu (see Print and export).
+  Save As…, Revert to saved. The beat sheet prints from the Cards menu,
+  the script from the drafts menu (see Print and export).
 - Clicking the app's name, **Scenery**, at the top left closes the project
   and goes straight back to the start screen; what's waiting is saved
   behind it, without holding the click up. With a banner showing (saving
@@ -752,14 +754,15 @@ For the **cards**:
   page; a long story runs on, with margins on every page.
 - With no scenes in the timeline it says there's nothing to print.
 
-For the **script**, the Script tab's own menu (Script ▾) has:
+For the **script**, the drafts menu (‹ Draft 2 ▾ ›) has, for the draft
+you're on, its title page always first (hidden on the Script tab or not):
 - **Print…** (Ctrl+P on the Script tab): the browser's print
-  dialog, showing the title page (while it's shown on the Script tab) and
+  dialog, showing the title page and
   the script's pages as laid out above, on US Letter; choose "Save as PDF"
   there for a PDF. Bold, italic and underline print as they show.
 - **Export…** asks which kind of file, each named with what it's for (the
   kind last used in this browser has the keyboard, so Enter exports to it
-  again), and whether the title page goes too; a click on one exports it:
+  again); a click on one exports it:
 - **Final Draft** (`.fdx`): Final Draft's own file format, which
   most screenwriting programs open too. Each line goes in as a paragraph of
   its element (the opening transition as General, which Final Draft puts at
@@ -790,7 +793,7 @@ For the **script**, the Script tab's own menu (Script ▾) has:
 - No scene numbers or revision marks (see Out of scope).
 
 ### Title page
-- Script → **Title page…** (or a click on the title page, before page 1):
+- **Title page…** in the drafts menu (or a click on the title page, before page 1):
   the title (the project's own, so
   changing it here renames the project), the credit, who wrote it (a name
   to a line), what it's based on, contact details and the draft, laid out
@@ -803,26 +806,29 @@ For the **script**, the Script tab's own menu (Script ▾) has:
   Written by again. It shows only with a name under it. **+ Today's date**,
   by Draft, adds today's date as a line of its own (greyed out once it's
   there).
-- **Show it before page 1, and print and export it**, under the boxes, is
-  Script → Show title page; the page beside the boxes dims while it's off.
+- Whether it shows on the Script tab isn't asked here: that's Script →
+  **Show title page**, which only hides it on screen.
 - Save (or Ctrl+Enter) keeps it as one change to the script, which Ctrl+Z
-  on the Script tab takes back (whether it's shown is this browser's, as
-  Show title page is); Cancel or Esc leaves it as it was.
-- While it's shown on the Script tab (as it is to begin with: Script →
-  **Show title page**), the script prints and exports with the title page
-  in front of it, even with only the title on it; hidden, it has none. It's laid out as a screenplay's is:
+  on the Script tab takes back; Cancel or Esc leaves it as it was.
+- The script always prints and exports with the title page in front of
+  it, even with only the title on it, whether it's shown on the Script tab
+  or not. It's laid out as a screenplay's is:
   the title in capitals a third of the way down, centred, with the credit
   and the names under it and the source four lines under them; contact details at the
   bottom left and the draft at the bottom right, both ending 1" from the
   bottom. No page number, and the script's pages count from 1 after it.
 
 ### Importing a script
-- Script → **Import…**, or a file dropped onto the
-  script's page, reads a screenplay written in another program into the
-  draft you're on, in place of what's there (make a new draft first to keep
-  it). If the draft has anything in it, it asks first, naming it when
-  there are several; Ctrl+Z on the Script tab puts the old one back. Its
-  notes and comments stay, on the same text where the new script has it.
+- **Import new draft…** in the drafts menu, or a file dropped onto the script's
+  page, reads a screenplay written in another program in as **a new
+  draft**, at the end, named after the file ("Brick", or "Brick 2" if a
+  draft has that name), and you're on it; nothing's asked, and no draft
+  is replaced, a locked one neither. Ctrl+Z on the Script tab takes it out
+  again and goes back to the draft you were on. The one exception: a draft
+  with nothing in it at all (no script, notes or comments: a new
+  project's) takes the script itself, rather than staying empty beside it.
+- The same Import new draft… takes a `.scenery` file too: its drafts come in as
+  Importing a draft says.
 - **Final Draft** (`.fdx`): each paragraph comes in as a line of its
   element (General, act breaks and others as action; both speeches of dual
   dialogue, one after the other), and its title page.
@@ -851,8 +857,9 @@ For the **script**, the Script tab's own menu (Script ▾) has:
   read as Fountain, which plain screenplay text usually is.
 - Lines a paragraph was wrapped onto join back into one line, as the
   Script tab wraps it itself.
-- The title page comes in with it, if the file has one; so does its title,
-  if the project still has the name a new one gets ("Untitled").
+- The title page comes in with it, if the file has one (else the new draft
+  has the title page of the draft you were on, as New draft does); so does
+  its title, if the project still has the name a new one gets ("Untitled").
 - A name with a (CONT'D) written after it, as other programs write them
   in, comes in without it where the script adds its own (see Pages).
 - A PDF or anything else it can't read says so, and what to do instead
@@ -867,7 +874,7 @@ On both tabs:
 | Ctrl+S | Save to the project's file (the first time, choose the file). In Firefox and Safari: download a copy |
 | Ctrl+O | Open project |
 | Ctrl+Shift+S | Save As (Chrome and Edge) |
-| Ctrl+P | Print the beat sheet, or the script (with its title page) |
+| Ctrl+P | Print the beat sheet, or the draft you're on (with its title page) |
 | Ctrl+\ | The two tabs side by side, or back to one at a time |
 | ? | Mouse and keyboard help, for the tab showing |
 
@@ -1083,7 +1090,7 @@ check of its own (the browser's does the job).
 
 For drafts, notes and comments: accounts, sign-in and names (everyone is
 Guest); working on the same copy at the same time (notes and comments
-travel in the file, and come back with Import draft); comparing two drafts
+travel in the file, and come back with Import new draft…); comparing two drafts
 word by word, or merging one into another (copy what you want across);
 accepting or rejecting a suggestion; read-only or locked drafts;
 notifications, mentions and assigning a comment to someone; notes and

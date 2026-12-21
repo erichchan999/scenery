@@ -1,29 +1,32 @@
-// The Script tab's menu → Import…: a screenplay from another program into
-// the Script tab, in place of the draft being worked on (Ctrl+Z on the
-// Script tab puts that back). Or drop the file onto the script's page. See
-// importScript.ts and importDocx.ts for how each kind of file is read.
+// The drafts menu → Import new draft…, or a file dropped onto the script's page: a
+// screenplay from another program comes in as a new draft (Ctrl+Z on it
+// takes it out again), and a project file's drafts as importDraftFile.ts
+// brings them in. Nothing already here is replaced. See importScript.ts and
+// importDocx.ts for how each kind of screenplay file is read.
 
 import { batch } from "@preact/signals";
-import { LOCKED, board, changeDraft, currentDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
+import { board, changeDraft, currentDraft, importAsDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";
-import { UNTITLED, hasTitlePage } from "./model";
+import { UNTITLED, hasTitlePage, type Draft } from "./model";
+import { FILE_EXTENSION } from "./fileFormat";
 import { caretAt, isEmptyScript } from "./script";
-import { reanchor } from "./anchors";
 import { ImportError, SCRIPT_EXTENSIONS, decodeText, parseScriptFile, type Imported } from "./importScript";
 import { isZip, parseDocx } from "./importDocx";
+import { importProject } from "./importDraftFile";
 
-/** Ask for a screenplay file: the browser's own Open dialog. Null if cancelled. */
+/** Ask for a screenplay or project file: the browser's own Open dialog. Null if cancelled. */
 async function pickFile(): Promise<File | null> {
   if (savesToDisk) {
     try {
       const [h] = await window.showOpenFilePicker({
         types: [
           {
-            description: "Screenplays (Final Draft, Fountain, Word, text)",
+            description: "Scripts (Final Draft, Fountain, Word, text) and projects",
             accept: {
               "text/plain": [".fountain", ".spmd", ".txt"],
               "application/xml": [".fdx"],
               "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+              "application/x-scenery+json": [FILE_EXTENSION],
             },
           },
         ],
@@ -42,7 +45,7 @@ async function pickFile(): Promise<File | null> {
     const input = document.createElement("input");
     input.type = "file";
     input.className = "script-chooser";
-    input.accept = SCRIPT_EXTENSIONS.join(",");
+    input.accept = [...SCRIPT_EXTENSIONS, FILE_EXTENSION].join(",");
     input.hidden = true;
     const done = (f: File | null) => {
       input.remove();
@@ -61,40 +64,36 @@ const untitled = (title: string) => new RegExp(`^${UNTITLED}(?: \\d+)?$`).test(t
 /** "Big Fish.fdx" → "Big Fish". */
 const baseName = (name: string) => name.replace(/\.[^.]+$/, "").trim();
 
+/** Nothing in it at all: no script, no notes, no comments (a new project's first draft). Somewhere to put a script without making a draft. */
+const blank = (d: Draft) => isEmptyScript(d.script) && d.notes.length === 0 && d.comments.length === 0 && !d.locked;
+
 /**
- * The script in place of the draft being worked on, as one change to it.
- * Its title page comes too, if it has one; and its title, if the project
- * hasn't been named yet. The draft's notes and comments stay on the same
- * text, where the new script has it.
+ * The script as a new draft, named after the file, and worked on; or, if
+ * the draft being worked on has nothing in it at all, in that one. Its
+ * title page comes too, if it has one; and its title, if the project hasn't
+ * been named yet. Either way, one change that Ctrl+Z on it takes back.
  */
 function putInScript(imported: Imported, name: string) {
   const b = board.value;
-  const draft = currentDraft(b);
-  if (draft.locked) {
-    notice.value = LOCKED;
-    return;
-  }
-  const others = b.drafts.length > 1;
-  if (!isEmptyScript(draft.script) && !confirm(`Replace ${others ? `“${draft.name}”` : "the script"} with “${name}”? Ctrl+Z undoes it.`)) return;
   // The file's own name, where it's the same title, for its capitals ("Big Fish" rather than "BIG FISH").
   const fromFile = baseName(name);
   const named = imported.title && fromFile.toLowerCase() !== imported.title.toLowerCase() ? imported.title : fromFile;
   const title = untitled(b.title) && named ? named : b.title;
+  const titlePage = hasTitlePage(imported.titlePage) ? imported.titlePage : null;
   batch(() => {
     showTab("script");
-    changeDraft(
-      (d) => ({
-        ...d,
-        script: imported.lines,
-        titlePage: hasTitlePage(imported.titlePage) ? imported.titlePage : d.titlePage,
-        notes: reanchor(d.notes, d.script, imported.lines),
-        comments: reanchor(d.comments, d.script, imported.lines),
-      }),
-      (cur) => (cur.title === title ? cur : { ...cur, title }),
-    );
-    // The caret to the top of the new script.
-    scriptSel.value = caretAt(0, 0);
-    scriptCaretRequest.value = { sel: caretAt(0, 0), n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+    if (blank(currentDraft(b))) {
+      changeDraft(
+        (d) => ({ ...d, script: imported.lines, titlePage: titlePage ?? d.titlePage }),
+        (cur) => (cur.title === title ? cur : { ...cur, title }),
+      );
+      // The caret to the top of the new script.
+      scriptSel.value = caretAt(0, 0);
+      scriptCaretRequest.value = { sel: caretAt(0, 0), n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+      return;
+    }
+    const d = importAsDraft(fromFile, imported.lines, titlePage, title);
+    notice.value = `Imported “${name}” as a new draft, “${d.name}”. Ctrl+Z on the Script tab takes it back.`;
   });
 }
 
@@ -105,12 +104,20 @@ function putInScript(imported: Imported, name: string) {
  */
 const isWord = (name: string, bytes: Uint8Array) => /\.(?:docx|docm|dotx|dotm)$/i.test(name) || (!/\.[^./\\]+$/.test(name) && isZip(bytes));
 
-/** Read a screenplay file and put it in the Script tab; or say why it can't be. */
-export async function importScriptFile(file: File) {
+/** A project file: by its name, or by what's in it. */
+const isProject = (name: string, text: string) => name.toLowerCase().endsWith(FILE_EXTENSION) || /^\s*\{\s*"format"\s*:\s*"scenery"/.test(text);
+
+/** Import a file: a screenplay as a new draft, a project's drafts as it has them; or say why it can't be. */
+export async function importFile(file: File) {
   let imported: Imported;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    imported = isWord(file.name, bytes) ? await parseDocx(bytes) : parseScriptFile(file.name, decodeText(bytes));
+    if (isWord(file.name, bytes)) imported = await parseDocx(bytes);
+    else {
+      const text = decodeText(bytes);
+      if (isProject(file.name, text)) return importProject(file.name, text);
+      imported = parseScriptFile(file.name, text);
+    }
   } catch (e) {
     notice.value = `Couldn't import ${file.name}. ${e instanceof ImportError ? e.message : errorText(e)}`;
     return;
@@ -118,8 +125,8 @@ export async function importScriptFile(file: File) {
   putInScript(imported, file.name);
 }
 
-/** File → Script → Import a script. */
-export async function importScript() {
+/** The drafts menu → Import new draft…. */
+export async function importAny() {
   const file = await pickFile();
-  if (file) await importScriptFile(file);
+  if (file) await importFile(file);
 }

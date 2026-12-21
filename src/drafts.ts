@@ -64,6 +64,13 @@ export function nextDraftName(drafts: readonly Pick<Draft, "name">[]): string {
   return draftNumberName(n + 1);
 }
 
+/** A name no draft has yet: `base`, or "base 2", "base 3"... */
+export function unusedName(base: string, drafts: readonly Pick<Draft, "name">[]): string {
+  const taken = new Set(drafts.map((d) => d.name.trim().toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+}
+
 /** A draft's name, never blank. */
 export const draftName = (d: Pick<Draft, "name">, i = 0) => d.name.trim() || draftNumberName(i + 1);
 
@@ -88,6 +95,20 @@ export function copyDraft(d: Draft, n: NewDraft): Draft {
     .filter((c) => c.status === "open" && (c.note === null || noteIds.has(c.note)))
     .map((c) => ({ ...c, id: n.newId("k_"), note: c.note === null ? null : noteIds.get(c.note)!, replies: c.replies.map((r) => ({ ...r, id: n.newId("r_") })) }));
   return { id: n.id, name: n.name, made: n.made, from: d.id, by: n.by, edits: {}, script: d.script, titlePage: d.titlePage, notes, comments };
+}
+
+/**
+ * `d` with new ids, its own and its notes', comments' and replies' (a
+ * comment on a note kept on it), so that it never shares one with anything
+ * already here: a draft brought in from another file.
+ */
+export function withNewIds(d: Draft, newId: (prefix: string) => string): Draft {
+  const noteIds = new Map(d.notes.map((x) => [x.id, newId("n_")]));
+  const notes = d.notes.map((x) => ({ ...x, id: noteIds.get(x.id)! }));
+  const comments = d.comments
+    .filter((c) => c.note === null || noteIds.has(c.note))
+    .map((c) => ({ ...c, id: newId("k_"), note: c.note === null ? null : noteIds.get(c.note)!, replies: c.replies.map((r) => ({ ...r, id: newId("r_") })) }));
+  return { ...d, id: newId("d_"), notes, comments };
 }
 
 /** `b` with `d` put in after draft `after` (at the end, if there's no such draft). */

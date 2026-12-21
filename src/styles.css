@@ -528,13 +528,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .title-today:disabled { color: var(--placeholder); cursor: default; }
 .title-form-row { display: flex; gap: 12px; }
 .title-form-row > .title-credit { flex: 0 0 150px; }
-/* At the foot of the boxes, level with the foot of the page beside them. */
-.title-show { display: flex; align-items: center; gap: 8px; margin-top: auto; font-size: 13px; }
-.title-show input { margin: 0; accent-color: var(--accent); }
-.title-preview-wrap { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
-.title-preview-wrap figcaption { color: var(--muted); font-size: 12px; }
+.title-preview-wrap { flex: none; display: flex; flex-direction: column; align-items: center; }
 .screen-title-page.title-preview { --script-zoom: 0.36; margin: 0; cursor: default; pointer-events: none; }
-.screen-title-page.title-preview.hidden { opacity: 0.4; }
 .title-preview .lit { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 @media (max-width: 780px) {
   .title-preview-wrap { display: none; }
@@ -1143,13 +1138,12 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   pointer-events: none;
 }
 
-/* Import draft */
-.import-from, .import-note { margin: 0; }
-.import-note { color: var(--muted); font-size: 12.5px; }
+/* Import from a project: which of its drafts */
+.import-all, .import-list label { display: flex; align-items: flex-start; gap: 8px; }
+.import-all { padding-bottom: 6px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .import-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.import-list label { display: flex; align-items: flex-start; gap: 8px; }
-.import-list input { margin-top: 3px; }
-.import-list li.nothing { color: var(--muted); }
+.import-all input, .import-list input { margin: 3px 0 0; accent-color: var(--accent); }
+.import-what { color: var(--muted); }
 
 /* Export: a choice for each kind of file */
 .export-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }

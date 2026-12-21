@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { exportOpen } from "../dialogs";
-import { showTitlePage } from "../store";
 import { EXPORT_FORMATS, FORMATS, exportScript, lastExportFormat } from "../exportScriptFile";
 import { Modal } from "./Modal";
 
 const close = () => (exportOpen.value = false);
 
 /**
- * Script → Export…: which kind of file. A click on one exports to it (the
+ * The drafts menu → Export…: which kind of file (the title page always goes
+ * with it). A click on one exports to it (the
  * Save dialog next, where there is one); the kind last used has the
  * keyboard, so Enter does it again.
  */
@@ -36,9 +36,6 @@ export function ExportDialog() {
           </li>
         ))}
       </ul>
-      <p class="import-note">
-        {showTitlePage.value ? "The title page goes with it." : "Without the title page, which is hidden (Script → Show title page)."}
-      </p>
       <div class="modal-actions">
         <button type="button" onClick={close}>
           Cancel
