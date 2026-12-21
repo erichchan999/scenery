@@ -6,9 +6,7 @@ import {
   copyDraft,
   draftOf,
   firstDraft,
-  hasEditsBeyond,
   insertDraft,
-  mergeEdits,
   nextDraftName,
   notesByPlace,
   personName,
@@ -107,15 +105,9 @@ describe("deleting a draft", () => {
 });
 
 describe("changes to a draft's text, by copy of the project", () => {
-  it("are counted for each copy, and merged by taking the most each has seen", () => {
-    const a = bumpEdits(bumpEdits({}, "c1"), "c1");
-    const b = bumpEdits({ c1: 1 }, "c2");
-    expect(a).toEqual({ c1: 2 });
-    expect(hasEditsBeyond(a, b)).toBe(true);
-    expect(hasEditsBeyond(b, a)).toBe(true);
-    expect(hasEditsBeyond({ c1: 1 }, a)).toBe(false);
-    expect(mergeEdits(a, b)).toEqual({ c1: 2, c2: 1 });
-    expect(mergeEdits(a, { c1: 1 })).toBe(a);
+  it("are counted for each copy", () => {
+    expect(bumpEdits(bumpEdits({}, "c1"), "c1")).toEqual({ c1: 2 });
+    expect(bumpEdits({ c1: 1 }, "c2")).toEqual({ c1: 1, c2: 1 });
   });
 });
 

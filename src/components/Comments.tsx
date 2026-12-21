@@ -1,10 +1,10 @@
 // The Script tab's comments: marked on the text they're on (or on a note),
 // and written, answered and resolved on cards in the margin right of the
-// page (around the notes there), as in a shared document. A comment can say more than text: some
-// script (a change suggested, written as script, to copy into the script),
-// a picture, a song. See SCOPE.md, "Comments".
+// page (around the notes there), as in a shared document. A comment can
+// say more than text: some script (a change suggested, written as script,
+// to copy into the script), a picture, a song. See SCOPE.md, "Comments".
 
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   activeComment,
@@ -43,7 +43,7 @@ import { When } from "./When";
 import { NEW, afterLayout, startComposing } from "./margins";
 
 /** The comments the margin shows, in the order of what they're on. */
-export const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.filter((c) => resolved || isOpen(c)).sort(byPlace(d));
+const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.filter((c) => resolved || isOpen(c)).sort(byPlace(d));
 
 // ---------- Small parts ----------
 
@@ -61,7 +61,7 @@ function Avatar({ id, name }: { id: string; name: string }) {
 }
 
 /** Who wrote it and when, with what can be done to it. */
-function Byline({ by, at, children }: { by: string; at: string; children?: JSX.Element | (JSX.Element | false | null)[] | false | null }) {
+function Byline({ by, at, children }: { by: string; at: string; children?: ComponentChildren }) {
   const name = personName(board.value, by);
   return (
     <header class="comment-head">

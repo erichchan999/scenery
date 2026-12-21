@@ -1,9 +1,9 @@
 // Firefox and Safari can't save into a file on disk, so there boards are only
 // kept in the browser: Open project… brings a copy of a file in, Ctrl+S
-// (Download a copy) takes one out, and Auto save is off and greyed out. These tests run in Chrome with its file access taken
-// away before the app starts, which is what those browsers look like to the
-// app; everything else (IndexedDB, downloads, the file chooser) is Chrome's
-// real code.
+// (Download a copy) takes one out, and Auto save is off and greyed out.
+// These tests run in Chrome with its file access taken away before the app
+// starts, which is what those browsers look like to the app; everything
+// else (IndexedDB, downloads, the file chooser) is Chrome's real code.
 
 import { test as base, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";

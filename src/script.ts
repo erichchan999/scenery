@@ -232,6 +232,11 @@ export function inParens(text: string): string {
   return `${t.startsWith("(") ? "" : "("}${t}${t.endsWith(")") ? "" : ")"}`;
 }
 
+export const hasLetters = (t: string) => /\p{L}/u.test(t);
+
+/** All capitals, with at least one letter: "CUT TO:". */
+export const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
+
 // ---------- Characters ----------
 
 /** The name a character line speaks as, without its extension: "MAYA (V.O.)" → "MAYA". */

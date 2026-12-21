@@ -6,11 +6,12 @@ import {
   BOLD,
   CONTINUED,
   ITALIC,
-  PAGE,
   UNDERLINE,
   atLeft,
   continuedLines,
+  hasLetters,
   isBlank,
+  isCaps,
   printed,
   runsOf,
   shown,
@@ -20,7 +21,7 @@ import {
   type Script,
 } from "./script";
 import { DEFAULT_CREDIT, hasTitlePage, type TitlePage } from "./model";
-import { TITLE_ROW, fieldLines, titlePageText } from "./titlePage";
+import { fieldLines, titlePageRows, titlePageText } from "./titlePage";
 
 /** The script's title page and the title on it (the project's); left out if there's nothing on it. */
 export interface Front {
@@ -46,9 +47,9 @@ const FDX_TYPE: Record<ScriptLine["type"], string> = {
 };
 
 /** Text safe inside XML: its special characters escaped, and the control characters XML can't hold left out. */
-const xml = (text: string) =>
+export const xml = (text: string) =>
   text
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -56,9 +57,6 @@ const xml = (text: string) =>
 
 /** How Final Draft names a mark: "Bold+Underline". */
 const fdxStyle = (mark: number) => [mark & BOLD ? "Bold" : "", mark & ITALIC ? "Italic" : "", mark & UNDERLINE ? "Underline" : ""].filter(Boolean).join("+");
-
-/** The rows of the page above the text: its 1in top margin. */
-const TOP_MARGIN = 6;
 
 /**
  * The title page as Final Draft keeps it: a paragraph a line, the empty ones
@@ -69,20 +67,14 @@ function fdxTitlePage({ title, page }: Front): string[] {
   const t = titlePageText(title, page);
   const para = (text: string, align: "Left" | "Center" | "Right") =>
     `      <Paragraph Alignment="${align}" FirstIndent="0.00" Leading="Regular" LeftIndent="1.50" RightIndent="7.50" SpaceBefore="0" Spacing="1" StartsNewPage="No">\n        <Text>${xml(text)}</Text>\n      </Paragraph>`;
-  const bottom: [string, "Left" | "Right"][] = [
-    ...t.draft.map((l): [string, "Right"] => [l, "Right"]),
-    ...(t.draft.length && t.contact.length ? [["", "Left"] as [string, "Left"]] : []),
-    ...t.contact.map((l): [string, "Left"] => [l, "Left"]),
-  ];
-  const top = TITLE_ROW - TOP_MARGIN;
-  const gap = Math.max(1, PAGE.lines - top - t.middle.length - bottom.length);
+  const { top, gap, bottom } = titlePageRows(t);
   return [
     "  <TitlePage>",
     "    <Content>",
     ...Array.from({ length: top }, () => para("", "Center")),
     ...t.middle.map((l) => para(l, "Center")),
     ...Array.from({ length: bottom.length ? gap : 0 }, () => para("", "Left")),
-    ...bottom.map(([l, a]) => para(l, a)),
+    ...bottom.map(([l, a]) => para(l, a === "left" ? "Left" : "Right")),
     "    </Content>",
     "  </TitlePage>",
   ];
@@ -144,8 +136,6 @@ function fountainMarked(t: MarkedText): string {
     .join("");
 }
 
-const hasLetters = (t: string) => /\p{L}/u.test(t);
-const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
 
 /**
  * Would Fountain read this line of action as something else? Then it's

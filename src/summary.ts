@@ -4,20 +4,19 @@ import { parseBoardFile } from "./fileFormat";
 import { paginate } from "./paginate";
 import { draftOf } from "./drafts";
 import type { Board } from "./model";
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { count } from "./words";
 
 /**
  * "17 cards · 34 pages · 3 drafts": only the parts with something in them
  * (the pages of the draft it was left on); "Empty" if neither has.
  */
-export function projectSummary(b: Board, draft: string | null = null): string {
+function projectSummary(b: Board, draft: string | null = null): string {
   const parts: string[] = [];
   const cards = Object.keys(b.cards).length;
-  if (cards) parts.push(count(cards, "card", "cards"));
+  if (cards) parts.push(count(cards, "card"));
   const pages = paginate(draftOf(b, draft).script).length;
-  if (pages) parts.push(count(pages, "page", "pages"));
-  if (b.drafts.length > 1) parts.push(count(b.drafts.length, "draft", "drafts"));
+  if (pages) parts.push(count(pages, "page"));
+  if (b.drafts.length > 1) parts.push(count(b.drafts.length, "draft"));
   return parts.length ? parts.join(" · ") : "Empty";
 }
 

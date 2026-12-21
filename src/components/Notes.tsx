@@ -4,7 +4,7 @@
 // anything a comment can (text with some script, pictures, a song on
 // Spotify in it), and can be commented on. See SCOPE.md, "Notes".
 
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, isLocked, setShown, showComments, showNotes, type Composer } from "../store";
 import { isOpen, notesByPlace } from "../drafts";
@@ -17,9 +17,10 @@ import { BodyView, OnNothing, WriteBody } from "./Body";
 import { CommentIcon, NoteIcon } from "./icons";
 import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
 import { NEW, afterLayout, startCommentOn, startComposing } from "./margins";
+import { count } from "../words";
 
 /** A note's card's head: the mark of a note (and what can be done to it). */
-function NoteHead({ children }: { children?: JSX.Element | (JSX.Element | false | null)[] | false | null }) {
+function NoteHead({ children }: { children?: ComponentChildren }) {
   return (
     <header class="note-head">
       <NoteIcon />
@@ -73,7 +74,7 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
           <button
             type="button"
             class="note-comments"
-            title={open ? `${open} open comment${open === 1 ? "" : "s"} on it` : "Comments on it"}
+            title={open ? `${count(open, "open comment")} on it` : "Comments on it"}
             aria-label={`Comments on this note: ${comments.length}`}
             onClick={() => {
               if (!showComments.peek()) setShown({ comments: true });
@@ -190,11 +191,11 @@ export function NoteLines() {
 /** The toolbar's Notes menu: how many there are, and what can be done. */
 export function NotesMenu() {
   const d = currentDraft(board.value);
-  const count = d.notes.length;
+  const n = d.notes.length;
   const shown = showNotes.value;
   const locked = isLocked(board.value);
   return (
-    <MarginMenu label="Notes" icon={<NoteIcon />} count={count} countLabel={`${count} note${count === 1 ? "" : "s"}`}>
+    <MarginMenu label="Notes" icon={<NoteIcon />} count={n} countLabel={count(n, "note")}>
       <MenuAction label="Note" keys="Ctrl+Alt+N" run={() => startComposing("note")} disabled={locked} />
       <hr />
       <MenuCheck label="Show notes" on={shown} run={() => setShown({ notes: !shown })} />

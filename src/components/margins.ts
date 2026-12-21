@@ -10,6 +10,7 @@ import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isLoc
 import { isOnNothing, rangeAt } from "../anchors";
 import { isOpen } from "../drafts";
 import { clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
+import { highlight } from "../dom";
 import { lastSel, scriptEditor } from "../scriptHandle";
 import { notice } from "../files";
 import type { ScriptEditor } from "../scriptEditor";
@@ -115,18 +116,12 @@ export function pickAt(p: Pos) {
 
 // ---------- Marks on the text ----------
 
-const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : null;
 const MARKS = ["scenery-comment", "scenery-resolved", "scenery-comment-active", "scenery-note", "scenery-note-active"] as const;
-
-function mark(name: (typeof MARKS)[number], ranges: Range[]) {
-  if (!highlights) return;
-  if (ranges.length) highlights.set(name, new Highlight(...ranges));
-  else highlights.delete(name);
-}
+const mark = (name: (typeof MARKS)[number], ranges: Range[]) => highlight(name, ranges);
 
 /** No marks on the text (the Script tab's gone). */
 export function clearMarks() {
-  for (const name of MARKS) highlights?.delete(name);
+  for (const name of MARKS) highlight(name);
 }
 
 /**

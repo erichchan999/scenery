@@ -69,9 +69,7 @@
   --mark-note-active: rgb(124 92 214 / 0.24);
   --mark-find: rgb(255 150 50 / 0.3);
   --mark-find-current: rgb(255 130 20 / 0.7);
-  --ins-fg: #18794e;
   --ins-bg: rgb(48 164 108 / 0.13);
-  --del-fg: #ce2c31;
   --del-bg: rgb(229 72 77 / 0.1);
 
   --font-ui: system-ui, "Segoe UI", sans-serif;

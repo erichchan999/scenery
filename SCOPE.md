@@ -60,8 +60,9 @@ switch that off).
   changes nothing.
 - Side by side, the side last clicked or tabbed into is the one being worked
   in, marked by a line of the accent colour along the top of its tab. The
-  keys go to it, and so do Ctrl+Z, Ctrl+P and the **?** sheet. Clicking a card takes the keyboard out of the
-  script; clicking the script puts the caret where it's clicked.
+  keys go to it, and so do Ctrl+Z, Ctrl+P and the **?** sheet. Clicking a
+  card takes the keyboard out of the script; clicking the script puts the
+  caret where it's clicked.
 - The bar between the sides shares out the width (each keeps at least a
   fifth): drag it, or focus it and press ← →; double-click shares it evenly.
   Dragged right up to an edge, the side there says it will go; letting go
@@ -73,10 +74,9 @@ switch that off).
 - A project opens as it was when last saved: the tabs arranged the same,
   the width shared out the same, the same one worked in. A new project
   opens as the last one was left in this browser.
-- With a tab focused, ← and → move between the tabs (across both sides),
-  the keyboard staying on them.
-  Switching finishes any edit of a card. Only two sides, left and right:
-  not one above the other.
+- With a tab focused, ← and → move between the tabs (across both sides), the
+  keyboard staying on them. Switching finishes any edit of a card. Only two
+  sides, left and right: not one above the other.
 - Each tab has its own undo (see Undo). Ctrl+P prints the tab showing
   (side by side, the side being worked in). Each tab has its own menu
   (**Script ▾** at the start of the Script tab's toolbar, for what's the
@@ -87,22 +87,21 @@ switch that off).
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
-  Dividers (act breaks, sequences) sit between cards as a labelled break and start a
-  new row. Its header is just the word "Timeline" (**Add Divider** and its
-  zoom buttons are in the bar above it); the scratch area's is just
+  Dividers (act breaks, sequences) sit between cards as a labelled break and
+  start a new row. Its header is just the word "Timeline" (**Add Divider**
+  and its zoom buttons are in the bar above it); the scratch area's is just
   "Scratch". No undo/redo buttons: use Ctrl+Z / Ctrl+Y.
-- The timeline zooms too, to see more of the story at once or read the
-  cards bigger: Ctrl+wheel over it, or **−** / **+** in the bar above it, by the ? (20%–200%;
-  the percentage between them goes back to 100%). The cards change size,
-  lettering and all, and re-wrap to the width; divider names and the gaps
-  between cards stay as they are. Ctrl+wheel keeps the scene or divider
-  under the pointer where it is on screen; the buttons keep the top of the
-  view where it is.
-  A selected card's ring stays as thick as ever. **Fit** (or Ctrl+0 with
-  the pointer over the timeline) makes the cards just small enough for the
-  whole story to show without scrolling, never past 100% (and no smaller
-  than 20%; with no scenes yet, 100%). Remembered in the file, as the
-  scratch area's zoom is.
+- The timeline zooms too, to see more of the story at once or read the cards
+  bigger: Ctrl+wheel over it, or **−** / **+** in the bar above it, by the ?
+  (20%–200%; the percentage between them goes back to 100%). The cards
+  change size, lettering and all, and re-wrap to the width; divider names
+  and the gaps between cards stay as they are. Ctrl+wheel keeps the scene or
+  divider under the pointer where it is on screen; the buttons keep the top
+  of the view where it is. A selected card's ring stays as thick as ever.
+  **Fit** (or Ctrl+0 with the pointer over the timeline) makes the cards
+  just small enough for the whole story to show without scrolling, never
+  past 100% (and no smaller than 20%; with no scenes yet, 100%). Remembered
+  in the file, as the scratch area's zoom is.
 - Bottom: **scratch area**, an endless canvas. Middle-drag anywhere
   (even starting on a card) to move around, wheel to scroll, Ctrl+wheel to
   zoom around the cursor (20%–200%), a button or Ctrl+0 to fit everything
@@ -132,19 +131,17 @@ switch that off).
   "Untitled"); Ctrl+Z takes it away, even straight away, before anything
   is typed.
 - Or **Tab**, as in Houdini's network editor: with the pointer over the
-  timeline or the scratch area, a small menu opens right there: a search
-  box and what can go there, nothing else. **Card** anywhere; **Divider**
-  (an act break) over the timeline only. Typing narrows the list (by name
-  or another word for it: "scene" finds Card, "act" or "section" finds Divider); arrows
-  or Tab move through it, Enter or a click adds the thing where the pointer
-  was: a card exactly as a double-click there would, a divider at that
-  spot in the timeline with its name ready to type (as Add Divider does).
-  Esc, pressing elsewhere or the wheel (the cards would move under it)
-  closes it.
-  With the pointer anywhere else (over the File menu, or the timeline's
-  header and its buttons, say), while typing,
-  or going from button to button with the keyboard, Tab moves the focus as
-  usual.
+  timeline or the scratch area, a small menu opens right there: a search box
+  and what can go there, nothing else. **Card** anywhere; **Divider** (an
+  act break) over the timeline only. Typing narrows the list (by name or
+  another word for it: "scene" finds Card, "act" or "section" finds
+  Divider); arrows or Tab move through it, Enter or a click adds the thing
+  where the pointer was: a card exactly as a double-click there would, a
+  divider at that spot in the timeline with its name ready to type (as Add
+  Divider does). Esc, pressing elsewhere or the wheel (the cards would move
+  under it) closes it. With the pointer anywhere else (over the File menu,
+  or the timeline's header and its buttons, say), while typing, or going
+  from button to button with the keyboard, Tab moves the focus as usual.
 - Edit: click selects a card; click its text again (or double-click, or
   press Enter) to edit in place, caret where you clicked; the text doesn't
   move. Enter starts a new line; Esc, Ctrl+Enter or clicking elsewhere
@@ -196,10 +193,10 @@ switch that off).
   cards keep their arrangement and timeline cards fan out from the one you
   grabbed.
 - Dividers live only in the timeline. **Add Divider**, in the Cards tab's
-  bar just after Cards ▾, adds one before the selected scene (else at the end), named
-  "New divider" and ready to retype. Select it like a card; click its label
-  again or double-click to rename; drag to move (within the timeline only);
-  Delete to remove.
+  bar just after Cards ▾, adds one before the selected scene (else at the
+  end), named "New divider" and ready to retype. Select it like a card;
+  click its label again or double-click to rename; drag to move (within the
+  timeline only); Delete to remove.
 - A box in the timeline selects the scenes it touches, and a divider only
   if it touches the divider's name (so a box from one row of scenes to the
   next doesn't pick up the divider between them). Holding the pointer past
@@ -213,24 +210,24 @@ switch that off).
   width of US Letter, in Courier 12pt (Courier Prime, built in), with the
   usual margins and each element in its place. Dark shows a dark page,
   Light a white one; it prints the same whatever the theme.
-- Above it, a toolbar: the **Script** menu (what's the script's,
-  whichever draft: Show title page); the draft you're on and its menu,
-  where its title page, importing, printing and exporting are (see
-  Drafts); the seven elements as buttons, each with its icon
-  (a clapperboard for a scene, lines of text for action, a person for a
-  character, brackets for a parenthetical, a speech bubble for dialogue, an
-  arrow to a line for a transition, a camera for a shot), the one the caret
-  is in lit up (a click makes the line, or every line selected, that
-  element); **Notes** and **Comments**, with how many there are on the
-  draft (see Notes, Comments); **Page 3 of 34**, the page the caret is on;
-  the zoom buttons; and **?**, the Script tab's help. Where that doesn't
-  all fit on one row, Notes and Comments are their icons alone, a long
-  draft name is cut short and the page count is **3 of 34**; where even
-  that doesn't, the elements are shortened (Char., Paren., Dial., Trans.),
-  and narrower still (side by side) the toolbar takes two rows; narrower
-  again, the elements are their icons alone, each naming itself when
-  pointed at. What fits is found by trying, so it holds whatever the
-  draft's name, the counts or the system's font.
+- Above it, a toolbar: the **Script** menu (what's the script's, whichever
+  draft: Show title page); the draft you're on and its menu, where its title
+  page, importing, printing and exporting are (see Drafts); the seven
+  elements as buttons, each with its icon (a clapperboard for a scene, lines
+  of text for action, a person for a character, brackets for a
+  parenthetical, a speech bubble for dialogue, an arrow to a line for a
+  transition, a camera for a shot), the one the caret is in lit up (a click
+  makes the line, or every line selected, that element); **Notes** and
+  **Comments**, with how many there are on the draft (see Notes, Comments);
+  **Page 3 of 34**, the page the caret is on; the zoom buttons; and **?**,
+  the Script tab's help. Where that doesn't all fit on one row, Notes and
+  Comments are their icons alone, a long draft name is cut short and the
+  page count is **3 of 34**; where even that doesn't, the elements are
+  shortened (Char., Paren., Dial., Trans.), and narrower still (side by
+  side) the toolbar takes two rows; narrower again, the elements are their
+  icons alone, each naming itself when pointed at. What fits is found by
+  trying, so it holds whatever the draft's name, the counts or the system's
+  font.
 - The title page shows before page 1, as it prints (see Title page), to
   begin with; a click on it changes it. Script → **Show title page** hides
   it on screen, remembered in this browser; it still prints and exports.
@@ -281,8 +278,8 @@ dialogue under it. Nothing above whatever starts a page.
   or the toolbar pick one, in the toolbar's order: scene, action,
   character, parenthetical, dialogue, transition, shot. With several lines
   selected, they all change.
-- Text is kept as you typed it; scenes, character names,
-  transitions and shots show and print in capitals.
+- Text is kept as you typed it; scenes, character names, transitions and
+  shots show and print in capitals.
 - Brackets look after themselves: `(` on an empty line of dialogue starts a
   parenthetical with the caret inside its brackets; `)` at the closing
   bracket steps over it; Backspace in empty brackets goes back to
@@ -295,9 +292,9 @@ dialogue under it. Nothing above whatever starts a page.
   typed or saved: it comes and goes as the script changes, and a name that
   already says CONT'D doesn't get another.
 - **Suggestions** show under the caret while typing at the end of a line:
-  - in a scene, INT. / EXT. / INT./EXT. / EST. to begin with; then
-    the places already used in the script; then, after the dash, times of
-    day (DAY, NIGHT, CONTINUOUS, LATER...) and any others already used;
+  - in a scene, INT. / EXT. / INT./EXT. / EST. to begin with; then the
+    places already used in the script; then, after the dash, times of day
+    (DAY, NIGHT, CONTINUOUS, LATER...) and any others already used;
   - in a character's name, the names already used, the one who spoke
     before last first (in a conversation, the one who'd answer), then those
     who only appear further on; after a bracket, V.O., O.S. and O.C.;
@@ -349,8 +346,7 @@ dialogue under it. Nothing above whatever starts a page.
   top right, half an inch from the top, from page 2 ("2."); the first page
   has none, nor does the title page.
 - Pages break the way screenwriting programs break them:
-  - a scene or shot never ends a page: it goes over with what
-    follows;
+  - a scene or shot never ends a page: it goes over with what follows;
   - action that doesn't fit breaks at the end of a sentence, leaving at
     least two lines on each page, or else goes over whole;
   - a character's name always has at least the start of what's said under
@@ -437,15 +433,13 @@ marks the app's own choice.
   newer one is made, and an older one changed stays that draft. You can go
   back and forth between them freely.
 - **Lock draft** sets a draft in stone until it's unlocked (the same menu
-  item, ticked while it's locked, and a padlock by its name, and by its
-  name in the list of drafts): its script,
-  title page and notes can't be changed (importing while you're on it
-  makes a new draft, as always), but it can
-  still be read, selected, copied, printed, exported and
-  commented on (comments can be replied to, resolved and deleted as
-  usual). Trying to type in it says it's locked. Locking and unlocking is
-  a change that Ctrl+Z on the Script tab takes back; it's saved with the
-  project.
+  item, ticked while it's locked, and a padlock by its name, and by its name
+  in the list of drafts): its script, title page and notes can't be changed
+  (importing while you're on it makes a new draft, as always), but it can
+  still be read, selected, copied, printed, exported and commented on
+  (comments can be replied to, resolved and deleted as usual). Trying to
+  type in it says it's locked. Locking and unlocking is a change that Ctrl+Z
+  on the Script tab takes back; it's saved with the project.
 - **Rename draft…** names it as you like ("Producer's pass"); Ctrl+Z on
   the Script tab takes a rename back. **Delete draft…** asks first ("Delete
   “Draft 2” and its 2 notes and 3 comments? This can't be undone."), then
@@ -489,11 +483,10 @@ marks the app's own choice.
   first time and takes it out the second. ↑ and ↓ go from the text above
   one to the text below it.
 - Each comment is a card in the margin right of the page (with the notes,
-  which come first: see Notes), level with the text it's on, which is
-  marked in yellow; the card picked out (a click
-  on it, or the caret in its text) is marked more strongly, and the cards
-  around it move up and down out of its way. Cards show who wrote them,
-  when, the comment and its replies.
+  which come first: see Notes), level with the text it's on, which is marked
+  in yellow; the card picked out (a click on it, or the caret in its text)
+  is marked more strongly, and the cards around it move up and down out of
+  its way. Cards show who wrote them, when, the comment and its replies.
 - Script in a comment reads as it would on the page. Its copy button, or
   some of it selected and Ctrl+C, copies it, and Ctrl+V in the script puts
   the lines in with their elements: that's how a change suggested in a
@@ -545,9 +538,9 @@ marks the app's own choice.
   some text goes with it as a comment does, and says so if it's gone.
 - ⋯ on a note edits it, **Comment**s on it, or deletes it. A comment on a
   note is a comment like any other, just under the note, saying it's on a
-  note; the note shows how many comments are on
-  it. Deleting a note deletes its comments too (it asks first, if it has
-  any); Ctrl+Z on the Script tab puts them back.
+  note; the note shows how many comments are on it. Deleting a note deletes
+  its comments too (it asks first, if it has any); Ctrl+Z on the Script tab
+  puts them back.
 - Notes → **Show notes** hides the margin, the lines and the marks; it's on
   to begin with, and remembered in this browser. The Notes button counts
   the draft's notes.
@@ -631,12 +624,12 @@ marks the app's own choice.
   **Empty**; **No file yet** if it has no file; **In this browser** where
   the browser can't write files), and when it was last changed. Only the
   file's name: a web page isn't told which folder a file is in, so a full
-  path can't be shown here or in the top bar. The last
-  one opened is at the top, picked out and labelled **Last opened**; the
-  rest follow, most recently changed first. (If that project has since been
-  removed, none is picked out.) Click one to open it. An **×** takes a
-  project off the list. That asks first: a project with a file only leaves the
-  list (the file stays where it is); one without is gone for good.
+  path can't be shown here or in the top bar. The last one opened is at the
+  top, picked out and labelled **Last opened**; the rest follow, most
+  recently changed first. (If that project has since been removed, none is
+  picked out.) Click one to open it. An **×** takes a project off the list.
+  That asks first: a project with a file only leaves the list (the file
+  stays where it is); one without is gone for good.
 - The website and the page opened from disk are different addresses to the
   browser, so each has its own list of projects.
 - **New project** starts "Untitled" (or "Untitled 2"...) straight away, with
@@ -745,47 +738,46 @@ showing prints. The browser's own headers and footers (date, file path) are
 left off: the page sets its own margins.
 
 For the **cards**:
-- **Print beat sheet…** (Cards ▾ at the start of the Cards tab's bar,
-  or Ctrl+P on the Cards tab) goes straight to the browser's
-  print dialog, where you can print or choose "Save as PDF", showing the
-  **beat sheet**: the title, date and scene count, then each divider with
-  its numbered scenes: colour dot, then the card's text, line by line. Only
-  the timeline prints, not the scratch area. 12 scenes fit easily on one
-  page; a long story runs on, with margins on every page.
+- **Print beat sheet…** (Cards ▾ at the start of the Cards tab's bar, or
+  Ctrl+P on the Cards tab) goes straight to the browser's print dialog,
+  where you can print or choose "Save as PDF", showing the **beat sheet**:
+  the title, date and scene count, then each divider with its numbered
+  scenes: colour dot, then the card's text, line by line. Only the timeline
+  prints, not the scratch area. 12 scenes fit easily on one page; a long
+  story runs on, with margins on every page.
 - With no scenes in the timeline it says there's nothing to print.
 
 For the **script**, the drafts menu (‹ Draft 2 ▾ ›) has, for the draft
 you're on, its title page always first (hidden on the Script tab or not):
-- **Print…** (Ctrl+P on the Script tab): the browser's print
-  dialog, showing the title page and
-  the script's pages as laid out above, on US Letter; choose "Save as PDF"
-  there for a PDF. Bold, italic and underline print as they show.
+- **Print…** (Ctrl+P on the Script tab): the browser's print dialog, showing
+  the title page and the script's pages as laid out above, on US Letter;
+  choose "Save as PDF" there for a PDF. Bold, italic and underline print as
+  they show.
 - **Export…** asks which kind of file, each named with what it's for (the
   kind last used in this browser has the keyboard, so Enter exports to it
   again); a click on one exports it:
-- **Final Draft** (`.fdx`): Final Draft's own file format, which
-  most screenwriting programs open too. Each line goes in as a paragraph of
-  its element (the opening transition as General, which Final Draft puts at
-  the left), and the title page as Final Draft keeps one; Final Draft lays
-  out its own pages, spacing, (MORE) and (CONT'D).
-- **Fountain** (`.fountain`): the plain-text screenplay format
-  that many screenwriting programs open. Lines Fountain would take for
-  something else are marked as what they are (`.` before a heading that
-  doesn't start INT. or EXT., `!` before action that looks like a heading,
-  `@` before a name it wouldn't know as one, `>` before a transition that
-  doesn't end in TO:; the opening transition goes as action, at the left),
-  and the automatic (CONT'D)s are written in, since
-  Fountain doesn't add them. The title page goes at the top as Fountain's
-  keys (Title, Credit, Author, Source, Draft date, Contact). Bold, italic
-  and underline go as Fountain's `**`, `*` and `_`; Final Draft keeps them
-  as its own.
-- **Word** (`.docx`): a Word document laid out as the printed
-  script, each element a paragraph style of its own (Scene Heading,
-  Action, Character, Parenthetical, Dialogue, Transition, Shot) in Courier
-  New 12pt on US Letter, with the same margins and spacing, a scene
-  heading or a name kept with what follows it, the page number at the top
-  right from page 2, and the title page as its own first page. Word lays
-  out its own pages, so (MORE) isn't written; the automatic (CONT'D)s are.
+- **Final Draft** (`.fdx`): Final Draft's own file format, which most
+  screenwriting programs open too. Each line goes in as a paragraph of its
+  element (the opening transition as General, which Final Draft puts at the
+  left), and the title page as Final Draft keeps one; Final Draft lays out
+  its own pages, spacing, (MORE) and (CONT'D).
+- **Fountain** (`.fountain`): the plain-text screenplay format that many
+  screenwriting programs open. Lines Fountain would take for something else
+  are marked as what they are (`.` before a heading that doesn't start INT.
+  or EXT., `!` before action that looks like a heading, `@` before a name it
+  wouldn't know as one, `>` before a transition that doesn't end in TO:; the
+  opening transition goes as action, at the left), and the automatic
+  (CONT'D)s are written in, since Fountain doesn't add them. The title page
+  goes at the top as Fountain's keys (Title, Credit, Author, Source, Draft
+  date, Contact). Bold, italic and underline go as Fountain's `**`, `*` and
+  `_`; Final Draft keeps them as its own.
+- **Word** (`.docx`): a Word document laid out as the printed script, each
+  element a paragraph style of its own (Scene Heading, Action, Character,
+  Parenthetical, Dialogue, Transition, Shot) in Courier New 12pt on US
+  Letter, with the same margins and spacing, a scene heading or a name kept
+  with what follows it, the page number at the top right from page 2, and
+  the title page as its own first page. Word lays out its own pages, so
+  (MORE) isn't written; the automatic (CONT'D)s are.
 - Chrome shows its Save dialog, suggesting the project's title
   (`Heist.fdx`); the project carries on in its own file. Firefox and Safari
   download the file.
@@ -793,12 +785,12 @@ you're on, its title page always first (hidden on the Script tab or not):
 - No scene numbers or revision marks (see Out of scope).
 
 ### Title page
-- **Title page…** in the drafts menu (or a click on the title page, before page 1):
-  the title (the project's own, so
-  changing it here renames the project), the credit, who wrote it (a name
-  to a line), what it's based on, contact details and the draft, laid out
-  as the page has them; beside them, the page as it prints, the lines of
-  the box being typed in lit up (left out where the window's too narrow).
+- **Title page…** in the drafts menu (or a click on the title page, before
+  page 1): the title (the project's own, so changing it here renames the
+  project), the credit, who wrote it (a name to a line), what it's based on,
+  contact details and the draft, laid out as the page has them; beside them,
+  the page as it prints, the lines of the box being typed in lit up (left
+  out where the window's too narrow).
 - What's in a box is what prints, and an empty box prints nothing: no
   made-up examples stand in for what you'd type. The one thing filled in is
   the credit, **Written by**, since a name on a title page always has one
@@ -810,13 +802,13 @@ you're on, its title page always first (hidden on the Script tab or not):
   **Show title page**, which only hides it on screen.
 - Save (or Ctrl+Enter) keeps it as one change to the script, which Ctrl+Z
   on the Script tab takes back; Cancel or Esc leaves it as it was.
-- The script always prints and exports with the title page in front of
-  it, even with only the title on it, whether it's shown on the Script tab
-  or not. It's laid out as a screenplay's is:
-  the title in capitals a third of the way down, centred, with the credit
-  and the names under it and the source four lines under them; contact details at the
-  bottom left and the draft at the bottom right, both ending 1" from the
-  bottom. No page number, and the script's pages count from 1 after it.
+- The script always prints and exports with the title page in front of it,
+  even with only the title on it, whether it's shown on the Script tab or
+  not. It's laid out as a screenplay's is: the title in capitals a third of
+  the way down, centred, with the credit and the names under it and the
+  source four lines under them; contact details at the bottom left and the
+  draft at the bottom right, both ending 1" from the bottom. No page number,
+  and the script's pages count from 1 after it.
 
 ### Importing a script
 - **Import new draft…** in the drafts menu, or a file dropped onto the script's
@@ -917,11 +909,11 @@ On a Mac, Ctrl+Alt+M and Ctrl+Alt+N are ⌘⌥M and ⌘⌥N.
 
 ## File format
 
-A project file is `Title.scenery`: readable JSON, marked
-`"format": "scenery"`. The file dialogs show only `.scenery` files. The app
-was first called "Scene Cards", and what the browser stores keeps that name
-on purpose: its database (renaming it would lose every project kept there),
-the Auto save setting and the folder the file dialogs remember.
+A project file is `Title.scenery`: readable JSON, marked `"format":
+"scenery"`. The file dialogs show only `.scenery` files. The app was first
+called "Scene Cards", and what the browser stores keeps that name on
+purpose: its database (renaming it would lose every project kept there), the
+Auto save setting and the folder the file dialogs remember.
 
 ```json
 {
@@ -1010,20 +1002,18 @@ has an `id`, its `name`, when it was `made`, the draft it was made
 `from` (null for the first), who made it (`by`, an id in `people`), its
 `titlePage`, its `script`, its `notes` and its `comments`. `edits` counts
 the changes made to its text in each copy of the project (each browser
-it's kept in has an id of its own), so that importing a draft can tell
-whether another copy changed the text since: a copy with a higher count for some copy than
-this one has changes this one hasn't seen.
+it's kept in has an id of its own).
 
 `script` is the screenplay, a line of the file for each of its lines: the
 element (`scene`, `action`, `character`, `parenthetical`, `dialogue`,
 `transition` or `shot`), the text as typed, and, if any of it is bold,
-italic or underlined, its `style`: a digit for each character of the
-text, adding 1 for bold, 2 for italic and 4 for underline (`"3300"`: the
-first two bold and italic). A draft that's locked has `"locked": true`. Capitals, a
+italic or underlined, its `style`: a digit for each character of the text,
+adding 1 for bold, 2 for italic and 4 for underline (`"3300"`: the first two
+bold and italic). A draft that's locked has `"locked": true`. Capitals, a
 parenthetical's brackets and the automatic (CONT'D)s are added when it's
 shown, so they're only in the text if you typed them. A line of an element
-the app doesn't know opens as action; a file without `script` (version 2
-and before) opens with an empty one, on the Cards tab.
+the app doesn't know opens as action; a file without `script` (version 2 and
+before) opens with an empty one, on the Cards tab.
 
 `titlePage` is the script's title page, each part as typed (several lines
 where it has several): `credit` (empty for Written by), `authors`,
@@ -1037,8 +1027,8 @@ element its `from` is in. `quote` is the text it was put on, to say what
 it was if that's deleted. A comment's `note` is null, or the id of the note
 it's on (its `from` and `to` are then where the note is, and its `quote`
 empty). `status` is `open` or `resolved`. `at` is when it was written,
-`changed` when what it says (or its status) last changed, which is how
-importing a draft decides which copy's is newer; replies have the same.
+`changed` when what it says (or its status) last changed; replies have
+the same.
 
 What a note, comment or reply says is its `body`: blocks, in order, each
 `text` (some words, as typed), `script` (lines, as in `script`), `image`
@@ -1055,8 +1045,7 @@ with a name. Until there are accounts every name is `"Guest"`, and the id
 is made for each browser the first time it's needed (and kept there); an
 account would give a person a name, and the file a place for it, without
 changing anything else. `deleted` lists the ids of notes, comments,
-replies and drafts deleted, so that importing a draft from a copy made
-before they were deleted doesn't bring them back.
+replies and drafts deleted.
 
 A file from before drafts (version 4 and before), with `script` and
 `titlePage` instead of `drafts`, opens with them as Draft 1. Every file is
@@ -1081,8 +1070,8 @@ other metadata on cards; regions, stacks or arrows in scratch; named colour
 legend; parallel storyline lanes; a deleted-cards bin; exporting cards to
 Markdown or images; printing index cards; comments on cards.
 
-For the script: importing PDFs (copy their text into a `.txt` file
-instead), older Word files (`.doc`) or other programs' own formats; scene numbers;
+For the script: importing PDFs (copy their text into a `.txt` file instead),
+older Word files (`.doc`) or other programs' own formats; scene numbers;
 revisions (coloured pages, locked page numbers, marks in the margin); dual
 dialogue; act breaks or sections in the script; an outline or mind map;
 statistics and reports; A4 paper; bold, italics and underlining; a spell
@@ -1090,12 +1079,11 @@ check of its own (the browser's does the job).
 
 For drafts, notes and comments: accounts, sign-in and names (everyone is
 Guest); working on the same copy at the same time (notes and comments
-travel in the file, and come back with Import new draft…); comparing two drafts
-word by word, or merging one into another (copy what you want across);
-accepting or rejecting a suggestion; read-only or locked drafts;
-notifications, mentions and assigning a comment to someone; notes and
-comments printed or exported; video, audio files and players other than
-Spotify's in notes and comments.
+travel in the file, and come back with Import new draft…); comparing two
+drafts word by word, or merging one into another (copy what you want
+across); accepting or rejecting a suggestion; notifications, mentions and
+assigning a comment to someone; notes and comments printed or exported;
+video, audio files and players other than Spotify's in notes and comments.
 
 Between the tabs: anything at all. The cards don't make or follow scenes in
 the script, and the script doesn't make or follow cards.

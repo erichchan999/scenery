@@ -1,5 +1,5 @@
 /** How much one press of − or + zooms. */
-export const ZOOM_STEP = 1.25;
+const ZOOM_STEP = 1.25;
 
 interface Props {
   /** The toolbar's name, for screen readers. */

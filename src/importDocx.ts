@@ -17,10 +17,10 @@
 import {
   CREDIT,
   ImportError,
-  SHOT_START,
+  atLeftMargin,
+  byIndent,
   finish,
   grouped,
-  isCaps,
   isCue,
   pageFromGroups,
   parseXml,
@@ -30,7 +30,7 @@ import {
   type Imported,
   type XNode,
 } from "./importScript";
-import { BOLD, ITALIC, UNDERLINE, looksLikeSceneHeading, type ElementType, type ScriptLine } from "./script";
+import { BOLD, ITALIC, UNDERLINE, isCaps, looksLikeSceneHeading, type ElementType, type ScriptLine } from "./script";
 import { emptyTitlePage, type TitlePage } from "./model";
 
 // ---------- The zip ----------
@@ -401,19 +401,11 @@ function laidOut(paras: Para[], left: number) {
   return inset >= 3 && inset >= used.length * 0.1;
 }
 
-/** At the left margin, what a line is by its capitals. */
-function atLeftMargin(t: string): ElementType {
-  if (looksLikeSceneHeading(t)) return "scene";
-  if (isCaps(t) && /TO:$/.test(t)) return "transition";
-  if (isCaps(t) && SHOT_START.test(t) && t.length <= 50) return "shot";
-  return "action";
-}
-
-const inParens = (t: string) => /^\(.*\)?$/.test(t);
+const isParenthetical = (t: string) => /^\(.*\)?$/.test(t);
 
 function scriptLines(paras: Para[]): ScriptLine[] {
   const left = leftEdge(paras);
-  const byIndent = laidOut(paras, left);
+  const setIn = laidOut(paras, left);
   // Empty paragraphs between elements, as Fountain has blank lines (rather than space set before or after each):
   // if they're often between paragraphs, not only a stray one, or the one Word leaves at the end.
   let gaps = 0;
@@ -439,19 +431,13 @@ function scriptLines(paras: Para[]): ScriptLine[] {
     if (p.align === "right") return isCaps(t) ? "transition" : "action";
     // Centred: a name, if what follows is what it says (not a heading, another line in capitals or nothing: ACT ONE, THE END).
     if (p.align === "center") {
-      if (speech) return inParens(t) ? "parenthetical" : "dialogue";
+      if (speech) return isParenthetical(t) ? "parenthetical" : "dialogue";
       return isCue(t) && nextText && !looksLikeSceneHeading(nextText) && !isCue(nextText) ? "character" : "action";
     }
-    if (byIndent) {
-      if (at >= 38 && isCaps(t)) return "transition";
-      if (at >= 16 && isCue(t) && !t.startsWith("(")) return "character";
-      if (at >= 10 && t.startsWith("(") && (speech || at < 25)) return "parenthetical";
-      if (at >= 6) return speech ? "dialogue" : "action";
-      return atLeftMargin(t);
-    }
+    if (setIn) return byIndent(t, at, speech);
     // Nothing to go by but the words, and where they are.
     if (speech) {
-      if (inParens(t)) return "parenthetical";
+      if (isParenthetical(t)) return "parenthetical";
       // Without blank lines, a speech is a paragraph, perhaps with parentheticals.
       if (blanks || last !== "dialogue") return "dialogue";
     }

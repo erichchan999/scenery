@@ -80,7 +80,6 @@ export function StartScreen() {
             Projects are kept in this browser. Ctrl+S downloads a copy.
           </p>
         )}
-
       </div>
     </div>
   );

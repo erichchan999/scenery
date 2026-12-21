@@ -286,7 +286,6 @@ describe("opening a board kept here", () => {
     expect(titleEditing.value).toBe(false);
   });
 
-
   it("a board with a file: changes not saved to it yet are still waiting for it", async () => {
     setAutoSave(false);
     const f = sampleFile();

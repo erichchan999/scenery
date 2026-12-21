@@ -261,7 +261,7 @@ export function readCard(c: Record<string, unknown>): Card {
 const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`) : id);
 
 /** A title page as saved, forgivingly: whatever isn't text is left empty. */
-export function readTitlePage(data: unknown): TitlePage {
+function readTitlePage(data: unknown): TitlePage {
   const t = emptyTitlePage();
   if (isObject(data)) for (const k of TITLE_PAGE_FIELDS) t[k] = str(data[k]).replace(/\r\n?/g, "\n");
   return t;
@@ -357,7 +357,7 @@ function readComments(data: unknown, lines: Script, notes: readonly Note[]): Com
 /** Changes to a draft's text by copy: whole numbers, none below zero. */
 function readEdits(data: unknown): Record<string, number> {
   const edits: Record<string, number> = {};
-  if (isObject(data)) for (const [copy, n] of Object.entries(data)) if (typeof n === "number" && Number.isFinite(n) && n > 0) edits[safeId(copy)] = Math.floor(n);
+  if (isObject(data)) for (const [copy, n] of Object.entries(data)) if (isNumber(n) && n > 0) edits[safeId(copy)] = Math.floor(n);
   return edits;
 }
 

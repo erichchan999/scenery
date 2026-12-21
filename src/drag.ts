@@ -156,7 +156,6 @@ function finish() {
   draggingIds.value = new Set();
 }
 
-
 /** Work out what a drop here would do, and draw the preview for it. */
 function update(s: Session) {
   const b = board.value;

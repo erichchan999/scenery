@@ -32,7 +32,7 @@ export function useEscape(open: boolean, close: () => void) {
 }
 
 /** While `open`, a press outside `root`, or Esc, calls `close`. */
-export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>) {
+function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>) {
   useEscape(open, close);
   const latest = useRef(close);
   latest.current = close;

@@ -6,9 +6,9 @@
 import { ELEMENT, speakerName, type Script } from "./script";
 
 export const TIMES = ["DAY", "NIGHT", "CONTINUOUS", "LATER", "MOMENTS LATER", "MORNING", "AFTERNOON", "EVENING", "DAWN", "DUSK", "SAME"];
-export const SCENE_STARTS = ["INT. ", "EXT. ", "INT./EXT. ", "EST. "];
-export const EXTENSIONS = ["V.O.", "O.S.", "O.C."];
-export const TRANSITIONS = ["CUT TO:", "FADE IN:", "FADE OUT.", "FADE TO:", "DISSOLVE TO:", "SMASH CUT TO:", "MATCH CUT TO:", "JUMP CUT TO:", "FADE TO BLACK."];
+const SCENE_STARTS = ["INT. ", "EXT. ", "INT./EXT. ", "EST. "];
+const EXTENSIONS = ["V.O.", "O.S.", "O.C."];
+const TRANSITIONS = ["CUT TO:", "FADE IN:", "FADE OUT.", "FADE TO:", "DISSOLVE TO:", "SMASH CUT TO:", "MATCH CUT TO:", "JUMP CUT TO:", "FADE TO BLACK."];
 
 export interface Completion {
   /** Where in the line's text the part being finished starts: a choice replaces the text from here on. */

@@ -45,23 +45,34 @@ which is how Firefox and Safari look to the app.
 | `src/ops.ts` | Pure edits to the cards: add, remove, move, colour, duplicate |
 | `src/store.ts` | The project, the tab showing and how the tabs are arranged, selection and editing state; each tab's undo and redo |
 | `src/tabs.ts` | How the tabs are arranged (one at a time, or side by side), and what dragging a tab somewhere does |
+| `src/geometry.ts` | Zoom and pan, the splits between areas and tabs, and how far each can go |
 | `src/files.ts` | The open project: opening, creating, saving, and what happens when saving can't go ahead |
 | `src/browserBoards.ts`, `src/idb.ts` | Projects kept in the browser (IndexedDB) |
-| `src/fileFormat.ts` | The `.scenery` file: writing and (forgivingly) reading it |
+| `src/fileFormat.ts`, `src/read.ts` | The `.scenery` file: writing and (forgivingly) reading it |
+| `src/prefs.ts` | What the browser remembers apart from any project: the theme, the tabs last used, what's shown beside the page |
 | `src/summary.ts` | What a project holds, for the start screen ("17 cards · 34 pages") |
 | `src/cardClip.ts`, `src/cardClipboard.ts` | Copy, cut and paste of cards: what's copied, and the browser's copy and paste on the board |
-| `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and the timeline's dividers, and where a drop lands |
+| `src/drag.ts`, `src/dropTarget.ts`, `src/pointer.ts` | Dragging cards and the timeline's dividers, where a drop lands, and where the mouse is |
 | `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
-| `src/scriptEditor.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand |
+| `src/scriptEditor.ts`, `src/scriptHandle.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand; and a handle on it for the toolbar, the margin and the find bar |
+| `src/scriptClip.ts` | Lines of script on the clipboard, elements and all |
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
+| `src/find.ts` | Finding text in the script (Ctrl+F) |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
+| `src/drafts.ts` | The script's drafts and the notes and comments on them: pure changes to a project |
+| `src/anchors.ts` | Where comments and notes are as the script changes: they move with the text round them |
+| `src/blocks.ts`, `src/pictures.ts` | What notes, comments and replies say (text, script, a picture, a song on Spotify), and pictures shrunk to keep in the project |
+| `src/compare.ts`, `src/textDiff.ts` | Two drafts compared scene by scene |
 | `src/exportScript.ts`, `src/docx.ts`, `src/exportScriptFile.ts` | The script as Final Draft, Fountain and Word files, and choosing which and saving it |
 | `src/importScript.ts`, `src/importDocx.ts`, `src/importScriptFile.ts` | Final Draft, Fountain, Word and laid-out text read in as a new draft, and picking or dropping the file (a script or a project) |
 | `src/importDraft.ts`, `src/importDraftFile.ts` | Another project file's drafts brought in as new drafts, and which of them to import |
 | `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |
 | `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
 | `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
-| `src/components/` | The UI (Preact) |
+| `src/dialogs.ts` | Which dialog is open |
+| `src/dom.ts`, `src/words.ts` | Small helpers: keys and the page; counts and dates in words |
+| `src/sample.ts` | A made-up project for the tests (the app doesn't ship it) |
+| `src/main.tsx`, `src/components/` | Starting up, and the UI (Preact) |
 
 A module named `…File.ts` picks the file (or saves it) for the one of the
 same name without `File`, which only reads or writes what's in it:

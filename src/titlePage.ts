@@ -3,6 +3,7 @@
 // bottom on either side. See SCOPE.md, "Title page".
 
 import { DEFAULT_CREDIT, type TitlePage } from "./model";
+import { PAGE } from "./script";
 
 /** The page row (of 66, six to the inch) the title is on: a third of the way down. */
 export const TITLE_ROW = 22;
@@ -53,4 +54,20 @@ export function titlePageText(title: string, t: TitlePage): TitlePageText {
     add("source", source);
   }
   return { middle, middleParts, contact: fieldLines(t.contact), draft: fieldLines(t.draft) };
+}
+
+/**
+ * The title page a line to a row, as Final Draft and Word keep it: `top`
+ * rows of the page's text above the middle, and `gap` rows between it and
+ * the lines at the bottom, the draft (on the right) just above the contact
+ * details (on the left).
+ */
+export function titlePageRows(t: TitlePageText) {
+  const bottom: [string, "left" | "right"][] = [
+    ...t.draft.map((l): [string, "right"] => [l, "right"]),
+    ...(t.draft.length && t.contact.length ? [["", "left"] as [string, "left"]] : []),
+    ...t.contact.map((l): [string, "left"] => [l, "left"]),
+  ];
+  const top = TITLE_ROW - PAGE.top;
+  return { top, gap: Math.max(1, PAGE.lines - top - t.middle.length - bottom.length), bottom };
 }

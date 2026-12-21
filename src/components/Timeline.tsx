@@ -77,7 +77,7 @@ const GESTURE_MS = 400;
  * keep it there. Without a point (the zoom buttons), what's at the top of the
  * view stays there.
  */
-export function zoomTimelineTo(zoom: number, at?: Point) {
+function zoomTimelineTo(zoom: number, at?: Point) {
   const z = clampZoom(zoom);
   const el = timelineEl;
   if (el && z !== timelineZoom.value) {

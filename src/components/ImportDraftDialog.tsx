@@ -3,6 +3,7 @@ import { importOffer } from "../dialogs";
 import { acceptImport, itsNotes } from "../importDraftFile";
 import type { DraftImport } from "../importDraft";
 import { Modal } from "./Modal";
+import { count } from "../words";
 
 const close = () => (importOffer.value = null);
 
@@ -10,8 +11,9 @@ const close = () => (importOffer.value = null);
 const what = (p: DraftImport) => [p.as !== p.name && `as “${p.as}”`, itsNotes(p)].filter(Boolean).join(" · ");
 
 /**
- * The drafts menu → Import new draft… with a project file of several drafts: which of
- * them to import, each as a new draft. All of them to begin with.
+ * The drafts menu → Import new draft… with a project file of several
+ * drafts: which of them to import, each as a new draft. All of them to
+ * begin with.
  */
 export function ImportDraftDialog() {
   const offer = importOffer.value!;
@@ -53,7 +55,7 @@ export function ImportDraftDialog() {
           Cancel
         </button>
         <button type="button" class="primary" disabled={chosen.size === 0} onClick={run}>
-          {chosen.size === 0 ? "Import" : `Import ${chosen.size} ${chosen.size === 1 ? "draft" : "drafts"}`}
+          {chosen.size === 0 ? "Import" : `Import ${count(chosen.size, "draft")}`}
         </button>
       </div>
     </Modal>

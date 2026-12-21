@@ -1,7 +1,7 @@
-// The drafts menu → Export…: which kind of file (ExportDialog), then
-// the draft's script and its title page as a Final Draft, Fountain
-// or Word file, saved where you choose (Chrome, Edge) or downloaded
-// (elsewhere). See exportScript.ts and docx.ts for what's in each.
+// The drafts menu → Export…: which kind of file (ExportDialog), then the
+// draft's script and its title page as a Final Draft, Fountain or Word
+// file, saved where you choose (Chrome, Edge) or downloaded (elsewhere).
+// See exportScript.ts and docx.ts for what's in each.
 
 import { board, currentDraft } from "./store";
 import { errorName, errorText, notice, savesToDisk } from "./files";

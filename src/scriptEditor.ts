@@ -49,8 +49,6 @@ import { completionFor, type Completion } from "./scriptComplete";
 import { composing, elementKey, historyKey, shortcutKey } from "./dom";
 import { readClip, writeClip } from "./scriptClip";
 
-export { SCRIPT_CLIP_TYPE } from "./scriptClip";
-
 /** What the editor needs from the rest of the app. */
 export interface EditorOwner {
   /** The script changed. Changes with the same `key` in quick succession (typing in one line) are one undo step. */
@@ -108,7 +106,7 @@ export const picker = signal<PickerState | null>(null);
 export const completion = signal<CompletionState | null>(null);
 
 /** A line's text as the page has it. */
-const textOf = (el: HTMLElement) => (el.textContent ?? "").replace(/ /g, " ");
+const textOf = (el: HTMLElement) => (el.textContent ?? "").replace(/\u00a0/g, " ");
 
 /** A line's text on the page: plain text, with the marked runs in spans saying how. */
 function drawn(text: string, style: string | undefined): Node[] {
@@ -225,10 +223,7 @@ export class ScriptEditor {
   setLocked(on: boolean) {
     this.locked = on;
     this.root.setAttribute("aria-readonly", String(on));
-    if (on) {
-      picker.value = this.picker ? null : picker.value;
-      completion.value = this.completion ? null : completion.value;
-    }
+    if (on) this.closePopups();
   }
 
   destroy() {

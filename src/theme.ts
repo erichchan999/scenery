@@ -23,7 +23,7 @@ function readTheme(): ThemeId {
 export const theme = signal<ThemeId>(readTheme());
 
 /** Switch theme, and remember it in this browser. */
-export function setTheme(id: ThemeId) {
+function setTheme(id: ThemeId) {
   theme.value = id;
   remember(THEME_KEY, id);
 }

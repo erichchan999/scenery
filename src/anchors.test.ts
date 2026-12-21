@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bracketed, changeBetween, elementAt, flatOffset, flatPos, likeness, mapAnchors, rangeAt, reanchor, similarLines, textBetween, wholeElement, type Anchored } from "./anchors";
+import { bracketed, changeBetween, elementAt, flatOffset, flatPos, mapAnchors, rangeAt, textBetween, wholeElement, type Anchored } from "./anchors";
 import type { Pos, ScriptLine } from "./script";
 
 const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
@@ -131,50 +131,5 @@ describe("what a comment or note goes on, from a selection", () => {
     expect(rangeAt(script, { anchor: at(1, 14), focus: at(1, 4) })).toEqual({ from: at(1, 4), to: at(1, 14) });
     expect(rangeAt(script, { anchor: at(1, 0), focus: at(2, 0) })).toEqual({ from: at(1, 0), to: at(1, 27) });
     expect(rangeAt(script, { anchor: at(2, 2), focus: at(2, 2) })).toEqual(elementAt(script, 2));
-  });
-});
-
-describe("comments put on the same text in another script", () => {
-  it("find their text where it is now, nearest where it was", () => {
-    const next = [line("EXT. STREET - DAY", "scene"), line("Cars."), line("INT. BANK - NIGHT", "scene"), line("The vault door stands open.")];
-    const [k] = reanchor([onDoor], script, next);
-    expect([k.from, k.to]).toEqual([at(3, 4), at(3, 14)]);
-  });
-
-  it("are on nothing, near where they were, if their text is gone", () => {
-    const [k] = reanchor([onDoor], script, [line("Something else entirely.")]);
-    expect(k.from).toEqual(k.to);
-  });
-
-  it("are the same list if the text is", () => {
-    const list = [onDoor];
-    expect(reanchor(list, script, script.map((l) => ({ ...l })))).toBe(list);
-  });
-});
-
-describe("a note on an element, put on another script whose lines have changed a little", () => {
-  const note: Anchored = { ...elementAt(script, 1), element: true };
-
-  it("goes on the line most like its own, nearest where it was", () => {
-    const next = [script[0], line("Rain."), line("The vault door stands wide open."), script[2], script[3]];
-    const [k] = reanchor([note], script, next);
-    expect([k.from, k.to]).toEqual([at(2, 0), at(2, 32)]);
-    expect(similarLines(script, 1, 1, next)).toEqual({ from: 2, to: 2 });
-  });
-
-  it("is on nothing if no line is much like its own any more", () => {
-    const [k] = reanchor([note], script, [script[0], line("Something else entirely happens here."), script[2], script[3]]);
-    expect(k.from).toEqual(k.to);
-  });
-
-  it("only a note on an element: a comment's own words have to be there", () => {
-    const [k] = reanchor([onDoor], script, withLine1("The vault's door stands open."));
-    expect(k.from).toEqual(k.to);
-  });
-
-  it("measures how alike two texts are, word for word", () => {
-    expect(likeness("a b c", "a b c")).toBe(1);
-    expect(likeness("abc", "xyz")).toBe(0);
-    expect(likeness("Rain on the windows.", "Rain on the window.")).toBeGreaterThan(0.6);
   });
 });

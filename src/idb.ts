@@ -91,7 +91,7 @@ export const kvUpdate = <T>(key: string, change: (old: T | undefined) => T | Err
 /** Every value whose key starts with `prefix`. */
 export const kvList = <T>(prefix: string) =>
   transact<T[]>("readonly", (s, done) => {
-    const r = s.getAll(IDBKeyRange.bound(prefix, `${prefix}￿`));
+    const r = s.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
     r.onsuccess = () => done(r.result as T[]);
   });
 

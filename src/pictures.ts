@@ -5,7 +5,7 @@
 import type { Block } from "./model";
 
 /** The longest side a picture is kept at, in pixels. */
-export const PICTURE_SIDE = 1600;
+const PICTURE_SIDE = 1600;
 
 /** A picture this small already (in bytes, and on its longest side) is kept just as it is: a GIF still moves. */
 const KEEP_AS_IS = 400_000;

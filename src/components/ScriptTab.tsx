@@ -85,7 +85,7 @@ function setZoom(zoom: number, at?: { x: number; y: number }) {
 }
 
 /** Zoom so the page fills the width it has, and keep it so. */
-export function fitScript() {
+function fitScript() {
   fitUpTo = MAX_SCRIPT_ZOOM;
   fitAt = scriptZoom.peek();
   refit();

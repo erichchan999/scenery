@@ -4,6 +4,7 @@ import { Modal } from "./Modal";
 import { board, changeDraft, currentDraft } from "../store";
 import { DEFAULT_CREDIT, TITLE_PAGE_FIELDS, UNTITLED, type TitlePage } from "../model";
 import { TITLE_ROW, titlePageText, type MiddlePart, type TitlePageText } from "../titlePage";
+import { dateToday } from "../words";
 
 const close = () => (titlePageOpen.value = false);
 
@@ -33,16 +34,14 @@ export function TitlePageSheet({ t, lit }: { t: TitlePageText; lit?: Part | null
   );
 }
 
-/** "21 December 2026". */
-const todayText = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-
 /**
- * The drafts menu → Title page…: the title (the project's own) and what goes round it,
- * on the draft being worked on (each draft has its own), with the page as it
- * prints beside them. What's in a box is what prints, and an empty box prints
- * nothing: nothing is filled in but the credit, which a title page with a
- * name on it always has (Written by, unless it's changed). Saved together as
- * one change to the draft, which Ctrl+Z on the Script tab takes back.
+ * The drafts menu → Title page…: the title (the project's own) and what
+ * goes round it, on the draft being worked on (each draft has its own),
+ * with the page as it prints beside them. What's in a box is what prints,
+ * and an empty box prints nothing: nothing is filled in but the credit,
+ * which a title page with a name on it always has (Written by, unless it's
+ * changed). Saved together as one change to the draft, which Ctrl+Z on the
+ * Script tab takes back.
  */
 export function TitlePageDialog() {
   const b = board.peek();
@@ -83,7 +82,7 @@ export function TitlePageDialog() {
     onBlur: () => setFocused(null),
   });
 
-  const today = todayText();
+  const today = dateToday();
   const hasToday = page.draft.includes(today);
   const addToday = () => {
     const d = page.draft.replace(/\s+$/, "");

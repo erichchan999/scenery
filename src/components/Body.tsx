@@ -42,7 +42,7 @@ export function postKeys(post: () => void, cancel: () => void) {
 }
 
 /** A text box as tall as what's in it. */
-export function GrowingText({
+function GrowingText({
   value,
   set,
   placeholder,
@@ -99,7 +99,7 @@ export function GrowingText({
  * Tab, Ctrl+1…7, an element picked from the list) and its element buttons,
  * drawn small; its own undo.
  */
-export function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: Script; set: (lines: Script) => void; focus?: boolean; label?: string }) {
+function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: Script; set: (lines: Script) => void; focus?: boolean; label?: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const changed = useRef(set);
   changed.current = set;
@@ -183,7 +183,7 @@ export function CopyScript({ lines, class: cls, title, label, idle }: { lines: S
 }
 
 /** Some script, as it would read on the page: copied (with the button, or Ctrl+C), it pastes into the script as script. */
-export function ScriptView({ lines }: { lines: Script }) {
+function ScriptView({ lines }: { lines: Script }) {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div class="block-script">
@@ -211,7 +211,7 @@ function PictureView({ b }: { b: Picture }) {
 }
 
 /** Spotify's own player for a song, album, playlist or podcast. */
-export function SpotifyFrame({ url }: { url: string }) {
+function SpotifyFrame({ url }: { url: string }) {
   const link = spotifyLink(url);
   if (!link) return null;
   return (

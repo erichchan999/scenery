@@ -112,7 +112,6 @@ const asPrinted = (b: Block, rows: WrappedRow[], offset = 0, kind: RowKind = b.p
     return /[1-7]/.test(style) ? { kind, text: r.text, line: b.line, style } : { kind, text: r.text, line: b.line };
   });
 
-
 /** Where in the line as typed a character of the block's text is (a parenthetical gains its bracket, and loses spaces before it). */
 function typedAt(b: Block, offset: number): number {
   if (offset === 0) return 0;

@@ -8,7 +8,7 @@
 // onto join back into one, as the Script tab wraps them itself.
 
 import { emptyTitlePage, type TitlePage } from "./model";
-import { BOLD, ITALIC, UNDERLINE, continuedLines, lineOf, looksLikeSceneHeading, marksOf, speakerName, type ElementType, type MarkedText, type ScriptLine } from "./script";
+import { BOLD, ITALIC, UNDERLINE, continuedLines, isCaps, lineOf, looksLikeSceneHeading, marksOf, speakerName, type ElementType, type MarkedText, type ScriptLine } from "./script";
 
 export interface Imported {
   lines: ScriptLine[];
@@ -22,9 +22,6 @@ export class ImportError extends Error {}
 
 /** What the file dialogs offer. */
 export const SCRIPT_EXTENSIONS = [".fdx", ".fountain", ".spmd", ".docx", ".txt"];
-
-const hasLetters = (t: string) => /\p{L}/u.test(t);
-export const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
 
 /** Runs of spaces and tabs as one space, and none at either end. */
 export const tidy = (t: string) => t.replace(/[\s\u00a0]+/g, " ").trim();
@@ -411,7 +408,8 @@ export function pageFromGroups(groups: Group[]): { title: string; page: TitlePag
 
 /** Final Draft's title page: a paragraph a line, placed with blank ones between and each aligned. */
 function fdxTitlePage(fd: XNode): { title: string; page: TitlePage } {
-  const content = find(find(fd, "TitlePage") ?? { name: "", attrs: {}, children: [] }, "Content");
+  const page = find(fd, "TitlePage");
+  const content = page && find(page, "Content");
   if (!content) return { title: "", page: emptyTitlePage() };
   const groups: Group[] = [];
   let open = false;
@@ -459,6 +457,26 @@ export const SHOT_START = /^(?:ANGLE|CLOSE|EXTREME|WIDE|POV|INSERT|BACK TO|ON |M
 
 /** A shooting script's scene numbers, out in the margins either side of a heading, taken off. */
 const bare = (t: string) => t.replace(/^\d+[A-Z]{0,2}\.?\s{2,}(?=\S)/, "").replace(/(?<=\S)\s{2,}\d+[A-Z]{0,2}\.?$/, "");
+
+/**
+ * What a line of a script laid out on the page is, by how far it's set in
+ * from the action (`at`, in characters) and whether a speech is going on.
+ */
+export function byIndent(t: string, at: number, speech: boolean): ElementType {
+  if (at >= 38 && isCaps(t)) return "transition";
+  if (at >= 16 && isCue(t) && !t.startsWith("(")) return "character";
+  if (at >= 10 && t.startsWith("(") && (speech || at < 25)) return "parenthetical";
+  if (at >= 6) return speech ? "dialogue" : "action";
+  return atLeftMargin(t);
+}
+
+/** At the left margin, what a line is by its capitals. */
+export function atLeftMargin(t: string): ElementType {
+  if (looksLikeSceneHeading(t)) return "scene";
+  if (isCaps(t) && /TO:$/.test(t)) return "transition";
+  if (isCaps(t) && SHOT_START.test(t) && t.length <= 50) return "shot";
+  return "action";
+}
 
 /** How far in a line's text starts, past a scene number in the margin. */
 function textIndent(raw: string) {
@@ -527,30 +545,13 @@ export function parseLaidOut(text: string): Imported {
     if (openParen) {
       push(lines, "parenthetical", t, true);
       openParen = !t.includes(")");
-    } else if (at >= 38 && isCaps(t)) {
-      push(lines, "transition", t);
-      speech = false;
-    } else if (at >= 16 && isCue(t) && !t.startsWith("(")) {
-      push(lines, "character", t);
-      speech = true;
-    } else if (at >= 10 && t.startsWith("(") && (speech || at < 25)) {
-      push(lines, "parenthetical", t);
-      openParen = !t.includes(")");
-    } else if (at >= 6 && speech) {
-      push(lines, "dialogue", t, join);
-    } else if (at < 6 && looksLikeSceneHeading(bare(t))) {
-      push(lines, "scene", bare(t));
-      speech = false;
-    } else if (at < 6 && isCaps(t) && /TO:$/.test(t)) {
-      push(lines, "transition", t);
-      speech = false;
-    } else if (at < 6 && isCaps(t) && SHOT_START.test(t) && t.length <= 50) {
-      push(lines, "shot", t);
-      speech = false;
-    } else {
-      push(lines, "action", t, join);
-      speech = false;
+      continue;
     }
+    const type = at < 6 && looksLikeSceneHeading(bare(t)) ? "scene" : byIndent(t, at, speech);
+    push(lines, type, type === "scene" ? bare(t) : t, (type === "dialogue" || type === "action") && join);
+    if (type === "parenthetical") openParen = !t.includes(")");
+    else if (type === "character") speech = true;
+    else if (type !== "dialogue") speech = false;
   }
   return finish(lines, front.title, front.page);
 }

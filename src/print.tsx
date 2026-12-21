@@ -12,8 +12,10 @@ import { notice } from "./files";
 import { colorStyle } from "./components/CardView";
 import { isEmptyScript } from "./script";
 import { paginate } from "./paginate";
-import { TITLE_ROW, titlePageText } from "./titlePage";
+import { titlePageText } from "./titlePage";
+import { count, dateToday } from "./words";
 import { Marked } from "./components/Marked";
+import { TitlePageSheet } from "./components/TitlePageDialog";
 
 let root: HTMLElement | null = null;
 
@@ -59,7 +61,6 @@ export const printTab = () => (tab.value === "script" ? printScript() : printBea
 
 function BeatSheet({ board: b }: { board: Board }) {
   const numbers = sceneNumbers(b.timeline);
-  const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   return (
     <div class="print-beats">
       <style>{"@page { size: portrait; margin: 0; }"}</style>
@@ -80,7 +81,7 @@ function BeatSheet({ board: b }: { board: Board }) {
             <td colSpan={3}>
               <h1>{b.title}</h1>
               <p>
-                Beat sheet · {numbers.size} {numbers.size === 1 ? "scene" : "scenes"} · {date}
+                Beat sheet · {count(numbers.size, "scene")} · {dateToday()}
               </p>
             </td>
           </tr>
@@ -110,38 +111,20 @@ function BeatSheet({ board: b }: { board: Board }) {
 // ---------- The script ----------
 
 /**
- * The title page (always printed first, even with only the
- * title on it): the title a third of the way down with who wrote it under
- * it, the draft bottom right, contact details bottom left. It has no page number, and the script's pages count from 1
- * after it.
- */
-export function TitlePageSheet({ title, draft }: { title: string; draft: Draft }) {
-  const t = titlePageText(title, draft.titlePage);
-  // A blank row still takes its line: "\u00a0", as an empty block has no height.
-  const lines = (rows: string[]) => rows.map((r, i) => <div key={i}>{r || "\u00a0"}</div>);
-  return (
-    <section class="script-page title-page">
-      <div class="title-middle" style={{ top: `${TITLE_ROW / 6}in` }}>
-        {lines(t.middle)}
-      </div>
-      {t.contact.length > 0 && <div class="title-contact">{lines(t.contact)}</div>}
-      {t.draft.length > 0 && <div class="title-draft">{lines(t.draft)}</div>}
-    </section>
-  );
-}
-
-/**
  * The script on US Letter pages, laid out by paginate.ts (the same pages the
  * Script tab shows), each row in its element's place; page numbers top right
  * from page 2, as is usual. The title page first, always (hidden on the
- * Script tab or not).
+ * Script tab or not, and even with only the title on it), with no page
+ * number: the script's pages count from 1 after it.
  */
 function ScriptPages({ title, draft }: { title: string; draft: Draft }) {
   const pages = paginate(draft.script);
   return (
     <div class="print-script">
       <style>{"@page { size: 8.5in 11in; margin: 0; }"}</style>
-      <TitlePageSheet title={title} draft={draft} />
+      <section class="script-page title-page">
+        <TitlePageSheet t={titlePageText(title, draft.titlePage)} />
+      </section>
       {pages.map((p, i) => (
         <section class="script-page" key={i}>
           {i > 0 && <div class="page-number">{i + 1}.</div>}

@@ -840,21 +840,6 @@ export async function newBoard() {
   void askToKeepStorage();
 }
 
-/**
- * Ask for a project file only to read it, not to open it: another copy of
- * this project, to import its drafts. Null if cancelled.
- */
-export async function pickProjectFile(): Promise<File | null> {
-  if (!savesToDisk) return chooseFile();
-  const picked = await pick(() => window.showOpenFilePicker({ types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
-  try {
-    return picked?.[0] ? await picked[0].getFile() : null;
-  } catch (e) {
-    notice.value = `Couldn't read that file: ${errorText(e)}`;
-    return null;
-  }
-}
-
 export async function openBoard() {
   if (!(await boardLeft()) || !(await readyToLeave()) || !clickStillCounts()) return;
   if (savesToDisk) {

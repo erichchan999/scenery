@@ -74,8 +74,6 @@ export type Block =
   | { type: "image"; src: string; alt: string; width: number; height: number }
   | { type: "spotify"; url: string };
 
-export type BlockType = Block["type"];
-
 /** Where a comment stands: still to deal with, or dealt with. */
 export type CommentStatus = "open" | "resolved";
 export const COMMENT_STATUSES: readonly CommentStatus[] = ["open", "resolved"];
@@ -100,7 +98,7 @@ export interface Comment {
   id: string;
   by: string;
   at: string;
-  /** When what it says or its status last changed: importing a draft from another copy keeps the later. */
+  /** When what it says or its status last changed. */
   changed: string;
   /** On a note (its id), rather than on the script's text. */
   note: string | null;
@@ -134,8 +132,8 @@ export interface Note {
 }
 
 /**
- * One draft of the script. Every draft can be changed, the older ones too:
- * a draft is a copy to come back to and compare, not a locked record.
+ * One draft of the script: a copy to come back to and compare. Any draft
+ * can be changed, the older ones too, unless it's locked.
  */
 export interface Draft {
   id: string;
@@ -149,8 +147,7 @@ export interface Draft {
   by: string;
   /**
    * How many changes each copy of the project has made to its text (a copy:
-   * the project as kept in one browser). Importing a draft from another copy
-   * tells from this whether that copy changed the text too.
+   * the project as kept in one browser). Kept in the file; nothing reads it.
    */
   edits: Readonly<Record<string, number>>;
   /** The screenplay, line by line: always at least one line. */
@@ -177,7 +174,7 @@ export interface Board {
   drafts: readonly Draft[];
   /** Everyone who made a draft, a comment or a reply, by id. */
   people: Readonly<Record<string, Person>>;
-  /** Drafts, notes, comments and replies deleted here, by id: importing a draft from another copy doesn't bring them back. */
+  /** Drafts, notes, comments and replies deleted here, by id: undo doesn't bring back a draft deleted since. */
   deleted: readonly string[];
 }
 

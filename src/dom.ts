@@ -32,6 +32,15 @@ export function historyKey(e: KeyboardEvent): "undo" | "redo" | null {
   return key === "y" ? "redo" : null;
 }
 
+const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : null;
+
+/** Mark some text with a named highlight (styled in styles.css); with no ranges, unmark it. */
+export function highlight(name: string, ranges: readonly Range[] = []) {
+  if (!highlights) return;
+  if (ranges.length) highlights.set(name, new Highlight(...ranges));
+  else highlights.delete(name);
+}
+
 /** Keep the keyboard (and the selection) where it is when a button's pressed: its onMouseDown. */
 export const keep = (e: MouseEvent) => e.preventDefault();
 
@@ -52,8 +61,9 @@ export function releaseButtonFocus() {
 }
 
 /**
- * Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7, except on a Mac): which of the script's elements, by
- * its place in the toolbar (0 for the first). Null for any other key.
+ * Ctrl+1 … Ctrl+7 (or Alt+1 … Alt+7, except on a Mac): which of the
+ * script's elements, by its place in the toolbar (0 for the first). Null
+ * for any other key.
  */
 export function elementKey(e: KeyboardEvent): number | null {
   const mod = e.ctrlKey || e.metaKey;
@@ -63,7 +73,7 @@ export function elementKey(e: KeyboardEvent): number | null {
   return Number(e.code.slice(5)) - 1;
 }
 
-export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
 /**
  * Ctrl+Alt+M (comment) or Ctrl+Alt+N (note); Cmd+Option on a Mac.

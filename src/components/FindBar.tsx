@@ -10,10 +10,11 @@ import { isCollapsed, ordered, type Pos } from "../script";
 import { findIn, firstFrom, type Found } from "../find";
 import { lastSel, scriptEditor } from "../scriptHandle";
 import { afterLayout, refreshMargins } from "./margins";
+import { highlight } from "../dom";
 import type { ScriptEditor } from "../scriptEditor";
 
-export const findOpen = signal(false);
-export const findQuery = signal("");
+const findOpen = signal(false);
+const findQuery = signal("");
 /** Which of the places found is being looked at. */
 const findAt = signal(0);
 /** Where the caret was when looking started: the first place found after it is the first looked at. */
@@ -37,22 +38,19 @@ export function openFind() {
 }
 
 /** Close the bar: the place being looked at is selected in the script (or the caret goes back where it was). */
-export function closeFind(select = true) {
+function closeFind() {
   const found = findIn(currentDraft().script, findQuery.peek());
   const f = found[findAt.peek()];
   findOpen.value = false;
   refreshMargins();
   const ed = scriptEditor;
-  if (!ed || !select) return;
+  if (!ed) return;
   if (f) ed.select({ anchor: { line: f.line, offset: f.from }, focus: { line: f.line, offset: f.to } });
   else ed.select(lastSel());
 }
 
-const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : null;
-
 /** Mark every place found, the one being looked at more strongly. */
 function markFound(ed: ScriptEditor) {
-  if (!highlights) return;
   const found = findOpen.peek() ? findIn(ed.lines, findQuery.peek()) : [];
   const at = Math.min(findAt.peek(), found.length - 1);
   const others: Range[] = [];
@@ -61,10 +59,8 @@ function markFound(ed: ScriptEditor) {
     const r = ed.rangeOf({ line: f.line, offset: f.from }, { line: f.line, offset: f.to });
     if (r) (i === at ? current : others).push(r);
   });
-  if (others.length) highlights.set("scenery-find", new Highlight(...others));
-  else highlights.delete("scenery-find");
-  if (current.length) highlights.set("scenery-find-current", new Highlight(...current));
-  else highlights.delete("scenery-find-current");
+  highlight("scenery-find", others);
+  highlight("scenery-find-current", current);
 }
 
 /** Scroll the place being looked at into sight, if it's out of it. */
@@ -101,8 +97,8 @@ export function FindBar() {
   }, [open, asked]);
   useEffect(
     () => () => {
-      highlights?.delete("scenery-find");
-      highlights?.delete("scenery-find-current");
+      highlight("scenery-find");
+      highlight("scenery-find-current");
     },
     [],
   );

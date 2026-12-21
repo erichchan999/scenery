@@ -10,8 +10,8 @@
 // not compressed), so nothing has to be loaded to do it.
 
 import { BOLD, CONTINUED, ELEMENT, ELEMENTS, ITALIC, PAGE, UNDERLINE, atLeft, continuedLines, isBlank, printed, runsOf, spaceBefore, trimMarked, type ElementType, type Script } from "./script";
-import { TITLE_ROW, titlePageText } from "./titlePage";
-import { withFront, type Front } from "./exportScript";
+import { titlePageRows, titlePageText } from "./titlePage";
+import { withFront, xml, type Front } from "./exportScript";
 
 // ---------- Zip ----------
 
@@ -99,14 +99,6 @@ const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-/** Text safe inside XML, without the control characters it can't hold. */
-const xml = (text: string) =>
-  text
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 
 /** Twentieths of a point: a character across is a tenth of an inch (144), a line down a sixth (240). */
 const CHAR = 144;
@@ -171,14 +163,8 @@ function titlePageParagraphs(front: Front): string[] {
   const t = titlePageText(front.title, front.page);
   const plain = (text: string) => [{ text, mark: 0 }];
   const out: string[] = [];
-  const top = TITLE_ROW - PAGE.top;
+  const { top, gap, bottom } = titlePageRows(t);
   t.middle.forEach((l, i) => out.push(paragraph("TitlePage", plain(l), i === 0 ? top : 0, "center")));
-  const bottom: [string, "left" | "right"][] = [
-    ...t.draft.map((l): [string, "right"] => [l, "right"]),
-    ...(t.draft.length && t.contact.length ? [["", "left"] as [string, "left"]] : []),
-    ...t.contact.map((l): [string, "left"] => [l, "left"]),
-  ];
-  const gap = Math.max(1, PAGE.lines - top - t.middle.length - bottom.length);
   bottom.forEach(([l, a], i) => out.push(paragraph("TitlePage", plain(l), i === 0 ? gap : 0, a)));
   return out;
 }

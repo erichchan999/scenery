@@ -48,7 +48,7 @@ interface TabDrag {
 }
 
 /** The tab being dragged, and where it would go. */
-export const tabDrag = signal<TabDrag | null>(null);
+const tabDrag = signal<TabDrag | null>(null);
 
 /** Pressed on a tab and moved this many pixels, it's dragged rather than clicked. */
 const DRAG_START = 5;

@@ -11,16 +11,16 @@ import { importAny } from "../importScriptFile";
 import { printScript } from "../print";
 import { openExport } from "../exportScriptFile";
 import { keep } from "../dom";
+import { count } from "../words";
 import { Modal } from "./Modal";
 import { Menu, MenuAction, MenuCheck, MenuHeading } from "./Menu";
 import { LockIcon } from "./icons";
 import { shortWhen } from "./When";
 
 /** Delete the draft being worked on, if that's what's meant; the last one can't go. */
-export function deleteCurrentDraft() {
+function deleteCurrentDraft() {
   const d = currentDraft();
   if (board.value.drafts.length <= 1) return;
-  const count = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
   const has = [d.notes.length && count(d.notes.length, "note"), d.comments.length && count(d.comments.length, "comment")].filter(Boolean);
   const its = has.length ? ` and its ${has.join(" and ")}` : "";
   if (confirm(`Delete “${d.name}”${its}? This can't be undone.`)) deleteDraft(d.id);

@@ -6,7 +6,7 @@
 import { comparePos, lineOf, linesToText, readScript, slice, type Pos, type Script, type ScriptLine } from "./script";
 
 /** Lines copied from a script here: pasted back into one, they keep their elements. */
-export const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
+const SCRIPT_CLIP_TYPE = "application/x-scenery-script";
 
 /** Put lines on the clipboard being copied to. */
 export function writeClip(data: DataTransfer, lines: Script) {
@@ -71,7 +71,7 @@ function posAmong(els: readonly (Element | undefined)[], lines: Script, node: No
 }
 
 /** The lines selected on the page among those of a script drawn there (see posAmong), as lines; null if none of them are. */
-export function selectedAmong(els: readonly (Element | undefined)[], lines: Script): ScriptLine[] | null {
+function selectedAmong(els: readonly (Element | undefined)[], lines: Script): ScriptLine[] | null {
   const s = window.getSelection();
   if (!s || s.rangeCount === 0 || s.isCollapsed) return null;
   const r = s.getRangeAt(0);

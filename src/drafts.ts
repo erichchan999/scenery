@@ -38,7 +38,7 @@ export function draftOf(b: Board, id: string | null): Draft {
 }
 
 /** `items` with the one with id `id` changed by `fn`; the same list if there's none, or it changes nothing. */
-export function updateById<T extends { id: string }>(items: readonly T[], id: string, fn: (x: T) => T): readonly T[] {
+function updateById<T extends { id: string }>(items: readonly T[], id: string, fn: (x: T) => T): readonly T[] {
   const i = items.findIndex((x) => x.id === id);
   if (i < 0) return items;
   const x = fn(items[i]);
@@ -71,9 +71,6 @@ export function unusedName(base: string, drafts: readonly Pick<Draft, "name">[])
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
 }
 
-/** A draft's name, never blank. */
-export const draftName = (d: Pick<Draft, "name">, i = 0) => d.name.trim() || draftNumberName(i + 1);
-
 export interface NewDraft {
   id: string;
   name: string;
@@ -84,16 +81,26 @@ export interface NewDraft {
 }
 
 /**
+ * Copies of `d`'s notes, and of those of `comments` that are on its text or
+ * on one of them (a comment on a note kept on its copy), all with new ids.
+ */
+function copiesOf(d: Draft, comments: readonly Comment[], newId: (prefix: string) => string): Pick<Draft, "notes" | "comments"> {
+  const noteIds = new Map(d.notes.map((x) => [x.id, newId("n_")]));
+  return {
+    notes: d.notes.map((x) => ({ ...x, id: noteIds.get(x.id)! })),
+    comments: comments
+      .filter((c) => c.note === null || noteIds.has(c.note))
+      .map((c) => ({ ...c, id: newId("k_"), note: c.note === null ? null : noteIds.get(c.note)!, replies: c.replies.map((r) => ({ ...r, id: newId("r_") })) })),
+  };
+}
+
+/**
  * A new draft that's a copy of `d`: its script, its title page, its notes,
  * and the comments still open on it (copies, with ids of their own: dealing
  * with one in the new draft leaves the old one as it was).
  */
 export function copyDraft(d: Draft, n: NewDraft): Draft {
-  const noteIds = new Map(d.notes.map((x) => [x.id, n.newId("n_")]));
-  const notes = d.notes.map((x) => ({ ...x, id: noteIds.get(x.id)! }));
-  const comments = d.comments
-    .filter((c) => c.status === "open" && (c.note === null || noteIds.has(c.note)))
-    .map((c) => ({ ...c, id: n.newId("k_"), note: c.note === null ? null : noteIds.get(c.note)!, replies: c.replies.map((r) => ({ ...r, id: n.newId("r_") })) }));
+  const { notes, comments } = copiesOf(d, d.comments.filter(isOpen), n.newId);
   return { id: n.id, name: n.name, made: n.made, from: d.id, by: n.by, edits: {}, script: d.script, titlePage: d.titlePage, notes, comments };
 }
 
@@ -103,12 +110,8 @@ export function copyDraft(d: Draft, n: NewDraft): Draft {
  * already here: a draft brought in from another file.
  */
 export function withNewIds(d: Draft, newId: (prefix: string) => string): Draft {
-  const noteIds = new Map(d.notes.map((x) => [x.id, newId("n_")]));
-  const notes = d.notes.map((x) => ({ ...x, id: noteIds.get(x.id)! }));
-  const comments = d.comments
-    .filter((c) => c.note === null || noteIds.has(c.note))
-    .map((c) => ({ ...c, id: newId("k_"), note: c.note === null ? null : noteIds.get(c.note)!, replies: c.replies.map((r) => ({ ...r, id: newId("r_") })) }));
-  return { ...d, id: newId("d_"), notes, comments };
+  const copies = copiesOf(d, d.comments, newId);
+  return { ...d, id: newId("d_"), ...copies };
 }
 
 /** `b` with `d` put in after draft `after` (at the end, if there's no such draft). */
@@ -135,18 +138,6 @@ export function addDeleted(deleted: readonly string[], ids: readonly string[]): 
 
 /** One more change to a draft's text, made in `copy`. */
 export const bumpEdits = (edits: Readonly<Record<string, number>>, copy: string): Record<string, number> => ({ ...edits, [copy]: (edits[copy] ?? 0) + 1 });
-
-/** `a` has changes `b` doesn't: some copy has made more of them in `a`. */
-export const hasEditsBeyond = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>) =>
-  Object.entries(a).some(([copy, n]) => n > (b[copy] ?? 0));
-
-/** Every change either has seen. */
-export function mergeEdits(a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
-  if (!hasEditsBeyond(b, a)) return a;
-  const out: Record<string, number> = { ...a };
-  for (const [copy, n] of Object.entries(b)) out[copy] = Math.max(out[copy] ?? 0, n);
-  return out;
-}
 
 // ---------- People ----------
 

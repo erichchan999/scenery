@@ -7,9 +7,8 @@ const close = () => (exportOpen.value = false);
 
 /**
  * The drafts menu → Export…: which kind of file (the title page always goes
- * with it). A click on one exports to it (the
- * Save dialog next, where there is one); the kind last used has the
- * keyboard, so Enter does it again.
+ * with it). A click on one exports to it (the Save dialog next, where there
+ * is one); the kind last used has the keyboard, so Enter does it again.
  */
 export function ExportDialog() {
   const last = lastExportFormat();

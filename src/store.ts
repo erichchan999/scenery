@@ -13,7 +13,7 @@ import {
   setColor,
   timelineIndex,
 } from "./ops";
-import { emptyBoard } from "./fileFormat";
+import { DEFAULT_VIEW, emptyBoard } from "./fileFormat";
 import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./cardClip";
 import {
   FIRST_DRAFT,
@@ -48,7 +48,7 @@ export const board = signal<Board>(emptyBoard(UNTITLED));
 export const split = signal(DEFAULT_SPLIT);
 
 /** Where the scratch area is looking. */
-export const camera = signal<Camera>({ pan: { x: 24, y: 44 }, zoom: 1 });
+export const camera = signal<Camera>({ pan: { ...DEFAULT_VIEW.pan }, zoom: DEFAULT_VIEW.zoom });
 
 /** How big the timeline's cards are drawn: 1 is 100%. */
 export const timelineZoom = signal(1);
@@ -269,7 +269,7 @@ function applyDraft(current: Draft, from: Draft, to: Draft): Draft {
   return d;
 }
 
-/** Ids as they are now, with those `from` → `to` added added and those it took out taken out. */
+/** Ids as they are now, with those `from` → `to` added and those it took out taken out. */
 function applyIds(current: readonly string[], from: readonly string[], to: readonly string[]): readonly string[] {
   if (from === to) return current;
   const gone = from.filter((id) => !to.includes(id));
@@ -597,7 +597,7 @@ function changeDraftNotes(fn: (d: Draft) => Draft) {
 }
 
 /** Where on the draft a comment is: some of its text, or one of its notes. */
-export type CommentOn = { from: Pos; to: Pos; note?: null } | { note: string };
+type CommentOn = { from: Pos; to: Pos; note?: null } | { note: string };
 
 /** Write a comment on part of the draft being worked on, or on one of its notes; it's picked out. Null if it says nothing. */
 export function addComment(on: CommentOn, body: readonly Block[]): string | null {
@@ -638,7 +638,7 @@ export function setCommentStatus(id: string, status: CommentStatus) {
   if (status !== "open" && activeComment.value === id && !showResolved.value) activeComment.value = null;
 }
 
-/** Delete a comment and its replies; remembered as deleted, so importing a draft doesn't bring it back. */
+/** Delete a comment and its replies; remembered as deleted. */
 export function deleteComment(id: string) {
   change((b) => {
     const d = currentDraft(b);
@@ -696,7 +696,7 @@ export function editNote(id: string, body: readonly Block[]) {
   changeDraftNotes((d) => updateNote(d, id, (n) => reworded(n, said)));
 }
 
-/** Delete a note, and the comments on it; remembered as deleted, so importing a draft doesn't bring them back. */
+/** Delete a note, and the comments on it; remembered as deleted. */
 export function deleteNote(id: string) {
   if (isLocked()) return;
   change((b) => {
@@ -967,7 +967,6 @@ export function pasteItems(items: ClipItem[], target: PasteTarget): string[] {
   if (created.length) selection.value = new Set(created);
   return created;
 }
-
 
 export function colorSelection(color: ColorName | null) {
   const ids = selection.value;

@@ -1,7 +1,7 @@
-// The drafts menu → Import new draft… with a project file (another copy of this one,
-// sent out to be read and sent back, say): its drafts come in as new drafts.
-// A file with one draft comes straight in; one with more asks which
-// (ImportDraftDialog). See importDraft.ts for what comes in, and
+// The drafts menu → Import new draft… with a project file (another copy of
+// this one, sent out to be read and sent back, say): its drafts come in as
+// new drafts. A file with one draft comes straight in; one with more asks
+// which (ImportDraftDialog). See importDraft.ts for what comes in, and
 // importScriptFile.ts for picking the file.
 
 import { board, importDrafts, showTab } from "./store";
@@ -10,6 +10,7 @@ import { errorText, notice } from "./files";
 import { planImport, type DraftImport } from "./importDraft";
 import { importOffer } from "./dialogs";
 import type { Board } from "./model";
+import { count } from "./words";
 
 /** Import a project file's drafts: the one it has straight in; or ask which of them (ImportDraftDialog). */
 export function importProject(name: string, text: string) {
@@ -41,10 +42,7 @@ function finishImport(theirs: Board, name: string, chosen: readonly DraftImport[
   notice.value = `Imported ${what}. Ctrl+Z on the Script tab takes it back.`;
 }
 
-/** "3 comments", "1 note". */
-const countText = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** What a draft brings with it: "2 notes, 3 comments"; "" for none. */
 export function itsNotes(p: DraftImport): string {
-  return [p.notes && countText(p.notes, "note", "notes"), p.comments && countText(p.comments, "comment", "comments")].filter(Boolean).join(", ");
+  return [p.notes && count(p.notes, "note"), p.comments && count(p.comments, "comment")].filter(Boolean).join(", ");
 }
