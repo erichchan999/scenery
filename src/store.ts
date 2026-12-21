@@ -18,7 +18,6 @@ import { pasteIntoScratch, pasteIntoTimeline, type ClipItem } from "./cardClip";
 import {
   FIRST_DRAFT,
   addDeleted,
-  bumpEdits,
   copyDraft,
   draftIndex,
   draftOf,
@@ -151,14 +150,6 @@ export function me(): string {
   return person;
 }
 
-/**
- * This copy of the project (the project as kept in this browser), for
- * counting the changes made here to each draft's text (see Draft.edits).
- * files.ts sets it as each project opens.
- */
-let copy = "here";
-export const setCopy = (id: string) => void (copy = id);
-
 /** When it is now, as files keep it. */
 const now = () => new Date().toISOString();
 
@@ -257,7 +248,7 @@ function applyList<T extends { id: string }>(current: readonly T[], from: readon
   return changed ? out : current;
 }
 
-/** A draft as it is now, with what changed in it from `from` to `to`. A change to its text counts as one made here. */
+/** A draft as it is now, with what changed in it from `from` to `to`. */
 function applyDraft(current: Draft, from: Draft, to: Draft): Draft {
   let d = current;
   for (const k of ["name", "script", "titlePage", "locked"] as const) if (from[k] !== to[k] && d[k] !== to[k]) d = { ...d, [k]: to[k] };
@@ -265,7 +256,6 @@ function applyDraft(current: Draft, from: Draft, to: Draft): Draft {
   if (notes !== d.notes) d = { ...d, notes };
   const comments = applyList(d.comments, from.comments, to.comments, (_now, _from, t) => t);
   if (comments !== d.comments) d = { ...d, comments };
-  if (d.script !== current.script || d.titlePage !== current.titlePage) d = { ...d, edits: bumpEdits(d.edits, copy) };
   return d;
 }
 
@@ -408,11 +398,6 @@ export const TYPING_PAUSE = 1500;
 /** The script step that typing in one place carries on: its kind of typing, and when it last did. */
 let typing: { step: Step; key: string; time: number } | null = null;
 
-/** A draft with something changed: if it's its text, that's a change made here (see Draft.edits). */
-function edited(old: Draft, next: Draft): Draft {
-  return next !== old && (next.script !== old.script || next.titlePage !== old.titlePage) ? { ...next, edits: bumpEdits(next.edits, copy) } : next;
-}
-
 /**
  * A change to the script, in the draft's history. `key` names a run of
  * typing ("type:12": letters typed into line 12): changes with the same key
@@ -426,7 +411,7 @@ export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel |
   const near = selBefore ? flatOffset(d.script, ordered(selBefore)[0]) : undefined;
   const c = editBetween(d.script, lines, near);
   const next = updateDraft(previous, d.id, (x) =>
-    edited(x, { ...x, script: lines, notes: mapAnchors(x.notes, x.script, lines, near, c), comments: mapAnchors(x.comments, x.script, lines, near, c) }),
+    ({ ...x, script: lines, notes: mapAnchors(x.notes, x.script, lines, near, c), comments: mapAnchors(x.comments, x.script, lines, near, c) }),
   );
   moveComposer(d.script, lines, near, c);
   const time = Date.now();
@@ -452,7 +437,7 @@ export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel |
 export function changeDraft(fn: (d: Draft) => Draft, also?: (b: Board) => Board) {
   if (isLocked()) return;
   change((b) => {
-    const next = updateDraft(b, currentDraft(b).id, (d) => edited(d, fn(d)));
+    const next = updateDraft(b, currentDraft(b).id, fn);
     return also ? also(next) : next;
   }, "script");
 }
@@ -612,7 +597,7 @@ export function addComment(on: CommentOn, body: readonly Block[]): string | null
   changeDraftNotes((d) => {
     const from = "from" in on ? on.from : onNote!.from;
     const to = "to" in on ? on.to : onNote!.from;
-    const c: Comment = { id, by, at, changed: at, note, from, to, quote: note === null ? textBetween(d.script, from, to) : "", body: said, status: "open", replies: [] };
+    const c: Comment = { id, by, at, note, from, to, quote: note === null ? textBetween(d.script, from, to) : "", body: said, status: "open", replies: [] };
     return { ...d, comments: [...d.comments, c] };
   });
   batch(() => {
@@ -622,8 +607,8 @@ export function addComment(on: CommentOn, body: readonly Block[]): string | null
   return id;
 }
 
-/** A comment, reply or note saying `said` instead, changed now; the same one if that's what it says. */
-const reworded = <T extends { body: readonly Block[]; changed: string }>(x: T, said: Block[]): T => (sameBody(x.body, said) ? x : { ...x, body: said, changed: now() });
+/** A comment, reply or note saying `said` instead; the same one if that's what it says. */
+const reworded = <T extends { body: readonly Block[] }>(x: T, said: Block[]): T => (sameBody(x.body, said) ? x : { ...x, body: said });
 
 /** Change what a comment says (it can't say nothing). */
 export function editComment(id: string, body: readonly Block[]) {
@@ -634,17 +619,16 @@ export function editComment(id: string, body: readonly Block[]) {
 
 /** Resolve a comment, or reopen it. */
 export function setCommentStatus(id: string, status: CommentStatus) {
-  changeDraftNotes((d) => updateComment(d, id, (c) => (c.status === status ? c : { ...c, status, changed: now() })));
+  changeDraftNotes((d) => updateComment(d, id, (c) => (c.status === status ? c : { ...c, status })));
   if (status !== "open" && activeComment.value === id && !showResolved.value) activeComment.value = null;
 }
 
-/** Delete a comment and its replies; remembered as deleted. */
+/** Delete a comment and its replies. */
 export function deleteComment(id: string) {
   change((b) => {
     const d = currentDraft(b);
     if (!d.comments.some((c) => c.id === id)) return b;
-    const next = updateDraft(b, d.id, (x) => ({ ...x, comments: x.comments.filter((c) => c.id !== id) }));
-    return { ...next, deleted: addDeleted(next.deleted, [id]) };
+    return updateDraft(b, d.id, (x) => ({ ...x, comments: x.comments.filter((c) => c.id !== id) }));
   }, "script");
   if (activeComment.value === id) activeComment.value = null;
 }
@@ -653,7 +637,7 @@ export function addReply(id: string, body: readonly Block[]) {
   const said = cleanBody(body);
   if (said.length === 0) return;
   const at = now();
-  const reply = { id: randomId("r_"), by: me(), at, changed: at, body: said };
+  const reply = { id: randomId("r_"), by: me(), at, body: said };
   changeDraftNotes((d) => updateComment(d, id, (c) => ({ ...c, replies: [...c.replies, reply] })));
 }
 
@@ -666,8 +650,7 @@ export function editReply(id: string, rid: string, body: readonly Block[]) {
 export function deleteReply(id: string, rid: string) {
   change((b) => {
     const d = currentDraft(b);
-    const next = updateDraft(b, d.id, (x) => updateComment(x, id, (c) => (c.replies.some((r) => r.id === rid) ? { ...c, replies: c.replies.filter((r) => r.id !== rid) } : c)));
-    return next === b ? b : { ...next, deleted: addDeleted(next.deleted, [rid]) };
+    return updateDraft(b, d.id, (x) => updateComment(x, id, (c) => (c.replies.some((r) => r.id === rid) ? { ...c, replies: c.replies.filter((r) => r.id !== rid) } : c)));
   }, "script");
 }
 
@@ -679,7 +662,7 @@ export function addNote(from: Pos, to: Pos, element: boolean, body: readonly Blo
   const at = now();
   const by = me();
   changeDraftNotes((d) => {
-    const n: Note = { id, by, at, changed: at, element, from, to, quote: textBetween(d.script, from, to), body: said };
+    const n: Note = { id, by, at, element, from, to, quote: textBetween(d.script, from, to), body: said };
     return { ...d, notes: [...d.notes, n] };
   });
   batch(() => {
@@ -696,15 +679,13 @@ export function editNote(id: string, body: readonly Block[]) {
   changeDraftNotes((d) => updateNote(d, id, (n) => reworded(n, said)));
 }
 
-/** Delete a note, and the comments on it; remembered as deleted. */
+/** Delete a note, and the comments on it. */
 export function deleteNote(id: string) {
   if (isLocked()) return;
   change((b) => {
     const d = currentDraft(b);
     if (!d.notes.some((n) => n.id === id)) return b;
-    const gone = d.comments.filter((c) => c.note === id).map((c) => c.id);
-    const next = updateDraft(b, d.id, (x) => ({ ...x, notes: x.notes.filter((n) => n.id !== id), comments: x.comments.filter((c) => c.note !== id) }));
-    return { ...next, deleted: addDeleted(next.deleted, [id, ...gone]) };
+    return updateDraft(b, d.id, (x) => ({ ...x, notes: x.notes.filter((n) => n.id !== id), comments: x.comments.filter((c) => c.note !== id) }));
   }, "script");
   batch(() => {
     if (activeNote.value === id) activeNote.value = null;
@@ -810,7 +791,6 @@ export function importAsDraft(name: string, script: Script, titlePage: TitlePage
     made: now(),
     from: null,
     by,
-    edits: {},
     script,
     titlePage: titlePage ?? currentDraft(before).titlePage,
     notes: [],

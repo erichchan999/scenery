@@ -83,9 +83,8 @@ export interface Reply {
   id: string;
   /** Who wrote it: a key of the project's `people`. */
   by: string;
-  /** When it was written, and last changed (ISO 8601). */
+  /** When it was written (ISO 8601). */
   at: string;
-  changed: string;
   body: readonly Block[];
 }
 
@@ -98,8 +97,6 @@ export interface Comment {
   id: string;
   by: string;
   at: string;
-  /** When what it says or its status last changed. */
-  changed: string;
   /** On a note (its id), rather than on the script's text. */
   note: string | null;
   from: Pos;
@@ -121,7 +118,6 @@ export interface Note {
   id: string;
   by: string;
   at: string;
-  changed: string;
   /** On the whole element `from` is in, rather than on the text from `from` to `to`. */
   element: boolean;
   from: Pos;
@@ -145,11 +141,6 @@ export interface Draft {
   from: string | null;
   /** Who made it. */
   by: string;
-  /**
-   * How many changes each copy of the project has made to its text (a copy:
-   * the project as kept in one browser). Kept in the file; nothing reads it.
-   */
-  edits: Readonly<Record<string, number>>;
   /** The screenplay, line by line: always at least one line. */
   script: readonly ScriptLine[];
   titlePage: TitlePage;
@@ -174,7 +165,7 @@ export interface Board {
   drafts: readonly Draft[];
   /** Everyone who made a draft, a comment or a reply, by id. */
   people: Readonly<Record<string, Person>>;
-  /** Drafts, notes, comments and replies deleted here, by id: undo doesn't bring back a draft deleted since. */
+  /** Drafts deleted, by id: undoing a step from before one went (here, or in another tab) doesn't bring it back. */
   deleted: readonly string[];
 }
 

@@ -6,7 +6,7 @@ import { emptyTitlePage, type Board, type Comment, type Draft, type Note } from 
 import { textBlock, textBody } from "./blocks";
 import type { ScriptLine } from "./script";
 
-const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 3, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
+const file = (patch: Record<string, unknown>) => JSON.stringify({ format: "scenery", version: 5, title: "T", cards: {}, timeline: [], scratch: {}, ...patch });
 
 describe("serialize / parseBoardFile", () => {
   it("round-trips a board and its view", () => {
@@ -29,6 +29,7 @@ describe("parseBoardFile refuses what isn't a board", () => {
     ["some other JSON", '{"name": "package"}'],
     ["a JSON array", "[]"],
     ["a newer version", file({ version: 99 })],
+    ["an older version, from before drafts", file({ version: 4 })],
   ])("%s", (_, text) => {
     expect(() => parseBoardFile(text)).toThrow(BoardFileError);
   });
@@ -37,6 +38,7 @@ describe("parseBoardFile refuses what isn't a board", () => {
     expect(() => parseBoardFile(file({ version: undefined }))).toThrow("it has no version number");
     expect(() => parseBoardFile(file({ version: "1" }))).toThrow("it has no version number");
     expect(() => parseBoardFile(file({ version: 99 }))).toThrow("newer version");
+    expect(() => parseBoardFile(file({ version: 1 }))).toThrow("early version");
   });
 });
 
@@ -78,7 +80,7 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
     expect(view.timelineZoom).toBe(2);
   });
 
-  it("opens a board saved before the timeline could zoom at 100%", () => {
+  it("fills in what a view leaves out", () => {
     const { view } = parseBoardFile(file({ view: { split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8 } }));
     expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
   });
@@ -98,17 +100,6 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
     expect(Object.keys(board.cards).sort()).toEqual(["__proto__~", "constructor~"]);
     expect(board.cards["__proto__~"].text).toBe("P");
     expect(board.scratch).toEqual({ "constructor~": { x: 1, y: 2 } });
-  });
-
-  it("opens a version 1 board, its cards' headings and summaries as their text", () => {
-    const { board } = parseBoardFile(
-      file({
-        version: 1,
-        cards: { a: { heading: "INT. A", summary: "One\nTwo", color: "red" }, b: { heading: "Idea", summary: "" }, c: { heading: "  ", summary: "Note" } },
-        scratch: { a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, c: { x: 0, y: 0 } },
-      }),
-    );
-    expect(board.cards).toEqual({ a: { text: "INT. A\nOne\nTwo", color: "red" }, b: { text: "Idea", color: null }, c: { text: "Note", color: null } });
   });
 
   it("names an untitled board", () => {
@@ -150,25 +141,9 @@ describe("fileNameFromTitle", () => {
 const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
 const draftOne = (b: Board) => b.drafts[0];
 
-describe("files from before drafts (versions 3 and 4)", () => {
-  it("open with one draft, Draft 1, of the script they have", () => {
-    const { board, view } = parseBoardFile(file({ version: 3, script: [{ type: "scene", text: "INT. BANK" }, { type: "action", text: "Quiet." }] }));
-    expect(board.drafts).toEqual([firstDraft([line("INT. BANK", "scene"), line("Quiet.")])]);
-    expect(board.drafts[0]).toMatchObject({ id: "d1", name: "Draft 1", comments: [] });
-    expect(view.draft).toBe("d1");
-    expect(board.people).toEqual({});
-    expect(board.deleted).toEqual([]);
-  });
-
-  it("opens a file from before the script with an empty one, on the Cards tab", () => {
-    const { board, view } = parseBoardFile(file({ version: 2 }));
-    expect(draftOne(board).script).toEqual([{ type: "scene", text: "" }]);
-    expect(view.tab).toBe("cards");
-    expect(view.scriptZoom).toBe(1);
-  });
-
+describe("a draft's script and title page in the file", () => {
   it("opens on the tab it was saved on, at its zoom", () => {
-    const { view } = parseBoardFile(file({ version: 3, view: { tab: "script", scriptZoom: 1.5 } }));
+    const { view } = parseBoardFile(file({ view: { tab: "script", scriptZoom: 1.5 } }));
     expect(view.tab).toBe("script");
     expect(view.scriptZoom).toBe(1.5);
     expect(parseBoardFile(file({ view: { tab: "mind map", scriptZoom: 40 } })).view).toMatchObject({ tab: "cards", groups: [["cards", "script"]], scriptZoom: 2 });
@@ -181,21 +156,22 @@ describe("files from before drafts (versions 3 and 4)", () => {
   });
 
   it("repairs a script without losing lines", () => {
-    const { board } = parseBoardFile(file({ version: 3, script: [{ type: "dialogue", text: "Hi.\nThere." }, { type: "song", text: "La." }, 7] }));
+    const { board } = parseBoardFile(file({ drafts: [{ script: [{ type: "dialogue", text: "Hi.\nThere." }, { type: "song", text: "La." }, 7] }] }));
     expect(draftOne(board).script).toEqual([
       { type: "dialogue", text: "Hi. There." },
       { type: "action", text: "La." },
     ]);
-    expect(draftOne(parseBoardFile(file({ script: "not a list" })).board).script).toEqual([{ type: "scene", text: "" }]);
+    expect(draftOne(parseBoardFile(file({ drafts: [{ script: "not a list" }] })).board).script).toEqual([{ type: "scene", text: "" }]);
   });
 
-  it("brings the title page into the draft, repairing one it can't read", () => {
+  it("reads the title page, repairing one it can't read", () => {
     const empty = emptyTitlePage();
     const page = { credit: "", authors: "Ruth Okafor\nLen Hale", source: "", draft: "First draft", contact: "ruth@example.com" };
-    expect(draftOne(parseBoardFile(file({ version: 4, titlePage: page })).board).titlePage).toEqual(page);
-    expect(draftOne(parseBoardFile(file({ version: 3 })).board).titlePage).toEqual(empty);
-    expect(draftOne(parseBoardFile(file({ version: 4, titlePage: "Me" })).board).titlePage).toEqual(empty);
-    expect(draftOne(parseBoardFile(file({ version: 4, titlePage: { authors: 7, contact: "a\r\nb" } })).board).titlePage).toEqual({ ...empty, contact: "a\nb" });
+    const titlePage = (p: unknown) => draftOne(parseBoardFile(file({ drafts: [{ titlePage: p }] })).board).titlePage;
+    expect(titlePage(page)).toEqual(page);
+    expect(titlePage(undefined)).toEqual(empty);
+    expect(titlePage("Me")).toEqual(empty);
+    expect(titlePage({ authors: 7, contact: "a\r\nb" })).toEqual({ ...empty, contact: "a\nb" });
   });
 });
 
@@ -207,7 +183,6 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     id: "k_one",
     by: "p_ruth",
     at: "2026-12-20T10:00:00.000Z",
-    changed: "2026-12-20T10:00:00.000Z",
     note: null,
     from: { line: 1, offset: 4 },
     to: { line: 1, offset: 14 },
@@ -221,7 +196,6 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     id: "n_one",
     by: "p_ruth",
     at: "2026-12-20T09:00:00.000Z",
-    changed: "2026-12-20T09:30:00.000Z",
     element: true,
     from: { line: 1, offset: 0 },
     to: { line: 1, offset: 27 },
@@ -232,12 +206,11 @@ describe("drafts, notes and comments in the file (version 5)", () => {
   const project = (): Board => ({
     ...emptyBoard("Heist"),
     drafts: [
-      draft({ edits: { c1: 3 }, comments: [comment()] }),
+      draft({ comments: [comment()] }),
       draft({
         id: "d_two",
         name: "Producer's pass",
         from: "d1",
-        edits: { c1: 1, c2: 4 },
         titlePage: { ...emptyTitlePage(), draft: "Second draft" },
         notes: [note],
         comments: [
@@ -247,7 +220,7 @@ describe("drafts, notes and comments in the file (version 5)", () => {
             to: { line: 3, offset: 9 },
             quote: "RUTH\nToo easy.",
             body: [textBlock("Tighter. Like this?"), { type: "script", lines: [line("RUTH", "character"), line("Easy.", "dialogue")] }, textBlock("Or cut it.")],
-            replies: [{ id: "r_1", by: "p_len", at: "2026-12-20T11:00:00.000Z", changed: "2026-12-20T11:05:00.000Z", body: textBody("Agreed.") }],
+            replies: [{ id: "r_1", by: "p_len", at: "2026-12-20T11:00:00.000Z", body: textBody("Agreed.") }],
           }),
           comment({ id: "k_three", status: "resolved", body: textBody("Done") }),
           comment({ id: "k_four", note: "n_one", from: { line: 1, offset: 0 }, to: { line: 1, offset: 0 }, quote: "", body: textBody("Love the song.") }),
@@ -255,7 +228,7 @@ describe("drafts, notes and comments in the file (version 5)", () => {
       }),
     ],
     people: { p_ruth: { name: "Guest" }, p_len: { name: "Guest" } },
-    deleted: ["k_gone", "d_gone"],
+    deleted: ["d_gone"],
   });
 
   it("round-trips drafts, notes, comments, replies, all they say, people and what was deleted", () => {
@@ -274,8 +247,7 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     expect(text).toContain(`{ "type": "spotify", "url": "${SONG}" }`);
     expect(text).toContain('"element": true,');
     expect(text).toContain('"note": "n_one",');
-    expect(text).toContain('"edits": { "c1": 1, "c2": 4 },');
-    expect(text).toContain('  "deleted": ["k_gone", "d_gone"],\n');
+    expect(text).toContain('  "deleted": ["d_gone"],\n');
     expect(JSON.parse(text).drafts).toHaveLength(2);
   });
 
@@ -287,17 +259,16 @@ describe("drafts, notes and comments in the file (version 5)", () => {
   it("repairs drafts and comments without losing any", () => {
     const { board } = parseBoardFile(
       file({
-        version: 5,
         drafts: [
-          { script: [{ type: "action", text: "One." }], comments: [{ text: "Hm", from: [0, 9], to: [-3, 1], status: "maybe" }, { id: 5, from: "x", to: [9, 9] }] },
+          { script: [{ type: "action", text: "One." }], comments: [{ body: [{ type: "text", text: "Hm" }], from: [0, 9], to: [-3, 1], status: "maybe" }, { id: 5, from: "x", to: [9, 9] }] },
           { id: "d1", name: "  ", script: "nope", comments: "nope", notes: "nope" },
           {
             id: "d_s",
             script: [{ type: "action", text: "Two lines" }, { type: "action", text: "of it." }],
             notes: [{ id: "n_a", element: true, from: [0, 3], to: [0, 4], body: [{ type: "text", text: " A thought " }, { type: "image", src: "https://example.com/spy.png" }, { type: "spotify", url: "https://example.com/song" }, { type: "video" }, "junk"] }],
             comments: [
-              { id: "k", at: "t", from: [0, 2], to: [1, 3], text: "Shorter?", suggestion: [{ type: "song", text: "x\ny" }], status: "accepted" },
-              { id: "k_n", note: "n_a", body: [{ type: "text", text: "Yes" }], status: "rejected" },
+              { id: "k", at: "t", from: [0, 2], to: [1, 3], body: [{ type: "text", text: "Shorter?" }, { type: "script", lines: [{ type: "song", text: "x\ny" }] }], status: "resolved" },
+              { id: "k_n", note: "n_a", body: [{ type: "text", text: "Yes" }], status: "resolved" },
               { id: "k_lost", note: "n_gone", from: [1, 1], to: [1, 4], body: [{ type: "text", text: "On a note deleted" }] },
             ],
           },
@@ -321,9 +292,8 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     expect(b.notes).toEqual([]);
     // A note on an element is on all of it; it says only what can be read, and nothing from elsewhere.
     expect(s.notes[0]).toMatchObject({ id: "n_a", element: true, from: { line: 0, offset: 0 }, to: { line: 0, offset: 9 }, body: [textBlock("A thought")] });
-    // A suggested edit, from before, is some script in what the comment says; taken or not, it's resolved.
-    // When it was changed is when it was written, if it doesn't say.
-    expect(s.comments[0]).toMatchObject({ from: { line: 0, offset: 2 }, to: { line: 1, offset: 3 }, changed: "t", status: "resolved", body: [textBlock("Shorter?"), { type: "script", lines: [{ type: "action", text: "x y" }] }] });
+    // Script in what a comment says, repaired as the script is.
+    expect(s.comments[0]).toMatchObject({ from: { line: 0, offset: 2 }, to: { line: 1, offset: 3 }, status: "resolved", body: [textBlock("Shorter?"), { type: "script", lines: [{ type: "action", text: "x y" }] }] });
     expect(s.comments[1]).toMatchObject({ note: "n_a", status: "resolved", body: [textBlock("Yes")] });
     // On a note that isn't there: kept, on nothing.
     expect(s.comments[2]).toMatchObject({ note: null, from: { line: 1, offset: 1 }, to: { line: 1, offset: 1 } });
@@ -331,9 +301,9 @@ describe("drafts, notes and comments in the file (version 5)", () => {
     expect(board.people).toEqual({ p: { name: "" } });
   });
 
-  it("opens a file whose drafts can't be read with one made of what it has", () => {
-    const { board, view } = parseBoardFile(file({ version: 5, drafts: [], script: [{ type: "action", text: "Kept." }] }));
-    expect(board.drafts).toEqual([firstDraft([line("Kept.")])]);
+  it("opens a file whose drafts can't be read with an empty one", () => {
+    const { board, view } = parseBoardFile(file({ drafts: [] }));
+    expect(board.drafts).toEqual([firstDraft()]);
     expect(view.draft).toBe("d1");
   });
 });

@@ -414,8 +414,7 @@ marks the app's own choice.
 
 ### Drafts
 - A script has one draft or more, each a whole script with its own title
-  page and its own comments. A new project has one, **Draft 1**; a file
-  from before drafts opens with its script as Draft 1.
+  page and its own comments. A new project has one, **Draft 1**.
 - The toolbar shows the draft you're on, **‹ Draft 2 ▾ ›**: ‹ and › go to
   the draft before and after it; the name opens a menu of every draft
   (with the day each was made), then three groups: what makes drafts,
@@ -936,7 +935,6 @@ Auto save setting and the folder the file dialogs remember.
       "made": "2026-12-01T09:00:00.000Z",
       "from": null,
       "by": "p_3k9x0q2m7a1b5c8d4e6f",
-      "edits": { "c1x8ab0": 41 },
       "titlePage": { "credit": "", "authors": "Maya Reyes", "source": "", "draft": "First draft", "contact": "maya@example.com" },
       "script": [
         { "type": "scene", "text": "INT. DINER - NIGHT" },
@@ -949,7 +947,6 @@ Auto save setting and the folder the file dialogs remember.
           "id": "n_2w3e4r5t6y7u8i9o0p1a",
           "by": "p_3k9x0q2m7a1b5c8d4e6f",
           "at": "2026-12-02T09:30:00.000Z",
-          "changed": "2026-12-02T09:30:00.000Z",
           "element": true,
           "from": [0, 0],
           "to": [0, 18],
@@ -966,7 +963,6 @@ Auto save setting and the folder the file dialogs remember.
           "id": "k_8f2m1q0z9x7c6v5b4n3a",
           "by": "p_3k9x0q2m7a1b5c8d4e6f",
           "at": "2026-12-02T10:15:00.000Z",
-          "changed": "2026-12-02T10:15:00.000Z",
           "status": "open",
           "note": null,
           "from": [3, 0],
@@ -979,30 +975,26 @@ Auto save setting and the folder the file dialogs remember.
             ] }
           ],
           "replies": [
-            { "id": "r_5t4r3e2w1q0p9o8i7u6y", "by": "p_7h6g5f4d3s2a1z0x9c8v", "at": "2026-12-03T08:00:00.000Z", "changed": "2026-12-03T08:00:00.000Z", "body": [{ "type": "text", "text": "Agreed." }] }
+            { "id": "r_5t4r3e2w1q0p9o8i7u6y", "by": "p_7h6g5f4d3s2a1z0x9c8v", "at": "2026-12-03T08:00:00.000Z", "body": [{ "type": "text", "text": "Agreed." }] }
           ]
         }
       ]
     }
   ],
   "people": { "p_3k9x0q2m7a1b5c8d4e6f": { "name": "Guest" }, "p_7h6g5f4d3s2a1z0x9c8v": { "name": "Guest" } },
-  "deleted": ["k_0a9s8d7f6g5h4j3k2l1z"],
+  "deleted": ["d_0a9s8d7f6g"],
   "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "groups": [["cards"], ["script"]], "sideSplit": 0.5, "scriptZoom": 1, "draft": "d1" }
 }
 ```
 
 (The app writes `titlePage` and `view` over several lines.)
 
-A card is its `text` and `color`. Version 1 files gave a card a
-`heading` and a `summary` instead; they open with the heading as the
-text's first line and the summary after it.
+A card is its `text` and `color`.
 
 `drafts` are the script's drafts, in the order the menu lists them. Each
 has an `id`, its `name`, when it was `made`, the draft it was made
 `from` (null for the first), who made it (`by`, an id in `people`), its
-`titlePage`, its `script`, its `notes` and its `comments`. `edits` counts
-the changes made to its text in each copy of the project (each browser
-it's kept in has an id of its own).
+`titlePage`, its `script`, its `notes` and its `comments`.
 
 `script` is the screenplay, a line of the file for each of its lines: the
 element (`scene`, `action`, `character`, `parenthetical`, `dialogue`,
@@ -1012,13 +1004,11 @@ adding 1 for bold, 2 for italic and 4 for underline (`"3300"`: the first two
 bold and italic). A draft that's locked has `"locked": true`. Capitals, a
 parenthetical's brackets and the automatic (CONT'D)s are added when it's
 shown, so they're only in the text if you typed them. A line of an element
-the app doesn't know opens as action; a file without `script` (version 2 and
-before) opens with an empty one, on the Cards tab.
+the app doesn't know opens as action.
 
 `titlePage` is the script's title page, each part as typed (several lines
 where it has several): `credit` (empty for Written by), `authors`,
-`source`, `draft` and `contact`. Its title is the project's `title`. A
-file without it (version 3 and before) opens with an empty one.
+`source`, `draft` and `contact`. Its title is the project's `title`.
 
 A note or comment is on its draft's text `from` one place `to` another,
 each `[line, offset]`: the line of the script (from 0) and how many
@@ -1026,9 +1016,8 @@ characters into it. A note with `element` true is on the whole of the
 element its `from` is in. `quote` is the text it was put on, to say what
 it was if that's deleted. A comment's `note` is null, or the id of the note
 it's on (its `from` and `to` are then where the note is, and its `quote`
-empty). `status` is `open` or `resolved`. `at` is when it was written,
-`changed` when what it says (or its status) last changed; replies have
-the same.
+empty). `status` is `open` or `resolved`. `at` is when it was written, as
+it is for a reply.
 
 What a note, comment or reply says is its `body`: blocks, in order, each
 `text` (some words, as typed), `script` (lines, as in `script`), `image`
@@ -1036,21 +1025,20 @@ What a note, comment or reply says is its `body`: blocks, in order, each
 link to one elsewhere; its `alt`, and its size in pixels) or `spotify`
 (the `url` of a song, album, playlist, artist, episode or show on
 `open.spotify.com`). A block the app doesn't know, or a picture that isn't
-one, is left out. A version 5 file from before notes, its comments with
-`text` and a `suggestion`, opens with the text and the suggested lines as
-script; a suggestion `accepted` or `rejected` opens resolved.
+one, is left out.
 
 `people` is everyone who has made a draft, a note, a comment or a reply, by id,
 with a name. Until there are accounts every name is `"Guest"`, and the id
 is made for each browser the first time it's needed (and kept there); an
 account would give a person a name, and the file a place for it, without
-changing anything else. `deleted` lists the ids of notes, comments,
-replies and drafts deleted.
+changing anything else. `deleted` lists the ids of drafts deleted, so that
+undoing a step from before one went, here or in another tab with the same
+project open, doesn't bring it back.
 
-A file from before drafts (version 4 and before), with `script` and
-`titlePage` instead of `drafts`, opens with them as Draft 1. Every file is
-saved as version 5, which versions of the app from before drafts can't
-open: they say it was saved by a newer version.
+Every file is saved as version 5, from 20 December 2026, when drafts came
+in. A file of an earlier version doesn't open any more: the app says it
+was saved by an early version. Versions of the app from before drafts
+can't open version 5 files: they say it was saved by a newer version.
 
 `view` is where you were looking: `split` is the timeline's share of the
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's

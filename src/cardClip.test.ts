@@ -43,11 +43,6 @@ describe("clipboard formats", () => {
     expect(parseClip(serializeClip(items))).toEqual(items);
   });
 
-  it("reads a copy made before cards were one text: heading, then summary", () => {
-    const old = '{"format":"scenery-clip","version":1,"items":[{"type":"card","card":{"heading":"INT. A","summary":"Sum A","color":"red"}}]}';
-    expect(parseClip(old)).toEqual([{ type: "card", card: { text: "INT. A\nSum A", color: "red" } }]);
-  });
-
   it("ignores anything else, and repairs damaged items", () => {
     expect(parseClip("")).toBeNull();
     expect(parseClip("hello")).toBeNull();

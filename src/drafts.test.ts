@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   addDeleted,
-  bumpEdits,
   byPlace,
   copyDraft,
   draftOf,
@@ -25,7 +24,6 @@ const comment = (id: string, patch: Partial<Comment> = {}): Comment => ({
   id,
   by: "p",
   at: "2026-12-20T10:00:00.000Z",
-  changed: "2026-12-20T10:00:00.000Z",
   note: null,
   from: { line: 0, offset: 0 },
   to: { line: 0, offset: 1 },
@@ -39,7 +37,6 @@ const note = (id: string, patch: Partial<Note> = {}): Note => ({
   id,
   by: "p",
   at: "2026-12-20T10:00:00.000Z",
-  changed: "2026-12-20T10:00:00.000Z",
   element: false,
   from: { line: 0, offset: 0 },
   to: { line: 0, offset: 1 },
@@ -47,7 +44,7 @@ const note = (id: string, patch: Partial<Note> = {}): Note => ({
   body: textBody(id),
   ...patch,
 });
-const reply = (id: string, text: string): Reply => ({ id, by: "p", at: "", changed: "", body: textBody(text) });
+const reply = (id: string, text: string): Reply => ({ id, by: "p", at: "", body: textBody(text) });
 const said = (x: { body: Comment["body"] }) => (x.body[0]?.type === "text" ? x.body[0].text : null);
 const named = (name: string) => ({ name });
 const project = (...drafts: Draft[]): Board => ({ ...emptyBoard("T"), drafts });
@@ -66,12 +63,11 @@ describe("a new draft", () => {
     let n = 0;
     const d: Draft = {
       ...firstDraft([{ type: "action", text: "Hi." }]),
-      edits: { c1: 4 },
       notes: [note("n_a")],
       comments: [comment("k_open", { replies: [reply("r_a", "Yes")] }), comment("k_done", { status: "resolved" }), comment("k_on_note", { note: "n_a" })],
     };
     const copy = copyDraft(d, { id: "d_2", name: "Draft 2", by: "p_me", made: "now", newId: (p) => `${p}${++n}` });
-    expect(copy).toMatchObject({ id: "d_2", name: "Draft 2", from: "d1", by: "p_me", made: "now", edits: {}, script: d.script, titlePage: d.titlePage });
+    expect(copy).toMatchObject({ id: "d_2", name: "Draft 2", from: "d1", by: "p_me", made: "now", script: d.script, titlePage: d.titlePage });
     expect(copy.notes).toEqual([{ ...d.notes[0], id: "n_1" }]);
     expect(copy.comments).toEqual([
       { ...d.comments[0], id: "k_2", replies: [{ ...d.comments[0].replies[0], id: "r_3" }] },
@@ -101,13 +97,6 @@ describe("deleting a draft", () => {
     const b = project(firstDraft(), { ...firstDraft(), id: "d_b" });
     expect(draftOf(b, "d_gone").id).toBe("d_b");
     expect(draftOf(b, "d1").id).toBe("d1");
-  });
-});
-
-describe("changes to a draft's text, by copy of the project", () => {
-  it("are counted for each copy", () => {
-    expect(bumpEdits(bumpEdits({}, "c1"), "c1")).toEqual({ c1: 2 });
-    expect(bumpEdits({ c1: 1 }, "c2")).toEqual({ c1: 1, c2: 1 });
   });
 });
 

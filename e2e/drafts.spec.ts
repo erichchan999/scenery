@@ -363,9 +363,7 @@ test.describe("comments", () => {
     await c.getByRole("button", { name: "More for this comment" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(c).toHaveCount(0);
-    // Remembered as deleted, so importing a copy of this draft won't bring it back.
-    await expect.poll(async () => (await fileOf(page)).deleted).toHaveLength(1);
-    expect((await fileOf(page)).drafts[0].comments).toEqual([]);
+    await expect.poll(async () => (await fileOf(page)).drafts[0].comments).toEqual([]);
 
     await line(page, 0).click();
     await page.keyboard.press("Control+z");
@@ -518,7 +516,7 @@ test.describe("notes", () => {
     await expect(n).toHaveCount(0);
     await expect(c).toHaveCount(0);
     expect(asked).toEqual(["Delete this note and the comment on it? Ctrl+Z puts them back."]);
-    await expect.poll(async () => (await fileOf(page)).deleted).toHaveLength(2);
+    await expect.poll(async () => (await fileOf(page)).drafts[0].notes).toEqual([]);
 
     await line(page, 0).click();
     await page.keyboard.press("Control+z");
@@ -668,7 +666,6 @@ test.describe("importing a draft", () => {
     id: "k_len",
     by: "p_len",
     at: AT,
-    changed: AT,
     note: null,
     from: { line: 5, offset: 0 },
     to: { line: 5, offset: 4 },
@@ -681,7 +678,6 @@ test.describe("importing a draft", () => {
     id: "n_len",
     by: "p_len",
     at: AT,
-    changed: AT,
     element: true,
     from: { line: 7, offset: 0 },
     to: { line: 7, offset: sampleScript()[7].text.length },
@@ -725,7 +721,7 @@ test.describe("importing a draft", () => {
 
   test("a draft changed there comes in as a new draft, with its comments", async ({ app: page }) => {
     const changed = (l: ScriptLine, i: number) => (i === 5 ? { ...l, text: "Ruth smiles. She plays it again, louder." } : l);
-    await writeFile(page, "Len's pass.scenery", serialize(copy((d) => ({ ...d, script: d.script.map(changed), edits: { c_len: 4 }, comments: [LEN_COMMENT] })), DEFAULT_VIEW));
+    await writeFile(page, "Len's pass.scenery", serialize(copy((d) => ({ ...d, script: d.script.map(changed), comments: [LEN_COMMENT] })), DEFAULT_VIEW));
     await controls(page, { open: "Len's pass.scenery" });
     await openScript(page);
     await page.locator(".draft-name").click();

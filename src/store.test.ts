@@ -46,7 +46,6 @@ import {
   selection,
   arrangeTabs,
   setCommentStatus,
-  setCopy,
   setShown,
   showComments,
   showNotes,
@@ -460,23 +459,6 @@ describe("drafts", () => {
     expect(ids()).toEqual(["d1", d.id]);
     expect(draftId.value).toBe(d.id);
   });
-
-  it("counts changes to its text as made in this copy of the project", () => {
-    setCopy("c_test");
-    try {
-      editScript([line("A")], caretAt(0, 0), caretAt(0, 1));
-      expect(currentDraft().edits).toEqual({ c_test: 1 });
-      addComment({ from: at(0, 0), to: at(0, 1) }, textBody("Hm"));
-      addNote(at(0, 0), at(0, 1), true, textBody("A note"));
-      expect(currentDraft().edits).toEqual({ c_test: 1 }); // notes and comments aren't the text
-      undo();
-      undo();
-      undo(); // the text, put back: a change too
-      expect(currentDraft().edits).toEqual({ c_test: 2 });
-    } finally {
-      setCopy("here");
-    }
-  });
 });
 
 const SONG = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC";
@@ -549,7 +531,7 @@ describe("comments", () => {
     expect(quoted()).toBe("then");
   });
 
-  it("can be edited, replied to, resolved and deleted, each a step; what's deleted is remembered", () => {
+  it("can be edited, replied to, resolved and deleted, each a step", () => {
     const k = addComment({ from: at(1, 0), to: at(1, 4) }, textBody("Hm"))!;
     editComment(k, textBody("Hmm."));
     addReply(k, textBody("  Agreed. "));
@@ -563,14 +545,12 @@ describe("comments", () => {
     expect(comments()[0]).toMatchObject({ status: "resolved", replies: [] });
     deleteComment(k);
     expect(comments()).toEqual([]);
-    expect(board.value.deleted).toEqual([r.id, k]);
     undo();
     expect(comments()[0].status).toBe("resolved");
-    expect(board.value.deleted).toEqual([r.id]);
     undo();
     undo();
     expect(comments()[0]).toMatchObject({ status: "open", replies: [{ body: [textBlock("Agreed!")] }] });
-    expect(board.value.deleted).toEqual([]);
+    expect(board.value.deleted).toEqual([]); // only drafts deleted are remembered
   });
 
   it("are shown, but not resolved ones, to begin with; hidden, none is picked out or being written", () => {
@@ -590,7 +570,7 @@ describe("comments", () => {
     const d = currentDraft();
     const theirs: Board = {
       ...board.value,
-      drafts: [{ ...d, comments: [{ id: "k_theirs", by: "p_len", at: "", changed: "", note: null, from: at(1, 0), to: at(1, 4), quote: "Rain", body: textBody("From Len"), status: "open", replies: [] }] }],
+      drafts: [{ ...d, comments: [{ id: "k_theirs", by: "p_len", at: "", note: null, from: at(1, 0), to: at(1, 4), quote: "Rain", body: textBody("From Len"), status: "open", replies: [] }] }],
     };
     const made = importDrafts(theirs, ["d1"], "Len's copy")!;
     expect(made.id).not.toBe("d1");
@@ -690,7 +670,7 @@ describe("notes", () => {
     expect(composer.value).toBeNull();
   });
 
-  it("can be changed, commented on, and deleted with their comments, remembered as deleted, each a step", () => {
+  it("can be changed, commented on, and deleted with their comments, each a step", () => {
     const n = addNote(at(1, 0), at(1, 20), true, textBody("Hopper."))!;
     const k = addComment({ note: n }, textBody("Love it."))!;
     expect(currentDraft().comments[0]).toMatchObject({ id: k, note: n, quote: "", from: at(1, 0) });
@@ -699,7 +679,6 @@ describe("notes", () => {
     deleteNote(n);
     expect(notes()).toEqual([]);
     expect(currentDraft().comments).toEqual([]);
-    expect(board.value.deleted).toEqual([n, k]);
     undo();
     expect(notes().map((x) => x.id)).toEqual([n]);
     expect(currentDraft().comments.map((x) => x.id)).toEqual([k]);

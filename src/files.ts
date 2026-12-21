@@ -10,7 +10,7 @@
 
 import { batch, effect, signal, untracked } from "@preact/signals";
 import { UNTITLED, type Board } from "./model";
-import { arrangeTabs, board, camera, draftId, groups, lastView, loadBoard, replaceBoard, scriptZoom, setCopy, sideSplit, split, tab, timelineZoom } from "./store";
+import { arrangeTabs, board, camera, draftId, groups, lastView, loadBoard, replaceBoard, scriptZoom, sideSplit, split, tab, timelineZoom } from "./store";
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
@@ -700,22 +700,10 @@ function clickStillCounts(): boolean {
   return false;
 }
 
-/**
- * This copy of the project, for counting the changes made here to each
- * draft's text (see Draft.edits): made from the browser's record of it,
- * without giving that away in the file.
- */
-function copyIdOf(keptId: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < keptId.length; i++) h = Math.imul(h ^ keptId.charCodeAt(i), 16777619);
-  return `c${(h >>> 0).toString(36)}`;
-}
-
 /** Make `k`, holding `b` and `view`, the open board. */
 async function adopt(k: Kept, b: Board, view: SavedView) {
   clearTimeout(timer);
   if (writing) await writing;
-  setCopy(copyIdOf(k.id));
   file = { handle: k.file ?? null, modified: k.fileModified ?? 0, board: k.inFile ? b : null, view, problem: null };
   kept = { id: k.id, modified: k.modified, board: b, view, fileState: fileStateFor(b), problem: null };
   agreedToLose = null;

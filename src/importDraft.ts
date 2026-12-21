@@ -46,7 +46,7 @@ export function applyImport(ours: Board, theirs: Board, ids: readonly string[], 
   const drafts = ours.drafts.slice();
   for (const t of theirs.drafts) {
     if (!ids.includes(t.id)) continue;
-    drafts.push({ ...withNewIds(t, opts.newId), name: names.get(t.id)!, from: null, edits: {} });
+    drafts.push({ ...withNewIds(t, opts.newId), name: names.get(t.id)!, from: null });
   }
   if (drafts.length === ours.drafts.length) return ours;
   const people = { ...theirs.people, ...ours.people };

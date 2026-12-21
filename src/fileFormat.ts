@@ -26,21 +26,19 @@ import {
   type TitlePage,
 } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, clampScriptZoom, clampSideSplit, clampSplit, clampZoom } from "./geometry";
-import { clampPos, comparePos, readLines, readScript, type Pos, type Script, type ScriptLine } from "./script";
+import { clampPos, comparePos, readScript, type Pos, type Script, type ScriptLine } from "./script";
 import { FIRST_DRAFT, draftNumberName, firstDraft } from "./drafts";
 import { wholeElement } from "./anchors";
-import { cleanBody, readBody, textBody } from "./blocks";
+import { readBody } from "./blocks";
 import { isNumber, isObject, list, str } from "./read";
 import { APP_NAME } from "./appName";
 import { ONE_GROUP, readGroups, type Groups } from "./tabs";
 
 const FORMAT = "scenery";
 /**
- * 5: the script has drafts, and notes and comments on them (the app before that would drop them).
- * 4: the script has a title page (the app before that would drop it).
- * 3: a project has a script too (the app before that would drop it).
- * 2: a card is one `text` (it was a `heading` and a `summary`).
- * The app before each change can't open files from after it.
+ * 5: the script has drafts, and notes and comments on them. The app before
+ * that can't open files from after it, and files from before it (versions
+ * 1 to 4, before 20 December 2026) don't open any more.
  */
 const VERSION = 5;
 export const FILE_EXTENSION = ".scenery";
@@ -145,7 +143,6 @@ function noteText(n: Note, indent: string): string {
       `"id": ${quoted(n.id)}`,
       `"by": ${quoted(n.by)}`,
       `"at": ${quoted(n.at)}`,
-      `"changed": ${quoted(n.changed)}`,
       `"element": ${n.element}`,
       `"from": ${posText(n.from)}`,
       `"to": ${posText(n.to)}`,
@@ -163,7 +160,6 @@ function commentText(c: Comment, indent: string): string {
       `"id": ${quoted(c.id)}`,
       `"by": ${quoted(c.by)}`,
       `"at": ${quoted(c.at)}`,
-      `"changed": ${quoted(c.changed)}`,
       `"status": ${quoted(c.status)}`,
       `"note": ${c.note === null ? "null" : quoted(c.note)}`,
       `"from": ${posText(c.from)}`,
@@ -173,7 +169,7 @@ function commentText(c: Comment, indent: string): string {
       `"replies": ${items(
         c.replies.map((r) =>
           fields(
-            [`"id": ${quoted(r.id)}`, `"by": ${quoted(r.by)}`, `"at": ${quoted(r.at)}`, `"changed": ${quoted(r.changed)}`, `"body": ${bodyText(r.body, `${inner}    `)}`],
+            [`"id": ${quoted(r.id)}`, `"by": ${quoted(r.by)}`, `"at": ${quoted(r.at)}`, `"body": ${bodyText(r.body, `${inner}    `)}`],
             `${inner}  `,
           ),
         ),
@@ -194,7 +190,6 @@ function draftText(d: Draft, indent: string): string {
       `"from": ${d.from === null ? "null" : quoted(d.from)}`,
       `"by": ${quoted(d.by)}`,
       ...(d.locked ? [`"locked": true`] : []),
-      `"edits": ${oneLine(d.edits)}`,
       `"titlePage": ${block(d.titlePage, inner)}`,
       `"script": ${linesText(d.script, inner)}`,
       `"notes": ${items(
@@ -243,14 +238,10 @@ export function serialize(board: Board, view: SavedView): string {
 
 const num = (v: unknown, fallback: number) => (isNumber(v) ? v : fallback);
 
-/**
- * A card as saved, in a file or a copy on the clipboard. Version 1 gave a
- * card a heading and a summary: they become its text's first line and the rest.
- */
+/** A card as saved, in a file or a copy on the clipboard. */
 export function readCard(c: Record<string, unknown>): Card {
   const color = COLORS.includes(c.color as ColorName) ? (c.color as ColorName) : null;
-  const text = typeof c.text === "string" ? c.text : [str(c.heading), str(c.summary)].filter((part) => part.trim()).join("\n");
-  return { text, color };
+  return { text: str(c.text), color };
 }
 
 /**
@@ -281,24 +272,11 @@ function readPos(data: unknown, lines: Script): Pos {
   return clampPos(lines, { line: Math.floor(num(line, 0)), offset: Math.floor(num(offset, 0)) });
 }
 
-/**
- * What a comment, reply or note says. One from before comments said more
- * than text had `text`, and a suggested edit its `suggestion`: its lines,
- * now some script in it.
- */
-function readSaid(o: Record<string, unknown>): Block[] {
-  if (Array.isArray(o.body)) return readBody(o.body);
-  const body = textBody(str(o.text).replace(/\r\n?/g, "\n"));
-  const lines: ScriptLine[] = readLines(o.suggestion);
-  return cleanBody(lines.length ? [...body, { type: "script", lines }] : body);
-}
-
 function readReplies(data: unknown): Reply[] {
   const seen = new Set<string>();
-  return list(data).filter(isObject).map((r, i) => {
-    const at = str(r.at);
-    return { id: uniqueId(r.id, seen, `r${i + 1}`), by: str(r.by), at, changed: str(r.changed) || at, body: readSaid(r) };
-  });
+  return list(data)
+    .filter(isObject)
+    .map((r, i) => ({ id: uniqueId(r.id, seen, `r${i + 1}`), by: str(r.by), at: str(r.at), body: readBody(r.body) }));
 }
 
 /** The ends of something on the script, in order and kept inside it. */
@@ -312,16 +290,14 @@ function readRange(o: Record<string, unknown>, lines: Script): { from: Pos; to: 
 function readNotes(data: unknown, lines: Script): Note[] {
   const seen = new Set<string>();
   return list(data).filter(isObject).map((n, i) => {
-    const at = str(n.at);
     const note: Note = {
       id: uniqueId(n.id, seen, `n${i + 1}`),
       by: str(n.by),
-      at,
-      changed: str(n.changed) || at,
+      at: str(n.at),
       element: n.element === true,
       ...readRange(n, lines),
       quote: str(n.quote).replace(/\r\n?/g, "\n"),
-      body: readSaid(n),
+      body: readBody(n.body),
     };
     return wholeElement(note, lines);
   });
@@ -329,45 +305,32 @@ function readNotes(data: unknown, lines: Script): Note[] {
 
 /**
  * Comments as saved, each kept on its draft's script or one of its notes.
- * One on a note that isn't there is kept, on nothing. A suggested edit
- * taken or not (from before comments were only resolved) is resolved.
+ * One on a note that isn't there is kept, on nothing.
  */
 function readComments(data: unknown, lines: Script, notes: readonly Note[]): Comment[] {
   const seen = new Set<string>();
   return list(data).filter(isObject).map((c, i) => {
-    const at = str(c.at);
-    const status: CommentStatus = COMMENT_STATUSES.includes(c.status as CommentStatus) ? (c.status as CommentStatus) : c.status === "accepted" || c.status === "rejected" ? "resolved" : "open";
+    const status: CommentStatus = COMMENT_STATUSES.includes(c.status as CommentStatus) ? (c.status as CommentStatus) : "open";
     const note = typeof c.note === "string" && notes.some((n) => n.id === c.note) ? c.note : null;
     const range = readRange(c, lines);
     return {
       id: uniqueId(c.id, seen, `k${i + 1}`),
       by: str(c.by),
-      at,
-      changed: str(c.changed) || at,
+      at: str(c.at),
       note,
       ...(typeof c.note === "string" && note === null ? { from: range.from, to: range.from } : range),
       quote: str(c.quote).replace(/\r\n?/g, "\n"),
-      body: readSaid(c),
+      body: readBody(c.body),
       status,
       replies: readReplies(c.replies),
     };
   });
 }
 
-/** Changes to a draft's text by copy: whole numbers, none below zero. */
-function readEdits(data: unknown): Record<string, number> {
-  const edits: Record<string, number> = {};
-  if (isObject(data)) for (const [copy, n] of Object.entries(data)) if (isNumber(n) && n > 0) edits[safeId(copy)] = Math.floor(n);
-  return edits;
-}
-
-/**
- * The drafts, forgivingly; at least one. A file from before drafts (or with
- * none that can be read) has one, made of the script and title page it has.
- */
-function readDrafts(data: Record<string, unknown>): Draft[] {
+/** The drafts, forgivingly; at least one (an empty one, if none can be read). */
+function readDrafts(data: unknown): Draft[] {
   const seen = new Set<string>();
-  const drafts = list(data.drafts).filter(isObject).map((d, i): Draft => {
+  const drafts = list(data).filter(isObject).map((d, i): Draft => {
     const script = readScript(d.script);
     const notes = readNotes(d.notes, script);
     return {
@@ -376,7 +339,6 @@ function readDrafts(data: Record<string, unknown>): Draft[] {
       made: str(d.made),
       from: typeof d.from === "string" ? d.from : null,
       by: str(d.by),
-      edits: readEdits(d.edits),
       script,
       titlePage: readTitlePage(d.titlePage),
       notes,
@@ -384,7 +346,7 @@ function readDrafts(data: Record<string, unknown>): Draft[] {
       ...(d.locked === true ? { locked: true } : {}),
     };
   });
-  return drafts.length ? drafts : [firstDraft(readScript(data.script), readTitlePage(data.titlePage))];
+  return drafts.length ? drafts : [firstDraft()];
 }
 
 /** Everyone who made something, by id; each a name (everyone is "Guest" for now). */
@@ -416,6 +378,9 @@ export function parseBoardFile(text: string): BoardFile {
   if (typeof data.version !== "number") throw new BoardFileError(`This file isn't a ${APP_NAME} project: it has no version number.`);
   if (data.version > VERSION) {
     throw new BoardFileError(`This project was saved by a newer version of ${APP_NAME} and can't be opened here.`);
+  }
+  if (data.version < VERSION) {
+    throw new BoardFileError(`This project was saved by an early version of ${APP_NAME}, from before drafts, and can't be opened any more.`);
   }
 
   const cards: Record<string, Card> = {};
@@ -451,18 +416,15 @@ export function parseBoardFile(text: string): BoardFile {
     stray.forEach((id, i) => (scratch[id] = { x: right, y: 40 + i * 150 }));
   }
 
-  const drafts = readDrafts(data);
+  const drafts = readDrafts(data.drafts);
   const v = isObject(data.view) ? data.view : {};
   const pan = isObject(v.pan) ? v.pan : {};
-  // Boards from before the script open on their cards.
-  const tab: Tab = v.tab === "script" ? "script" : "cards";
   const view: SavedView = {
     split: clampSplit(num(v.split, DEFAULT_VIEW.split)),
     pan: { x: num(pan.x, DEFAULT_VIEW.pan.x), y: num(pan.y, DEFAULT_VIEW.pan.y) },
     zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
-    // Boards saved before the timeline could zoom have none: 100%.
     timelineZoom: clampZoom(num(v.timelineZoom, DEFAULT_VIEW.timelineZoom)),
-    tab,
+    tab: v.tab === "script" ? "script" : "cards",
     groups: readGroups(v.groups),
     sideSplit: clampSideSplit(num(v.sideSplit, DEFAULT_VIEW.sideSplit)),
     scriptZoom: clampScriptZoom(num(v.scriptZoom, DEFAULT_VIEW.scriptZoom)),

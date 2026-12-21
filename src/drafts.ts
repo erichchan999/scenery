@@ -5,7 +5,7 @@
 import { GUEST, emptyTitlePage, type Board, type Comment, type Draft, type Note, type Reply, type TitlePage } from "./model";
 import { comparePos, emptyScript, type Pos, type Script } from "./script";
 
-/** A project's first draft's id: the one it's made with, or that a file from before drafts opens with. */
+/** A project's first draft's id: the one a new project is made with. */
 export const FIRST_DRAFT = "d1";
 
 /**
@@ -23,9 +23,9 @@ export function randomId(prefix: string): string {
 /** A draft's name as made: "Draft 1", "Draft 2"... */
 export const draftNumberName = (n: number) => `Draft ${n}`;
 
-/** A project's first draft: an empty script, or what a file from before drafts had. */
+/** A project's first draft: an empty script, unless it's given one. */
 export function firstDraft(script: Script = emptyScript(), titlePage: TitlePage = emptyTitlePage(), made = "", by = ""): Draft {
-  return { id: FIRST_DRAFT, name: draftNumberName(1), made, from: null, by, edits: {}, script, titlePage, notes: [], comments: [] };
+  return { id: FIRST_DRAFT, name: draftNumberName(1), made, from: null, by, script, titlePage, notes: [], comments: [] };
 }
 
 /** Where draft `id` is in the list; -1 if there's none. */
@@ -101,7 +101,7 @@ function copiesOf(d: Draft, comments: readonly Comment[], newId: (prefix: string
  */
 export function copyDraft(d: Draft, n: NewDraft): Draft {
   const { notes, comments } = copiesOf(d, d.comments.filter(isOpen), n.newId);
-  return { id: n.id, name: n.name, made: n.made, from: d.id, by: n.by, edits: {}, script: d.script, titlePage: d.titlePage, notes, comments };
+  return { id: n.id, name: n.name, made: n.made, from: d.id, by: n.by, script: d.script, titlePage: d.titlePage, notes, comments };
 }
 
 /**
@@ -122,7 +122,7 @@ export function insertDraft(b: Board, d: Draft, after: string | null = null): Bo
   return { ...b, drafts };
 }
 
-/** `b` without draft `id`, which is remembered as deleted. The last draft can't go. */
+/** `b` without draft `id`, which is remembered as deleted (see Board.deleted). The last draft can't go. */
 export function removeDraft(b: Board, id: string): Board {
   if (b.drafts.length <= 1 || draftIndex(b, id) < 0) return b;
   return { ...b, drafts: b.drafts.filter((d) => d.id !== id), deleted: addDeleted(b.deleted, [id]) };
@@ -133,11 +133,6 @@ export function addDeleted(deleted: readonly string[], ids: readonly string[]): 
   const more = ids.filter((id) => !deleted.includes(id));
   return more.length ? [...deleted, ...more] : deleted;
 }
-
-// ---------- Changes to the text, by copy ----------
-
-/** One more change to a draft's text, made in `copy`. */
-export const bumpEdits = (edits: Readonly<Record<string, number>>, copy: string): Record<string, number> => ({ ...edits, [copy]: (edits[copy] ?? 0) + 1 });
 
 // ---------- People ----------
 
