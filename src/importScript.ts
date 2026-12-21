@@ -1,13 +1,14 @@
 // Reading a screenplay written elsewhere into the Script tab: a Final Draft
 // file (.fdx), Fountain (.fountain, .spmd), or plain text laid out as a
-// screenplay (copied from a PDF, or saved as text by another program).
+// screenplay (copied from a PDF, or saved as text by another program). A
+// Word document (.docx) is read in importDocx.ts, with some of what's here.
 // See SCOPE.md, "Importing a script".
 //
 // Each element becomes one line of the script: lines a paragraph was wrapped
 // onto join back into one, as the Script tab wraps them itself.
 
 import { emptyTitlePage, type TitlePage } from "./model";
-import { BOLD, ITALIC, UNDERLINE, lineOf, looksLikeSceneHeading, marksOf, speakerName, type ElementType, type MarkedText, type ScriptLine } from "./script";
+import { BOLD, ITALIC, UNDERLINE, continuedLines, lineOf, looksLikeSceneHeading, marksOf, speakerName, type ElementType, type MarkedText, type ScriptLine } from "./script";
 
 export interface Imported {
   lines: ScriptLine[];
@@ -20,16 +21,16 @@ export interface Imported {
 export class ImportError extends Error {}
 
 /** What the file dialogs offer. */
-export const SCRIPT_EXTENSIONS = [".fdx", ".fountain", ".spmd", ".txt"];
+export const SCRIPT_EXTENSIONS = [".fdx", ".fountain", ".spmd", ".docx", ".txt"];
 
 const hasLetters = (t: string) => /\p{L}/u.test(t);
-const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
+export const isCaps = (t: string) => hasLetters(t) && t === t.toUpperCase();
 
 /** Runs of spaces and tabs as one space, and none at either end. */
-const tidy = (t: string) => t.replace(/[\s\u00a0]+/g, " ").trim();
+export const tidy = (t: string) => t.replace(/[\s\u00a0]+/g, " ").trim();
 
 /** Add text to the script: onto the line before if it's the same element and `join`, else as a line of its own. */
-function push(lines: ScriptLine[], type: ElementType, text: string, join = false, style = "") {
+export function push(lines: ScriptLine[], type: ElementType, text: string, join = false, style = "") {
   const t = tidyMarked({ text, style });
   if (!t.text) return;
   const last = lines[lines.length - 1];
@@ -52,7 +53,7 @@ function tidyMarked({ text, style }: MarkedText): MarkedText {
 }
 
 /** A character's name, perhaps with an extension in brackets, (V.O.), (cont'd)... */
-function isCue(t: string) {
+export function isCue(t: string) {
   const name = t.replace(/\^$/, "").replace(/\(.*?\)/g, "").trim();
   return isCaps(name) && !/[.!?:]$/.test(name) && name.length <= 40;
 }
@@ -60,9 +61,26 @@ function isCue(t: string) {
 /** A Fountain heading's scene number, "INT. HOUSE #12#", taken off ("EXT. HIGHWAY 101" keeps its 101). */
 const unnumbered = (t: string) => t.replace(/\s*#[^#]*#\s*$/, "");
 
-function finish(lines: ScriptLine[], title = "", titlePage = emptyTitlePage()): Imported {
+export function finish(lines: ScriptLine[], title = "", titlePage = emptyTitlePage()): Imported {
   if (!lines.length) throw new ImportError("There's no script in it to import.");
-  return { lines, title: tidy(title), titlePage };
+  return { lines: withoutWrittenContinueds(lines), title: tidy(title), titlePage };
+}
+
+const WRITTEN_CONTINUED = / *\(CONT(?:'|’)D\)$/i;
+
+/**
+ * Names with a (CONT'D) written after them, as other programs write them
+ * in: without it where the script adds its own (the same character speaking
+ * again in the scene), so it isn't left behind when that changes. Kept
+ * where the script wouldn't add one.
+ */
+function withoutWrittenContinueds(lines: ScriptLine[]): ScriptLine[] {
+  const cut = lines.map((l) => {
+    const m = l.type === "character" ? WRITTEN_CONTINUED.exec(l.text) : null;
+    return m ? lineOf(l.type, l.text.slice(0, m.index), marksOf(l).slice(0, m.index)) : l;
+  });
+  const auto = continuedLines(cut);
+  return lines.map((l, i) => (cut[i] !== l && auto.has(i) ? cut[i] : l));
 }
 
 // ---------- Fountain ----------
@@ -236,7 +254,7 @@ export function parseFountain(text: string): Imported {
 
 // ---------- Final Draft ----------
 
-interface XNode {
+export interface XNode {
   name: string;
   attrs: Record<string, string>;
   children: (XNode | string)[];
@@ -253,8 +271,8 @@ const decode = (t: string) =>
     return ENTITIES[e.toLowerCase()] ?? m;
   });
 
-/** Just enough of an XML reader for a Final Draft file: elements, their attributes and text. */
-function parseXml(text: string): XNode {
+/** Just enough of an XML reader for a Final Draft file (or a Word document's parts): elements, their attributes and text. */
+export function parseXml(text: string): XNode {
   const root: XNode = { name: "", attrs: {}, children: [] };
   const stack = [root];
   const token = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<[?!][\s\S]*?>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)|</g;
@@ -340,13 +358,13 @@ function paragraphs(content: XNode): XNode[] {
 }
 
 /** Lines of a title page with the same alignment, between blank lines. */
-interface Group {
+export interface Group {
   align: "left" | "center" | "right";
   lines: string[];
 }
 
 /** Add a line of a title page to its group; null for a blank line, which ends one. */
-function grouped(groups: Group[], open: boolean, align: Group["align"], t: string | null): boolean {
+export function grouped(groups: Group[], open: boolean, align: Group["align"], t: string | null): boolean {
   if (t === null) return false;
   const last = groups[groups.length - 1];
   if (open && last.align === align) last.lines.push(t);
@@ -355,7 +373,7 @@ function grouped(groups: Group[], open: boolean, align: Group["align"], t: strin
 }
 
 /** A credit line: "Written by", "Screenplay by", "by". */
-const CREDIT = /^(?:[\w'’ &]+ )?by\s*:?$/i;
+export const CREDIT = /^(?:[\w'’ &]+ )?by\s*:?$/i;
 
 /**
  * A title page from its lines as placed: the first centred lines are the
@@ -363,7 +381,7 @@ const CREDIT = /^(?:[\w'’ &]+ )?by\s*:?$/i;
  * starts the source, and lines at the left and right (at the bottom) are the
  * contact details and the draft.
  */
-function pageFromGroups(groups: Group[]): { title: string; page: TitlePage } {
+export function pageFromGroups(groups: Group[]): { title: string; page: TitlePage } {
   const page = emptyTitlePage();
   const centred = groups.filter((g) => g.align === "center").map((g) => [...g.lines]);
   const title = centred.shift()?.join(" ") ?? "";
@@ -437,7 +455,7 @@ function indentOf(raw: string) {
 const PAPER_ONLY = /^(?:\d+[A-Z]?\.?|\(MORE\)|\(?CONTINUED\)?:?(?:\s*\(\d+\))?|CONT(?:INUED|'D|’D)?:?)$/i;
 
 /** Shots, as they usually start. */
-const SHOT_START = /^(?:ANGLE|CLOSE|EXTREME|WIDE|POV|INSERT|BACK TO|ON |MOVING|TRACKING|HIGH ANGLE|LOW ANGLE|REVERSE|AERIAL|ESTABLISHING|TWO SHOT|MEDIUM|FULL SHOT|LONG SHOT|OVER THE SHOULDER|SERIES OF SHOTS|MONTAGE|INTERCUT)\b/;
+export const SHOT_START = /^(?:ANGLE|CLOSE|EXTREME|WIDE|POV|INSERT|BACK TO|ON |MOVING|TRACKING|HIGH ANGLE|LOW ANGLE|REVERSE|AERIAL|ESTABLISHING|TWO SHOT|MEDIUM|FULL SHOT|LONG SHOT|OVER THE SHOULDER|SERIES OF SHOTS|MONTAGE|INTERCUT)\b/;
 
 /** A shooting script's scene numbers, out in the margins either side of a heading, taken off. */
 const bare = (t: string) => t.replace(/^\d+[A-Z]{0,2}\.?\s{2,}(?=\S)/, "").replace(/(?<=\S)\s{2,}\d+[A-Z]{0,2}\.?$/, "");
@@ -565,8 +583,7 @@ function laidOutTitlePage(rows: string[], left: number): { title: string; page: 
 
 const UNSUPPORTED: Record<string, string> = {
   ".pdf": "PDFs can't be imported. Use its .fdx or Fountain file, or paste its text into a .txt file.",
-  ".docx": "Word files can't be imported. Save it as .txt first.",
-  ".doc": "Word files can't be imported. Save it as .txt first.",
+  ".doc": "Older Word files (.doc) can't be imported. Open it in Word and save it as a Word Document (.docx) first.",
   ".celtx": "Celtx projects can't be imported. Export it as .fdx first.",
   ".highland": "Highland files can't be imported. Export it as Fountain or .fdx first.",
   ".scenery": "That's a project: open it with File → Open project.",
@@ -576,7 +593,7 @@ const UNSUPPORTED: Record<string, string> = {
 export function parseScriptFile(name: string, text: string): Imported {
   const ext = /\.[^.]+$/.exec(name.toLowerCase())?.[0] ?? "";
   if (UNSUPPORTED[ext]) throw new ImportError(UNSUPPORTED[ext]);
-  if (text.includes("\u0000")) throw new ImportError("It isn't a script file. Try .fdx, .fountain or .txt.");
+  if (text.includes("\u0000")) throw new ImportError("It isn't a script file. Try .fdx, .fountain, .docx or .txt.");
   if (ext === ".fdx" || /^\s*(?:<\?xml[^>]*>\s*)?<FinalDraft\b/.test(text.replace(/^\ufeff/, ""))) return parseFdx(text);
   if (ext === ".fountain" || ext === ".spmd") return parseFountain(text);
   return looksLaidOut(text) ? parseLaidOut(text) : parseFountain(text);

@@ -1,7 +1,7 @@
 // The Script tab's menu → Import…: a screenplay from another program into
 // the Script tab, in place of the draft being worked on (Ctrl+Z on the
 // Script tab puts that back). Or drop the file onto the script's page. See
-// importScript.ts for how each kind of file is read.
+// importScript.ts and importDocx.ts for how each kind of file is read.
 
 import { batch } from "@preact/signals";
 import { LOCKED, board, changeDraft, currentDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
@@ -10,6 +10,7 @@ import { UNTITLED, hasTitlePage } from "./model";
 import { caretAt, isEmptyScript } from "./script";
 import { reanchor } from "./anchors";
 import { ImportError, SCRIPT_EXTENSIONS, decodeText, parseScriptFile, type Imported } from "./importScript";
+import { isZip, parseDocx } from "./importDocx";
 
 /** Ask for a screenplay file: the browser's own Open dialog. Null if cancelled. */
 async function pickFile(): Promise<File | null> {
@@ -18,8 +19,12 @@ async function pickFile(): Promise<File | null> {
       const [h] = await window.showOpenFilePicker({
         types: [
           {
-            description: "Screenplays (Final Draft, Fountain, text)",
-            accept: { "text/plain": [".fountain", ".spmd", ".txt"], "application/xml": [".fdx"] },
+            description: "Screenplays (Final Draft, Fountain, Word, text)",
+            accept: {
+              "text/plain": [".fountain", ".spmd", ".txt"],
+              "application/xml": [".fdx"],
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+            },
           },
         ],
         excludeAcceptAllOption: false,
@@ -93,12 +98,19 @@ function putInScript(imported: Imported, name: string) {
   });
 }
 
+/**
+ * A Word document: by its name, or a zip with no extension to go by. Other
+ * zips (Celtx, Highland...) are read as their names say, which says why they
+ * can't be imported.
+ */
+const isWord = (name: string, bytes: Uint8Array) => /\.(?:docx|docm|dotx|dotm)$/i.test(name) || (!/\.[^./\\]+$/.test(name) && isZip(bytes));
+
 /** Read a screenplay file and put it in the Script tab; or say why it can't be. */
 export async function importScriptFile(file: File) {
   let imported: Imported;
   try {
-    const text = decodeText(new Uint8Array(await file.arrayBuffer()));
-    imported = parseScriptFile(file.name, text);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    imported = isWord(file.name, bytes) ? await parseDocx(bytes) : parseScriptFile(file.name, decodeText(bytes));
   } catch (e) {
     notice.value = `Couldn't import ${file.name}. ${e instanceof ImportError ? e.message : errorText(e)}`;
     return;

@@ -8,6 +8,9 @@ export const helpOpen = signal<Tab | null>(null);
 /** The Script tab's menu → Title page. */
 export const titlePageOpen = signal(false);
 
+/** The Script tab's menu → Export: which kind of file to export the script as. */
+export const exportOpen = signal(false);
+
 /** The Script tab's drafts menu → Rename draft. */
 export const renameDraftOpen = signal(false);
 
@@ -29,7 +32,7 @@ export const pictureOpen = signal<{ src: string; alt: string } | null>(null);
 
 /** While a dialog is open, the board's own keys and clipboard are off. */
 export const dialogOpen = () =>
-  helpOpen.value !== null || titlePageOpen.value || renameDraftOpen.value || importOffer.value !== null || compareOpen.value !== null || pictureOpen.value !== null;
+  helpOpen.value !== null || titlePageOpen.value || exportOpen.value || renameDraftOpen.value || importOffer.value !== null || compareOpen.value !== null || pictureOpen.value !== null;
 
 /** The board's title is being retyped in the top bar (after a click on it, or straight after New board). */
 export const titleEditing = signal(false);

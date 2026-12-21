@@ -191,7 +191,7 @@ describe("creating", () => {
     expect(order()).toEqual(["a", id, "b"]);
     expect(editing.value).toMatchObject({ id, selectAll: true });
     stopEditing();
-    expect(board.value.timeline[1]).toMatchObject({ type: "divider", label: "New section" });
+    expect(board.value.timeline[1]).toMatchObject({ type: "divider", label: "New divider" });
   });
 
   it("a section goes where asked, whatever is selected", () => {

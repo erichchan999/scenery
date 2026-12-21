@@ -34,8 +34,8 @@ const FILE_KEYS: [string, string][] = [
 ];
 
 const KEYS: [string, string][] = [
-  ["Tab", "Add a card or section at the pointer"],
-  ["Enter", "Edit the selected card or section"],
+  ["Tab", "Add a card or divider at the pointer"],
+  ["Enter", "Edit the selected card or divider"],
   ["Esc", "Finish editing · deselect · cancel a drag"],
   ["Delete", "Delete the selection"],
   ["Ctrl+Z · Ctrl+Y", "Undo · redo (cards only)"],
@@ -78,7 +78,7 @@ const SCRIPT_KEYS: [string, string][] = [
   ["Ctrl+wheel · Ctrl+0", "Zoom · back to 100%"],
   ...FILE_KEYS,
   ["Ctrl+P", "Print the script"],
-  ["Drop a script file", "Import it (.fdx, .fountain, .txt)"],
+  ["Drop a script file", "Import it (.fdx, .fountain, .docx, .txt)"],
 ];
 
 const Table = ({ rows }: { rows: [string, string][] }) => (

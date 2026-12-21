@@ -37,7 +37,8 @@ import { ELEMENTS } from "../script";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
-import { compareOpen, dialogOpen, helpOpen, importOffer, renameDraftOpen, titlePageOpen } from "../dialogs";
+import { compareOpen, dialogOpen, exportOpen, helpOpen, importOffer, renameDraftOpen, titlePageOpen } from "../dialogs";
+import { ExportDialog } from "./ExportDialog";
 import { RenameDraftDialog } from "./Drafts";
 import { ImportDraftDialog } from "./ImportDraftDialog";
 import { CompareDrafts } from "./Compare";
@@ -264,6 +265,7 @@ export function App() {
       )}
       {helpOpen.value !== null && <HelpDialog />}
       {titlePageOpen.value && <TitlePageDialog />}
+      {exportOpen.value && <ExportDialog />}
       {renameDraftOpen.value && <RenameDraftDialog />}
       {importOffer.value && <ImportDraftDialog />}
       {compareOpen.value && <CompareDrafts />}

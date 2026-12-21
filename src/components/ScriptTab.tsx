@@ -21,9 +21,10 @@ import { MenuAction, MenuCheck, TabMenu } from "./Menu";
 import { HelpButton } from "./HelpDialog";
 import { titlePageOpen } from "../dialogs";
 import { printScript } from "../print";
-import { exportScript } from "../exportScriptFile";
+import { openExport } from "../exportScriptFile";
 import { importScript, importScriptFile } from "../importScriptFile";
-import { titlePageText, TITLE_ROW } from "../titlePage";
+import { titlePageText } from "../titlePage";
+import { TitlePageSheet } from "./TitlePageDialog";
 
 /** Make the line with the caret (or the lines selected) an element: the toolbar's buttons. In some script in a comment or note, while it has the keyboard, there. */
 export function setElementAtCaret(type: ElementType) {
@@ -459,11 +460,8 @@ function ScriptMenu() {
       <MenuAction label="Import…" run={importScript} disabled={locked} />
       <MenuAction label="Title page…" run={() => (titlePageOpen.value = true)} disabled={locked} />
       <MenuCheck label="Show title page" on={shown} run={() => setTitlePageShown(!shown)} />
-      <hr />
       <MenuAction label="Print…" keys="Ctrl+P" run={printScript} />
-      <MenuAction label="Export as Final Draft…" run={() => exportScript("fdx")} />
-      <MenuAction label="Export as Fountain…" run={() => exportScript("fountain")} />
-      <MenuAction label="Export as Word…" run={() => exportScript("docx")} />
+      <MenuAction label="Export…" run={openExport} />
     </TabMenu>
   );
 }
@@ -476,8 +474,6 @@ function ScriptMenu() {
 function ScreenTitlePage({ zoom }: { zoom: number }) {
   const b = board.value;
   const d = currentDraft(b);
-  const t = titlePageText(b.title, d.titlePage);
-  const rows = (lines: string[]) => lines.map((r, i) => <div key={i}>{r || "\u00a0"}</div>);
   return (
     <button
       type="button"
@@ -487,11 +483,7 @@ function ScreenTitlePage({ zoom }: { zoom: number }) {
       style={{ "--script-zoom": String(zoom) }}
       onClick={() => (d.locked ? (notice.value = LOCKED) : (titlePageOpen.value = true))}
     >
-      <div class="title-middle" style={{ top: `${TITLE_ROW}em` }}>
-        {rows(t.middle)}
-      </div>
-      {t.contact.length > 0 && <div class="title-contact">{rows(t.contact)}</div>}
-      {t.draft.length > 0 && <div class="title-draft">{rows(t.draft)}</div>}
+      <TitlePageSheet t={titlePageText(b.title, d.titlePage)} />
     </button>
   );
 }

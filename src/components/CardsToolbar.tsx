@@ -1,5 +1,5 @@
 // The bar along the top of the Cards tab, as the Script tab has one: the
-// tab's own menu at its start (printing the beat sheet), then Add Section;
+// tab's own menu at its start (printing the beat sheet), then Add Divider;
 // the timeline's zoom and the tab's help at its end.
 
 import { MenuAction, TabMenu } from "./Menu";
@@ -14,8 +14,8 @@ export function CardsToolbar() {
       <TabMenu label="Cards" title="Print the beat sheet">
         <MenuAction label="Print beat sheet…" keys="Ctrl+P" run={printBeatSheet} />
       </TabMenu>
-      <button type="button" class="toolbar-action" title="A section before the scene selected (or at the end)" onClick={() => newDivider()}>
-        Add Section
+      <button type="button" class="toolbar-action" title="A divider before the scene selected (or at the end)" onClick={() => newDivider()}>
+        Add Divider
       </button>
       <TimelineZoom />
       <HelpButton tab="cards" />

@@ -885,10 +885,10 @@ function beforeSelectedInTimeline(): number | null {
   return indexes.length ? Math.min(...indexes) : null;
 }
 
-/** A new divider (a section, on screen) at a timeline position; by default before the selected timeline item, or at the end. */
+/** A new divider at a timeline position; by default before the selected timeline item, or at the end. */
 export function newDivider(index = beforeSelectedInTimeline() ?? board.value.timeline.length): string {
   const id = newId("divider");
-  createAndEdit(id, (b) => addDivider(b, id, index, "New section"), { selectAll: true });
+  createAndEdit(id, (b) => addDivider(b, id, index, "New divider"), { selectAll: true });
   return id;
 }
 

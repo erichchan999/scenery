@@ -2,8 +2,8 @@
 
 Write a screenplay, and lay out its scenes on index cards. A project has two
 tabs: **Script**, a screenplay editor that keeps to the standard format as you
-type (prints it, title page and all, exports it to Final Draft and
-Fountain, and imports scripts from them or from text), and
+type (prints it, title page and all, exports it to Final Draft, Fountain
+and Word, and imports scripts from them or from text), and
 **Cards**, a freeform **scratch area** for loose ideas above a **timeline**
 that is the story. The two are separate; use either or both. It's one page
 that runs in the browser. Every project is kept in the browser's own storage,
@@ -50,13 +50,13 @@ which is how Firefox and Safari look to the app.
 | `src/fileFormat.ts` | The `.scenery` file: writing and (forgivingly) reading it |
 | `src/summary.ts` | What a project holds, for the start screen ("17 cards · 34 pages") |
 | `src/cardClip.ts`, `src/cardClipboard.ts` | Copy, cut and paste of cards: what's copied, and the browser's copy and paste on the board |
-| `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and dividers (the timeline's sections), and where a drop lands |
+| `src/drag.ts`, `src/dropTarget.ts` | Dragging cards and the timeline's dividers, and where a drop lands |
 | `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
 | `src/scriptEditor.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand |
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |
-| `src/exportScript.ts`, `src/exportScriptFile.ts` | The script as Final Draft and Fountain files, and saving them |
-| `src/importScript.ts`, `src/importScriptFile.ts` | Final Draft, Fountain and laid-out text read into the script, and picking or dropping the file |
+| `src/exportScript.ts`, `src/docx.ts`, `src/exportScriptFile.ts` | The script as Final Draft, Fountain and Word files, and choosing which and saving it |
+| `src/importScript.ts`, `src/importDocx.ts`, `src/importScriptFile.ts` | Final Draft, Fountain, Word and laid-out text read into the script, and picking or dropping the file |
 | `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |
 | `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
 | `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |

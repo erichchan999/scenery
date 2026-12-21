@@ -32,7 +32,7 @@ switch that off).
 | Comments | On the script only, Google Docs style: select some text, comment, reply, resolve. A comment can have some script in it (a change you'd make, in the script's own format, to copy into the script), pictures and songs on Spotify. Each comment belongs to its draft. Everyone is **Guest** until there are accounts; the file keeps who wrote what for when there are. A copy of the project sent out to be read and sent back comes in with **Import draft**: only what's new, if its drafts are the same |
 | Notes | The writer's own, beside the script: pictures, songs on Spotify, script, words, on some of the text or a whole element, with a dotted line from it to the note. Notes can be commented on |
 | Export | Cards: print a beat sheet. Script: print or save as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all |
-| Import | Script: Final Draft (`.fdx`), Fountain, or text laid out as a screenplay, in place of the draft you're on (plain text also pastes into either tab) |
+| Import | Script: Final Draft (`.fdx`), Fountain, Word (`.docx`), or text laid out as a screenplay, in place of the draft you're on (plain text also pastes into either tab) |
 | Look | Dark (to begin with) or Light, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
 
 ## How it behaves
@@ -86,15 +86,15 @@ switch that off).
 
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
-  Sections (act breaks) sit between cards as a labelled break and start a
-  new row. Its header is just the word "Timeline" (**Add Section** and its
+  Dividers (act breaks, sequences) sit between cards as a labelled break and start a
+  new row. Its header is just the word "Timeline" (**Add Divider** and its
   zoom buttons are in the bar above it); the scratch area's is just
   "Scratch". No undo/redo buttons: use Ctrl+Z / Ctrl+Y.
 - The timeline zooms too, to see more of the story at once or read the
   cards bigger: Ctrl+wheel over it, or **−** / **+** in the bar above it, by the ? (20%–200%;
   the percentage between them goes back to 100%). The cards change size,
-  lettering and all, and re-wrap to the width; section names and the gaps
-  between cards stay as they are. Ctrl+wheel keeps the scene or section
+  lettering and all, and re-wrap to the width; divider names and the gaps
+  between cards stay as they are. Ctrl+wheel keeps the scene or divider
   under the pointer where it is on screen; the buttons keep the top of the
   view where it is.
   A selected card's ring stays as thick as ever. **Fit** (or Ctrl+0 with
@@ -109,7 +109,7 @@ switch that off).
 - Empty areas say what to do: an empty timeline says to double-click or
   drag cards up; an empty scratch area says to double-click.
 - A bar along the top, as the Script tab has, over the timeline: **Cards ▾**
-  (Print beat sheet…) at its start, then **Add Section**; at its end the
+  (Print beat sheet…) at its start, then **Add Divider**; at its end the
   timeline's zoom (− 100% + Fit) and **?**, which (as the ? key does) lists
   every mouse action and shortcut. The browser tab shows the project's name and a card icon.
 - If something unexpected goes wrong inside the app, a banner says so
@@ -132,12 +132,12 @@ switch that off).
   is typed.
 - Or **Tab**, as in Houdini's network editor: with the pointer over the
   timeline or the scratch area, a small menu opens right there: a search
-  box and what can go there, nothing else. **Card** anywhere; **Section**
+  box and what can go there, nothing else. **Card** anywhere; **Divider**
   (an act break) over the timeline only. Typing narrows the list (by name
-  or another word for it: "scene" finds Card, "act" finds Section); arrows
+  or another word for it: "scene" finds Card, "act" or "section" finds Divider); arrows
   or Tab move through it, Enter or a click adds the thing where the pointer
-  was: a card exactly as a double-click there would, a section at that
-  spot in the timeline with its name ready to type (as Add Section does).
+  was: a card exactly as a double-click there would, a divider at that
+  spot in the timeline with its name ready to type (as Add Divider does).
   Esc, pressing elsewhere or the wheel (the cards would move under it)
   closes it.
   With the pointer anywhere else (over the File menu, or the timeline's
@@ -194,16 +194,16 @@ switch that off).
   order, then scratch cards top to bottom. Into the scratch area, scratch
   cards keep their arrangement and timeline cards fan out from the one you
   grabbed.
-- Sections live only in the timeline. **Add Section**, in the Cards tab's
+- Dividers live only in the timeline. **Add Divider**, in the Cards tab's
   bar just after Cards ▾, adds one before the selected scene (else at the end), named
-  "New section" and ready to retype. Select it like a card; click its label
+  "New divider" and ready to retype. Select it like a card; click its label
   again or double-click to rename; drag to move (within the timeline only);
   Delete to remove.
-- A box in the timeline selects the scenes it touches, and a section only
-  if it touches the section's name (so a box from one row of scenes to the
-  next doesn't pick up the section between them). Holding the pointer past
+- A box in the timeline selects the scenes it touches, and a divider only
+  if it touches the divider's name (so a box from one row of scenes to the
+  next doesn't pick up the divider between them). Holding the pointer past
   the timeline's top or bottom edge scrolls it, and the box keeps growing.
-  The box can't start on a card, a section's row or the header; a press on
+  The box can't start on a card, a divider's row or the header; a press on
   the timeline's scrollbar scrolls as usual.
 - Clicking empty space or pressing Esc clears the selection.
 
@@ -213,7 +213,7 @@ switch that off).
   usual margins and each element in its place. Dark shows a dark page,
   Light a white one; it prints the same whatever the theme.
 - Above it, a toolbar: the **Script** menu (Import…, Title page…, Show
-  title page, Print…, Export as Final Draft…, Fountain… and Word…); the
+  title page, Print…, Export…: one list, no groups); the
   draft you're on (see Drafts); the seven elements as buttons, each with its icon
   (a clapperboard for a scene, lines of text for action, a person for a
   character, brackets for a parenthetical, a speech bubble for dialogue, an
@@ -746,7 +746,7 @@ For the **cards**:
 - **Print beat sheet…** (Cards ▾ at the start of the Cards tab's bar,
   or Ctrl+P on the Cards tab) goes straight to the browser's
   print dialog, where you can print or choose "Save as PDF", showing the
-  **beat sheet**: the title, date and scene count, then each section with
+  **beat sheet**: the title, date and scene count, then each divider with
   its numbered scenes: colour dot, then the card's text, line by line. Only
   the timeline prints, not the scratch area. 12 scenes fit easily on one
   page; a long story runs on, with margins on every page.
@@ -757,12 +757,15 @@ For the **script**, the Script tab's own menu (Script ▾) has:
   dialog, showing the title page (while it's shown on the Script tab) and
   the script's pages as laid out above, on US Letter; choose "Save as PDF"
   there for a PDF. Bold, italic and underline print as they show.
-- **Export as Final Draft…** (`.fdx`): Final Draft's own file format, which
+- **Export…** asks which kind of file, each named with what it's for (the
+  kind last used in this browser has the keyboard, so Enter exports to it
+  again), and whether the title page goes too; a click on one exports it:
+- **Final Draft** (`.fdx`): Final Draft's own file format, which
   most screenwriting programs open too. Each line goes in as a paragraph of
   its element (the opening transition as General, which Final Draft puts at
   the left), and the title page as Final Draft keeps one; Final Draft lays
   out its own pages, spacing, (MORE) and (CONT'D).
-- **Export as Fountain…** (`.fountain`): the plain-text screenplay format
+- **Fountain** (`.fountain`): the plain-text screenplay format
   that many screenwriting programs open. Lines Fountain would take for
   something else are marked as what they are (`.` before a heading that
   doesn't start INT. or EXT., `!` before action that looks like a heading,
@@ -773,7 +776,7 @@ For the **script**, the Script tab's own menu (Script ▾) has:
   keys (Title, Credit, Author, Source, Draft date, Contact). Bold, italic
   and underline go as Fountain's `**`, `*` and `_`; Final Draft keeps them
   as its own.
-- **Export as Word…** (`.docx`): a Word document laid out as the printed
+- **Word** (`.docx`): a Word document laid out as the printed
   script, each element a paragraph style of its own (Scene Heading,
   Action, Character, Parenthetical, Dialogue, Transition, Shot) in Courier
   New 12pt on US Letter, with the same margins and spacing, a scene
@@ -789,11 +792,22 @@ For the **script**, the Script tab's own menu (Script ▾) has:
 ### Title page
 - Script → **Title page…** (or a click on the title page, before page 1):
   the title (the project's own, so
-  changing it here renames the project), the credit (**Written by** unless
-  you put another, such as Screenplay by), who wrote it (a name to a
-  line), what it's based on, the draft, and contact details. Save (or
-  Ctrl+Enter) keeps it as one change to the script, which Ctrl+Z on the
-  Script tab takes back; Cancel or Esc leaves it as it was.
+  changing it here renames the project), the credit, who wrote it (a name
+  to a line), what it's based on, contact details and the draft, laid out
+  as the page has them; beside them, the page as it prints, the lines of
+  the box being typed in lit up (left out where the window's too narrow).
+- What's in a box is what prints, and an empty box prints nothing: no
+  made-up examples stand in for what you'd type. The one thing filled in is
+  the credit, **Written by**, since a name on a title page always has one
+  over it: change it (Screenplay by, Story by...), or empty it and it's
+  Written by again. It shows only with a name under it. **+ Today's date**,
+  by Draft, adds today's date as a line of its own (greyed out once it's
+  there).
+- **Show it before page 1, and print and export it**, under the boxes, is
+  Script → Show title page; the page beside the boxes dims while it's off.
+- Save (or Ctrl+Enter) keeps it as one change to the script, which Ctrl+Z
+  on the Script tab takes back (whether it's shown is this browser's, as
+  Show title page is); Cancel or Esc leaves it as it was.
 - While it's shown on the Script tab (as it is to begin with: Script →
   **Show title page**), the script prints and exports with the title page
   in front of it, even with only the title on it; hidden, it has none. It's laid out as a screenplay's is:
@@ -816,6 +830,19 @@ For the **script**, the Script tab's own menu (Script ▾) has:
   element as Fountain knows it, by its place and capitals or by its mark.
   Notes, the boneyard, sections and synopses are left out; bold, italics and
   underlining come in as plain text.
+- **Word** (`.docx`): each paragraph comes in as a line, its element known
+  by its style's name (Scene Heading, Action, Character, Parenthetical,
+  Dialogue, Transition, Shot, as Word's screenplay templates, Scenery's own
+  export and most programs name them; a style based on one of those counts
+  as it); else, in a script set out by hand with indents and tabs, by how
+  far in it starts, as text is read (below); else by its capitals and
+  place, as Fountain reads a line, with or without empty paragraphs between
+  elements. Capitals a style puts on come in as capitals; bold, italic and
+  underlining marked on the text come in as they are; deleted (tracked) and
+  hidden text is left out. The title page is the first page, if the script
+  starts on a page after it; else what's before the first scene heading,
+  if a credit ("Written by") is among it. An older Word file (`.doc`), or
+  one with a password, says to save it as `.docx` first.
 - **Text** (`.txt`): laid out as a screenplay (copied out of a PDF, or
   saved as text by another program), each element is known by how far in
   it starts; page numbers, (MORE), CONTINUED and the scene numbers of a
@@ -826,9 +853,11 @@ For the **script**, the Script tab's own menu (Script ▾) has:
   Script tab wraps it itself.
 - The title page comes in with it, if the file has one; so does its title,
   if the project still has the name a new one gets ("Untitled").
-- A PDF, a Word file or anything else it can't read says so, and what to
-  do instead (save it from its program as Final Draft or Fountain), and
-  changes nothing.
+- A name with a (CONT'D) written after it, as other programs write them
+  in, comes in without it where the script adds its own (see Pages).
+- A PDF or anything else it can't read says so, and what to do instead
+  (save it from its program as Final Draft, Fountain or Word), and changes
+  nothing.
 
 ### Keyboard
 On both tabs:
@@ -851,7 +880,7 @@ On the Cards tab:
 | Ctrl+D | Duplicate selected |
 | Ctrl+A | Select all in the area under the pointer (timeline or scratch; elsewhere, everything) |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste cards and act breaks |
-| Tab | Add a card or section where the pointer is (over the timeline or scratch area): type to search, Enter to add |
+| Tab | Add a card or divider where the pointer is (over the timeline or scratch area): type to search, Enter to add |
 | Enter | Edit the selected card or act break |
 | Esc | Stop editing / clear selection / cancel a drag |
 | Ctrl+0 | Fit the area under the pointer to view (timeline or scratch; elsewhere, the scratch area) |
@@ -1046,7 +1075,7 @@ legend; parallel storyline lanes; a deleted-cards bin; exporting cards to
 Markdown or images; printing index cards; comments on cards.
 
 For the script: importing PDFs (copy their text into a `.txt` file
-instead), Word files or other programs' own formats; scene numbers;
+instead), older Word files (`.doc`) or other programs' own formats; scene numbers;
 revisions (coloured pages, locked page numbers, marks in the margin); dual
 dialogue; act breaks or sections in the script; an outline or mind map;
 statistics and reports; A4 paper; bold, italics and underlining; a spell

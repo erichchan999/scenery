@@ -1,6 +1,6 @@
 // The Tab menu: with the pointer over the board, Tab opens a small menu
 // right there; type to narrow it down, Enter (or a click) adds that thing
-// where the pointer was: a card, or (in the timeline) a section.
+// where the pointer was: a card, or (in the timeline) a divider.
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
@@ -30,8 +30,8 @@ const CARD_ICON = (
   </Icon>
 );
 
-/** A section as the timeline shows it: its name and a rule across, over its row of scenes. */
-const SECTION_ICON = (
+/** A divider as the timeline shows it: its name and a rule across, over its row of scenes. */
+const DIVIDER_ICON = (
   <Icon>
     <rect x="1.5" y="1.75" width="6" height="2.5" rx="0.75" fill="currentColor" stroke="none" />
     <path d="M9.25 3h5.25" />
@@ -59,10 +59,10 @@ const ITEMS: Item[] = [
     add: (t) => (t.area === "scratch" ? newScratchCard(t.spot) : newTimelineCard(t.index)),
   },
   {
-    name: "Section",
-    icon: SECTION_ICON,
-    also: ["act", "break", "divider", "chapter", "sequence"],
-    areas: ["timeline"], // sections only go in the timeline
+    name: "Divider",
+    icon: DIVIDER_ICON,
+    also: ["act", "break", "section", "chapter", "sequence"],
+    areas: ["timeline"], // dividers only go in the timeline
     add: (t) => t.area === "timeline" && newDivider(t.index),
   },
 ];

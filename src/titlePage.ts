@@ -18,9 +18,14 @@ export function fieldLines(text: string): string[] {
   return lines;
 }
 
+/** What a line in the middle of the page is: the title, or which part of the title page (null for a blank line). */
+export type MiddlePart = "title" | "credit" | "authors" | "source" | null;
+
 export interface TitlePageText {
   /** Centred, from TITLE_ROW: the title in capitals, the credit, who wrote it, what it's based on. "" is a blank line. */
   middle: string[];
+  /** What each of the lines in the middle is. */
+  middleParts: MiddlePart[];
   /** Bottom left. */
   contact: string[];
   /** Bottom right. */
@@ -29,10 +34,23 @@ export interface TitlePageText {
 
 export function titlePageText(title: string, t: TitlePage): TitlePageText {
   const middle = [title.trim().toUpperCase()];
+  const middleParts: MiddlePart[] = ["title"];
+  const add = (part: MiddlePart, lines: string[]) => {
+    middle.push(...lines);
+    middleParts.push(...lines.map(() => part));
+  };
   const authors = fieldLines(t.authors);
-  if (authors.length) middle.push("", t.credit.trim() || DEFAULT_CREDIT, "", ...authors);
+  if (authors.length) {
+    add(null, [""]);
+    add("credit", [t.credit.trim() || DEFAULT_CREDIT]);
+    add(null, [""]);
+    add("authors", authors);
+  }
   const source = fieldLines(t.source);
   // Four lines under the names, as the names are under the title.
-  if (source.length) middle.push("", "", "", ...source);
-  return { middle, contact: fieldLines(t.contact), draft: fieldLines(t.draft) };
+  if (source.length) {
+    add(null, ["", "", ""]);
+    add("source", source);
+  }
+  return { middle, middleParts, contact: fieldLines(t.contact), draft: fieldLines(t.draft) };
 }

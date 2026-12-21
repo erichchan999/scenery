@@ -18,7 +18,7 @@ test("Tab over the scratch area opens a menu at the pointer; Enter adds a card t
 
   await expect(menu(page)).toBeVisible();
   await expect(search(page)).toBeFocused();
-  // Just what can go here: sections only go in the timeline.
+  // Just what can go here: dividers only go in the timeline.
   await expect(page.getByRole("option")).toHaveText(["Card"]);
   const m = await box(page, ".add-menu");
   expect(m.x).toBeCloseTo(spot.x, 0);
@@ -47,7 +47,7 @@ test("Tab over the timeline adds a scene where the pointer is, found by another 
   const c3 = await box(page, '[data-card-id="c3"]');
   await page.mouse.move((c2.x + c2.width + c3.x) / 2, c2.y + c2.height / 2);
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("option")).toHaveText(["Card", "Section"]);
+  await expect(page.getByRole("option")).toHaveText(["Card", "Divider"]);
 
   await page.keyboard.type("scene");
   await expect(page.getByRole("option", { name: "Card" })).toHaveAttribute("aria-selected", "true");
@@ -108,14 +108,14 @@ test("away from the board, or while typing, Tab does what it always does", async
   await expect(menu(page)).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
 
-  // Over the timeline's header, and Add Section in the bar above it, where a double-click adds nothing either.
+  // Over the timeline's header, and Add Divider in the bar above it, where a double-click adds nothing either.
   await page.locator("body").click({ position: { x: 700, y: 15 } }); // the focus off that button
   const head = await box(page, ".timeline .pane-head");
   await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
   await page.keyboard.press("Tab");
   await expect(menu(page)).toHaveCount(0);
-  const addSection = await box(page, ".cards-toolbar .toolbar-action");
-  await page.mouse.move(addSection.x + addSection.width / 2, addSection.y + addSection.height / 2);
+  const addDivider = await box(page, ".cards-toolbar .toolbar-action");
+  await page.mouse.move(addDivider.x + addDivider.width / 2, addDivider.y + addDivider.height / 2);
   await page.keyboard.press("Tab");
   await expect(menu(page)).toHaveCount(0);
 
@@ -175,35 +175,35 @@ test("pressing the menu's own space leaves the search box focused, so Esc still 
   await expect(page.locator('[data-card-id="s1"]')).toHaveClass(/selected/);
 });
 
-test("over the timeline, Section adds a divider where the pointer is, its name ready to type", async ({ app: page }) => {
+test("over the timeline, Divider adds one where the pointer is, its name ready to type", async ({ app: page }) => {
   // The gap between scenes 2 and 3.
   const c2 = await box(page, '[data-card-id="c2"]');
   const c3 = await box(page, '[data-card-id="c3"]');
   await page.mouse.move((c2.x + c2.width + c3.x) / 2, c2.y + c2.height / 2);
   await page.keyboard.press("Tab");
   await page.keyboard.type("act");
-  await expect(page.getByRole("option")).toHaveText(["Section"]);
+  await expect(page.getByRole("option")).toHaveText(["Divider"]);
   await page.keyboard.press("Enter");
   await expect(menu(page)).toHaveCount(0);
   await page.keyboard.type("The Chase");
   await page.keyboard.press("Enter");
 
   await expect(page.locator(".divider-label")).toHaveText(["Act I", "The Chase", "Act II", "Act III"]);
-  // Right before scene 3, which now starts the new section.
+  // Right before scene 3, which now starts after the new divider.
   const next = page.locator('.divider:has(.divider-label:text-is("The Chase")) + .slot .card');
   await expect(next).toHaveAttribute("data-card-id", "c3");
   // Scene numbers carry on through the acts, unchanged.
   await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 12 }, (_, i) => String(i + 1)));
 });
 
-test("what's typed picks the best match first; a section asked for over the scratch area says where it goes", async ({ app: page }) => {
+test("what's typed picks the best match first; a divider asked for over the scratch area says where it goes", async ({ app: page }) => {
   const c2 = await box(page, '[data-card-id="c2"]');
   await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2);
   await page.keyboard.press("Tab");
-  // "s" starts Section's name; for Card it's only in another word ("scene").
-  await page.keyboard.type("s");
-  await expect(page.getByRole("option")).toHaveText(["Section", "Card"]);
-  await expect(page.getByRole("option", { name: "Section" })).toHaveAttribute("aria-selected", "true");
+  // "d" starts Divider's name; Card only has it somewhere in its name.
+  await page.keyboard.type("d");
+  await expect(page.getByRole("option")).toHaveText(["Divider", "Card"]);
+  await expect(page.getByRole("option", { name: "Divider" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
 
   const spot = await emptyScratchSpot(page);
@@ -211,10 +211,10 @@ test("what's typed picks the best match first; a section asked for over the scra
   await page.keyboard.press("Tab");
   await page.keyboard.type("section");
   await expect(page.getByRole("option")).toHaveCount(0);
-  await expect(menu(page).locator(".add-none")).toHaveText("Section only goes in the timeline");
+  await expect(menu(page).locator(".add-none")).toHaveText("Divider only goes in the timeline");
 });
 
-test("Ctrl+Z straight after adding a section takes it away", async ({ app: page }) => {
+test("Ctrl+Z straight after adding a divider (found as a section) takes it away", async ({ app: page }) => {
   const c2 = await box(page, '[data-card-id="c2"]');
   await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2);
   await page.keyboard.press("Tab");

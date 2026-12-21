@@ -169,7 +169,7 @@ export interface Draft {
 export interface Board {
   title: string;
   cards: Record<CardId, Card>;
-  /** Story order: scenes, and the dividers between them (sections, on screen: an act, a sequence...). */
+  /** Story order: scenes, and the dividers between them (an act, a sequence...). */
   timeline: TimelineItem[];
   /** Cards loose in the scratch area, by top-left corner in world units. */
   scratch: Record<CardId, Point>;
@@ -196,7 +196,7 @@ export const TIMELINE_GAP = 10;
 export const UNTITLED = "Untitled";
 
 /** What a divider with no name shows as. */
-export const UNTITLED_DIVIDER = "Untitled section";
+export const UNTITLED_DIVIDER = "Untitled divider";
 
 /** A divider's name as shown: one that's only spaces would be a blank, hard to find and click. */
 export const dividerName = (label: string) => (label.trim() ? label : UNTITLED_DIVIDER);

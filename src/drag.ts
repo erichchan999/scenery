@@ -1,4 +1,4 @@
-// Dragging cards and dividers (sections): within the scratch area, within the
+// Dragging cards and dividers: within the scratch area, within the
 // timeline, and between the two. One controller for all of it.
 //
 // While dragging, the originals stay where they are (dimmed) and a preview

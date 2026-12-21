@@ -15,13 +15,13 @@ test("timeline shows numbered scenes under act dividers", async ({ app: page }) 
   // Just the names: no count, no hints, no undo buttons, one action button.
   await expect(page.locator(".timeline .pane-label")).toHaveText("Timeline");
   await expect(page.locator(".scratch .pane-label")).toHaveText("Scratch");
-  // A bar along the top of the tab, as the Script tab has: its menu at the start, then Add Section; its help at the end; the timeline under it.
-  await expect(page.locator(".cards-toolbar > button, .cards-toolbar .tab-menu-button")).toHaveText([/^Cards/, "Add Section", "?"]);
+  // A bar along the top of the tab, as the Script tab has: its menu at the start, then Add Divider; its help at the end; the timeline under it.
+  await expect(page.locator(".cards-toolbar > button, .cards-toolbar .tab-menu-button")).toHaveText([/^Cards/, "Add Divider", "?"]);
   await expect(page.locator(".cards-toolbar .zoom-controls")).toHaveAccessibleName("Timeline zoom");
   await expect(page.locator(".timeline .pane-head .zoom-controls")).toHaveCount(0);
   // The zoom right by the ?, at the end.
   const zoomBox = await box(page, ".cards-toolbar .zoom-controls");
-  await expect(page.locator(".timeline .pane-head button", { hasText: "Add Section" })).toHaveCount(0);
+  await expect(page.locator(".timeline .pane-head button", { hasText: "Add Divider" })).toHaveCount(0);
   const bar = await box(page, ".cards-toolbar");
   const menu = await box(page, ".cards-toolbar .tab-menu-button");
   const help = await box(page, ".cards-toolbar .help-button");

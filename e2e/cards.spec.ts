@@ -289,14 +289,14 @@ test.describe("selection actions", () => {
   });
 });
 
-test.describe("sections (dividers)", () => {
+test.describe("dividers", () => {
   test("add before the selected scene, rename, delete, undo", async ({ app: page }) => {
     await card(page, "c6").click();
-    await page.getByRole("button", { name: "Add Section" }).click();
+    await page.getByRole("button", { name: "Add Divider" }).click();
     const input = page.locator(".divider-input");
     await expect(input).toBeFocused();
-    await expect(input).toHaveValue("New section");
-    await page.keyboard.type("Midpoint"); // replaces the selected "New section"
+    await expect(input).toHaveValue("New divider");
+    await page.keyboard.type("Midpoint"); // replaces the selected "New divider"
     await page.keyboard.press("Enter");
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Midpoint", "Act III"]);
     // It sits right before scene 6.
@@ -320,8 +320,8 @@ test.describe("sections (dividers)", () => {
     await page.keyboard.press("Control+a");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
-    await expect(actLabels(page)).toHaveText(["Act I", "Untitled section", "Act III"]);
-    await actLabels(page).filter({ hasText: "Untitled section" }).click();
+    await expect(actLabels(page)).toHaveText(["Act I", "Untitled divider", "Act III"]);
+    await actLabels(page).filter({ hasText: "Untitled divider" }).click();
     await expect(page.locator(".divider.selected")).toHaveCount(1);
   });
 });

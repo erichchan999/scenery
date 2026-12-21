@@ -21,7 +21,7 @@ import { composing, releaseButtonFocus } from "../dom";
 
 let timelineEl: HTMLElement | null = null;
 
-/** The scene or section nearest a point in the window. */
+/** The scene or divider nearest a point in the window. */
 function nearestItem(el: HTMLElement, p: Point): HTMLElement | null {
   let nearest: HTMLElement | null = null;
   let best = Infinity;
@@ -40,7 +40,7 @@ function nearestItem(el: HTMLElement, p: Point): HTMLElement | null {
 /** Draw the timeline's cards at this size. The pane re-renders with it too; this lays it out at once, to measure. */
 const applyZoom = (el: HTMLElement, zoom: number) => el.style.setProperty("--tl-zoom", String(zoom));
 
-/** A spot on a scene or section, and where it is in the window. */
+/** A spot on a scene or divider, and where it is in the window. */
 interface Anchor {
   item: HTMLElement;
   /** Where on the item, as fractions of its size. */
@@ -50,7 +50,7 @@ interface Anchor {
   y: number;
 }
 
-/** The spot on the scene or section nearest `p` that's closest to it: `p` itself, or the edge facing it. */
+/** The spot on the scene or divider nearest `p` that's closest to it: `p` itself, or the edge facing it. */
 function anchorAt(el: HTMLElement, p: Point): Anchor | null {
   const item = nearestItem(el, p);
   if (!item) return null;
@@ -72,7 +72,7 @@ const GESTURE_MS = 400;
 
 /**
  * Zoom the timeline. Its rows re-wrap, so it can't zoom around a point the
- * way the scratch area does: instead the scene or section nearest `at` (a
+ * way the scratch area does: instead the scene or divider nearest `at` (a
  * point in the window) stays where it is on screen, the timeline scrolling to
  * keep it there. Without a point (the zoom buttons), what's at the top of the
  * view stays there.
@@ -120,7 +120,7 @@ export function TimelineZoom() {
   );
 }
 
-/** Zoom out (or in, up to 100%) as far as it takes to see every scene and section without scrolling. */
+/** Zoom out (or in, up to 100%) as far as it takes to see every scene and divider without scrolling. */
 export function fitTimeline() {
   const el = timelineEl;
   if (!el) return;
@@ -150,7 +150,7 @@ export function fitTimeline() {
   timelineZoom.value = lo / 100;
 }
 
-/** Whether a point in the window is on empty timeline space: not a card, a section, a button or the header. */
+/** Whether a point in the window is on empty timeline space: not a card, a divider, a button or the header. */
 const emptyAt = (e: MouseEvent) => {
   // What's under the pointer, not e.target: pointer capture retargets clicks.
   const under = document.elementFromPoint(e.clientX, e.clientY);
@@ -161,7 +161,7 @@ const emptyAt = (e: MouseEvent) => {
 const SCROLL_RAMP = 60;
 const SCROLL_MAX = 20; // pixels per frame
 
-/** Timeline items a box (in window coordinates) touches: scenes by their card, sections by their label. */
+/** Timeline items a box (in window coordinates) touches: scenes by their card, dividers by their label. */
 function itemsInBox(el: HTMLElement, r: ReturnType<typeof boxRect>): string[] {
   const hits: string[] = [];
   for (const item of el.querySelectorAll<HTMLElement>(".flow > .slot, .flow > .divider")) {
@@ -360,7 +360,7 @@ function DividerView({ id, label }: { id: string; label: string }) {
           ref={input}
           class="divider-input"
           value={label}
-          aria-label="Section name"
+          aria-label="Divider name"
           size={Math.max(8, label.length + 1)}
           onInput={(e) => {
             typed.current = true;
