@@ -19,7 +19,9 @@ import { viteSingleFile } from "vite-plugin-singlefile";
  * while that note or comment is on screen.
  */
 export function securityPolicy(html: string) {
-  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.trim());
+  // Browsers read every line end as \n before they check a script against its
+  // hash, and on Windows Git may have given index.html \r\n.
+  const scripts = [...html.replace(/\r\n?/g, "\n").matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.trim());
   const hashes = scripts.map((s) => `'sha256-${createHash("sha256").update(s, "utf8").digest("base64")}'`);
   return [
     "default-src 'none'",

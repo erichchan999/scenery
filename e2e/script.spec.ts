@@ -482,8 +482,12 @@ test.describe("writing", () => {
     ]);
     expect(await page.evaluate(() => getSelection()!.toString().replace(/\s+/g, " "))).toBe(" Thunder ");
 
-    // Over some bold text: bold.
-    await first.locator(".mark-b").dblclick();
+    // Over some bold text: bold. (Not a double click: on Windows that takes the space after the word too.)
+    await first.click();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe("falls");
     await compose(page, ["k", "か", "かわ"], "川");
     await expect(first).toHaveText("Rain 川 hard.");
     await expect(first.locator(".mark-b")).toHaveText("川");
