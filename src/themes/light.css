@@ -91,7 +91,6 @@
   --page: #ffffff;
   --page-text: #1b1e27;
   --page-quiet: #6b7080;
-  --page-corner: #c9ceda;
   --paper-shadow: 0 0 0 1px #dadfe9, 0 1px 2px rgb(20 30 70 / 0.06), 0 8px 18px -8px rgb(20 30 70 / 0.2);
 
   --comment: #b38000;
@@ -99,7 +98,7 @@
   --mark-active: #fadb88;
   --resolved: #269e5f;
   --resolved-text: #0a693c;
-  --resolved-tint: rgb(38 158 95 / 0.07);
+  --resolved-soft: #f0f8f4;
   --resolved-line: rgb(38 158 95 / 0.42);
   --resolved-chip: rgb(38 158 95 / 0.14);
   --mark-resolved: rgb(38 158 95 / 0.24);

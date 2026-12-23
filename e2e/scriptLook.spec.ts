@@ -5,7 +5,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
 import { controls, writeFile } from "./fakeFiles";
-import { DEFAULT_VIEW, emptyBoard, serialize, type SavedView } from "../src/fileFormat";
+import { DEFAULT_VIEW, serialize, type SavedView } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 import type { Board, Comment, Draft, Note } from "../src/model";
 
@@ -366,17 +366,6 @@ test.describe("the pages", () => {
     await page.keyboard.press("Control+z");
     await expect(line(page, 0)).toHaveText("FADE IN:");
     expect(await scroller.evaluate((s) => s.scrollTop)).toBe(at);
-  });
-
-  test("a script with nothing in it has marks at the corners of its page, until there's something in it", async ({ app: page }) => {
-    await open(page, emptyBoard("Empty"));
-    const marks = () => page.locator(".screen-page").evaluate((e) => getComputedStyle(e, "::before").content !== "none");
-    expect(await marks()).toBe(true);
-    await editor(page).focus();
-    await page.keyboard.type("i");
-    await expect.poll(marks).toBe(false);
-    await page.keyboard.press("Backspace");
-    await expect.poll(marks).toBe(true);
   });
 
   test("pointed at, the title page has a pencil in its corner, wherever on it that is; a locked draft's, a padlock", async ({ app: page }) => {

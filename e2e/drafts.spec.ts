@@ -382,6 +382,70 @@ test.describe("comments", () => {
     await expect(posted.locator(".block-picture")).toBeFocused();
   });
 
+  test("the line down a comment's replies stops for a song's player, the comment's or a reply's, and the player's clear of who wrote it", async ({ app: page }) => {
+    // The player stood in for by an empty page: whatever shows in its place is what's drawn over it, or under.
+    await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
+    const pasteSong = () =>
+      page.evaluate((song) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", song);
+        document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }, SONG);
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    await expect(page.getByRole("article", { name: "New comment" }).getByRole("textbox", { name: "Comment" })).toBeFocused();
+    await pasteSong();
+    await page.keyboard.press("Control+Enter");
+    const c = card(page);
+    const reply = c.getByRole("textbox", { name: "Reply" });
+    for (const [i, say] of [pasteSong, () => page.keyboard.type("Louder."), () => page.keyboard.type("Yes.")].entries()) {
+      if (!(await reply.count())) await c.locator(".comment-who").first().click();
+      await reply.click();
+      await say();
+      await page.keyboard.press("Control+Enter");
+      await expect(c.locator(".comment-reply")).toHaveCount(i + 1);
+    }
+
+    /** Whether the line's drawn beside or over what's at `where`: a strip of the screen where the line goes, against the same a little to its left. */
+    const lineAt = async (where: Locator) => {
+      await where.scrollIntoViewIfNeeded();
+      const b = (await where.boundingBox())!;
+      const a = (await c.locator(".avatar").first().boundingBox())!;
+      const strip = (x: number) => page.screenshot({ clip: { x, y: b.y + 4, width: 4, height: b.height - 8 } });
+      const middle = a.x + a.width / 2;
+      return !(await strip(middle - 2)).equals(await strip(middle - 8));
+    };
+    await expect(c.locator("iframe.block-spotify")).toHaveCount(2);
+    expect(await lineAt(c.locator(".comment-reply .body-text").first())).toBe(true); // it's there beside words
+    for (const which of [0, 1]) {
+      const player = c.locator("iframe.block-spotify").nth(which);
+      expect(await lineAt(player)).toBe(false);
+      const [p, a] = [(await player.boundingBox())!, (await c.locator(".avatar").nth(which).boundingBox())!];
+      expect(p.y - (a.y + a.height)).toBeGreaterThanOrEqual(4);
+    }
+
+    // Side by side the cards are narrower: the player's drawn smaller, all of it there, and what's round it closes up.
+    const room = (player: Locator) => player.evaluate((e: HTMLElement) => e.offsetWidth);
+    await page.keyboard.press("Control+\\");
+    await expect(page.locator(".view.split")).toHaveCount(1);
+    for (const which of [0, 1]) {
+      const player = c.locator("iframe.block-spotify").nth(which);
+      expect(await room(player)).toBeGreaterThanOrEqual(270);
+      expect(await lineAt(player)).toBe(false);
+      const [p, a, next, whole] = [(await player.boundingBox())!, (await c.locator(".avatar").nth(which).boundingBox())!, (await c.locator(".avatar").nth(which + 1).boundingBox())!, (await c.boundingBox())!];
+      expect(p.x + p.width).toBeLessThanOrEqual(whole.x + whole.width - 10);
+      expect(p.y - (a.y + a.height)).toBeGreaterThanOrEqual(4);
+      expect(next.y - (p.y + p.height)).toBeGreaterThanOrEqual(8);
+      expect(next.y - (p.y + p.height)).toBeLessThanOrEqual(20);
+    }
+    // In the box a reply's written in, too.
+    if (!(await reply.count())) await c.locator(".comment-who").first().click();
+    await reply.click();
+    await pasteSong();
+    expect(await room(c.locator(".reply-box iframe.block-spotify"))).toBeGreaterThanOrEqual(270);
+  });
+
   test("a song's link typed in, not yet added, goes with the comment all the same; Esc takes a waiting song out", async ({ app: page }) => {
     await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
     await openScript(page);

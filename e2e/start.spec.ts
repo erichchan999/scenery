@@ -165,6 +165,24 @@ test("the scenery slides into place as the page opens, once, and in under a seco
   await expect(scenery).toHaveClass("scenery");
 });
 
+test("it all comes up from the window's foot, the sun out of sight behind the hills till then, on a phone as on a desktop", async ({ served: page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  // Held still as it's about to start.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  for (const [width, height] of [[1440, 900], [390, 844], [360, 640], [844, 390], [768, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await expect(page.locator(".scenery")).toHaveClass("scenery setting");
+    const top = (what: string) => page.locator(what).evaluate((e) => e.getBoundingClientRect().top);
+    const hills = await top(".flat.mountains");
+    expect(hills / height, `the hills at ${width} × ${height}`).toBeGreaterThan(0.85);
+    expect(await top(".scenery .sun circle:not(.halo)"), `the sun at ${width} × ${height}`).toBeGreaterThan(hills);
+  }
+});
+
 test("by day the sun is up over the hills, by night the moon", async ({ served: page }) => {
   // How far what's in the sky is above the scene's horizon (below it, under nought).
   const height = (what: string) =>

@@ -106,7 +106,6 @@
   --page: #20232d;
   --page-text: #e6e8ee;
   --page-quiet: #8f94a4;     /* on a page, but not typed there: its number, (MORE), what an empty line is */
-  --page-corner: #434959;    /* where the text of an empty script will go */
   --paper-shadow: 0 0 0 1px #323744, 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -8px rgb(0 0 0 / 0.6); /* a page's edge, and its shadow on the desk: close, as a sheet of paper's is */
 
   /* Comments, in yellow, and resolved ones in green. A mark is what's behind the text they're on: see-through,
@@ -116,7 +115,7 @@
   --mark-active: #6b5d41;
   --resolved: #5ec386;
   --resolved-text: #8bdda8;
-  --resolved-tint: rgb(94 195 134 / 0.1);
+  --resolved-soft: #2d3b3f;  /* a resolved one's own card */
   --resolved-line: rgb(94 195 134 / 0.42);
   --resolved-chip: rgb(94 195 134 / 0.18);
   --mark-resolved: rgb(94 195 134 / 0.28);

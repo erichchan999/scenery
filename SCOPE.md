@@ -272,8 +272,7 @@ switch that off).
   caret somewhere out of sight; if it's in sight already, nothing moves.
 - The empty line the caret is on says in grey what it is ("Action",
   "Character"...), so you can see what you're about to type. A new project's
-  script is one empty scene, on a page with marks at the corners of where the
-  text goes until there's something in it.
+  script is one empty scene.
 
 | Element | Where it sits on the paper | Capitals | Enter goes on to |
 |---|---|---|---|
@@ -518,7 +517,10 @@ marks the app's own choice.
     pasted, the link is the player straight away (typed, Enter or **Add**,
     which shows once something is). Until it has a link it's nothing: posted
     like that, it's left out. A Spotify link pasted into the text comes in as
-    a song too. It shows as Spotify's player.
+    a song too. It shows as Spotify's player, as wide as the card, and drawn
+    smaller where that's narrow (side by side with the cards), as Spotify cuts
+    off an album's play button in too little room. The line down a comment's
+    replies stops short of it and goes on below.
   As many as you like, in any order, with words between. Pasted, one takes
   the place of any words selected; put in while some script is being written,
   it goes after that. The × at its corner takes it out; so does Backspace at

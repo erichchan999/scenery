@@ -42,7 +42,7 @@
 .flat .pane { fill: var(--hill-3); }
 
 /* The sun by day, the moon and stars by night. The one that isn't up is down behind the hills. */
-.scenery .sun, .scenery .moon { --down: 6.6em; transition: translate 420ms cubic-bezier(0.5, 0, 0.9, 0.5); }
+.scenery .sun, .scenery .moon { --down: calc(6.6 * var(--lift, 1em)); transition: translate 420ms cubic-bezier(0.5, 0, 0.9, 0.5); }
 .scenery .sun { transform: translate(var(--sun-at)); }
 .scenery .moon { transform: translate(var(--moon-at)); }
 .scenery circle { fill: var(--sun); }
@@ -54,13 +54,15 @@
 [data-theme="light"] .scenery .sun, [data-theme="dark"] .scenery .moon { transition: translate 560ms var(--ease) 240ms; }
 [data-theme="dark"] .stars { opacity: 0.9; transition-delay: calc(var(--dusk) / 2); }
 
-/* As the page opens the flats slide into place, the furthest first; the sun comes up last. */
+/* As the page opens the flats slide into place, the furthest first; the sun comes up last. All of it from under the
+   window's foot, whatever shape the window is: --lift is what it goes up by, where that isn't the scene's own size,
+   and --apart how far one flat is behind the last. */
 .setting > * { animation: set 560ms var(--ease) backwards; }
-.setting > .mountains { --from: 0.8em, 3.4em; }
-.setting > h1 { --from: 0, 1em; animation-delay: 60ms; }
-.setting > .hills { --from: -1.6em, 3.4em; animation-delay: 100ms; }
-.setting > .rise { --from: 1.8em, 3.2em; animation-delay: 180ms; }
-.setting > .nearest { --from: -1.4em, 3em; animation-delay: 260ms; }
+.setting > .mountains { --from: 0.8em, calc(3.4 * var(--lift, 1em)); }
+.setting > h1 { --from: 0, calc(2 * var(--lift, 0.5em)); animation-delay: calc(60ms * var(--apart, 1)); }
+.setting > .hills { --from: -1.6em, calc(3.4 * var(--lift, 1em)); animation-delay: calc(100ms * var(--apart, 1)); }
+.setting > .rise { --from: 1.8em, calc(3.2 * var(--lift, 1em)); animation-delay: calc(180ms * var(--apart, 1)); }
+.setting > .nearest { --from: -1.4em, calc(3 * var(--lift, 1em)); animation-delay: calc(260ms * var(--apart, 1)); }
 .setting > .sky { animation: none; }
 .setting > .sun, .setting > .moon { animation: come-up 500ms var(--ease) 380ms backwards; }
 /* The title card's words wait for the hill they're written on. */
@@ -70,9 +72,11 @@
 
 /* ---------- With no projects: a title card, the name standing in the scenery ---------- */
 /* The scene goes by the window's height, or on a narrow one by its width, for
-   the name to fit; the sky by its height alone, to have all its colours. Never
-   so small that the drawing's ends show. */
-.start-card { position: relative; height: 100%; min-height: 380px; --tall: max(11.4vh, 1.7vw); --unit: min(var(--tall), 12.6vw); --horizon: 57%; }
+   the name to fit; the sky by its height alone, to have all its colours, and
+   so does how far things come up as it opens (on a phone, there's a long way
+   from the hills to the window's foot). Never so small that the drawing's ends
+   show. */
+.start-card { position: relative; height: 100%; min-height: 380px; --tall: max(11.4vh, 1.7vw); --unit: min(var(--tall), 12.6vw); --lift: var(--tall); --horizon: 57%; }
 .start-card .scenery { font-size: var(--unit); --sun-at: 4.46em, -1.34em; --moon-at: 4.52em, -2.46em; }
 .start-card .sky { font-size: var(--tall); }
 .start-card .nearest { margin-top: -0.18em; }
@@ -90,6 +94,8 @@
 .start-card .btn.primary:focus-visible { outline-color: var(--on-hill); }
 /* A low window: higher up the hill, for the words to have their room under it. */
 @media (max-height: 700px) { .start-card { --horizon: 51%; } .start-card .start-words { gap: 14px; } }
+/* A phone's: things have further to come, so closer together, or there'd be bare board between one flat and the next. */
+@media (max-aspect-ratio: 2/3) { .start-card { --apart: 0.5; } }
 /* Taller than wide, the mountains the sun comes up behind are out of sight: it's up over the name instead. */
 @media (max-aspect-ratio: 5/4) { .start-card .scenery { --sun-at: 2.7em, -3.2em; --moon-at: 2.7em, -3.4em; } }
 

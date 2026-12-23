@@ -84,22 +84,6 @@
 /* What prints but isn't typed is quieter than what is. */
 .screen-page .page-number { position: absolute; top: 3em; right: 10ch; color: var(--page-quiet); }
 .page-aside { position: absolute; color: var(--page-quiet); white-space: pre; }
-/* A script with nothing in it: marks at the corners of where it will go, pointing away from it. */
-.script-column[data-empty="true"] .screen-page::before {
-  --out: 1.5em;
-  --long: calc(var(--out) - 0.375em);
-  --far: calc(100% - var(--long));
-  --mark: linear-gradient(var(--page-corner) 0 0);
-  content: "";
-  position: absolute;
-  inset: calc(6em - var(--out)) calc(10ch - var(--out)) calc(6em - var(--out)) calc(15ch - var(--out));
-  background:
-    var(--mark) 0 var(--long) / var(--long) 1px, var(--mark) var(--long) 0 / 1px var(--long),
-    var(--mark) 100% var(--long) / var(--long) 1px, var(--mark) var(--far) 0 / 1px var(--long),
-    var(--mark) 0 var(--far) / var(--long) 1px, var(--mark) var(--long) 100% / 1px var(--long),
-    var(--mark) 100% var(--far) / var(--long) 1px, var(--mark) var(--far) 100% / 1px var(--long);
-  background-repeat: no-repeat;
-}
 /* A locked draft's pages sink back towards the desk, with a padlock in the margin, in view however far
    down they're read. */
 .script-column[data-locked="true"] :is(.screen-page, .screen-title-page) { background: color-mix(in srgb, var(--page) 60%, var(--bg)); }

@@ -337,7 +337,7 @@ export function ScriptTab() {
       <FindBar />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => (picker.peek()?.editor ?? completion.peek()?.editor)?.reposition()}>
         <div class="script-spread">
-          <div class="script-column" data-locked={locked} data-empty={isEmptyScript(script)}>
+          <div class="script-column" data-locked={locked}>
             {showTitlePage.value && <ScreenTitlePage zoom={zoom} />}
             <div
               ref={sheet}
