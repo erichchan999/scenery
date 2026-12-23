@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Board } from "./model";
 import { firstDraft } from "./drafts";
-import { CASCADE_STEP, moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
-import { timelineInsertion, type FlowItem } from "./dropTarget";
+import { CASCADE_STEP, moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout, withSections } from "./ops";
+import { sectionInsertion, timelineInsertion, type FlowItem } from "./dropTarget";
 
 const board = (): Board => ({
   title: "T",
@@ -28,6 +28,15 @@ describe("orderedDragIds", () => {
   });
 });
 
+describe("withSections", () => {
+  it("a divider brings the cards it starts, up to the next divider; a card brings only itself", () => {
+    expect(orderedDragIds(board(), withSections(board(), ["d1"]))).toEqual(["d1", "a", "b"]);
+    expect(orderedDragIds(board(), withSections(board(), ["d2", "s"]))).toEqual(["d2", "c", "d", "s"]);
+    expect(orderedDragIds(board(), withSections(board(), ["b", "d2"]))).toEqual(["b", "d2", "c", "d"]);
+    expect([...withSections(board(), ["a"])]).toEqual(["a"]);
+  });
+});
+
 describe("moveToTimeline", () => {
   it("moves a card later in the story", () => {
     // Drop before "d" (index 5): a ends up between c and d.
@@ -42,8 +51,12 @@ describe("moveToTimeline", () => {
     expect(order(moveToTimeline(board(), ["a", "c"], 6))).toEqual(["d1", "b", "d2", "d", "a", "c"]);
   });
 
-  it("moves dividers", () => {
-    expect(order(moveToTimeline(board(), ["d2"], 2))).toEqual(["d1", "a", "d2", "b", "c", "d"]);
+  it("moves a divider and its cards before another, or to the end", () => {
+    expect(order(moveToTimeline(board(), ["d2", "c", "d"], 0))).toEqual(["d2", "c", "d", "d1", "a", "b"]);
+    expect(order(moveToTimeline(board(), ["d1", "a", "b"], 6))).toEqual(["d2", "c", "d", "d1", "a", "b"]);
+    // Before the one after it: where it already is.
+    const b = board();
+    expect(moveToTimeline(b, ["d1", "a", "b"], 3)).toBe(b);
   });
 
   it("brings scratch cards into the story and out of the scratch area", () => {
@@ -142,6 +155,19 @@ describe("timelineInsertion", () => {
   it("in a wrapped row and below everything: at the end", () => {
     expect(at(150, 350).index).toBe(6);
     expect(at(50, 2000).index).toBe(6);
+  });
+
+  it("a divider goes before the nearest of the others or at the end, never in among cards", () => {
+    const section = (x: number, y: number) => sectionInsertion(items, { x, y }, flow);
+    expect(section(200, 60).index).toBe(0); // over ACT I's cards, nearer its start
+    expect(section(200, 100).index).toBe(3); // nearer ACT II's
+    expect(section(200, 100).marker).toEqual({ x: 0, y: 152 - 5 - 1.5, w: 1000, h: 3 }); // a line across, above it
+    expect(section(5, 240).index).toBe(3);
+    expect(section(5, 330).index).toBe(6);
+    expect(section(5, 2000)).toEqual({ index: 6, marker: { x: 0, y: 416 + 5 - 1.5, w: 1000, h: 3 } });
+    // Cards before the first divider are nobody's: it goes after them.
+    const loose = items.slice(1);
+    expect(sectionInsertion(loose, { x: 0, y: 0 }, flow).index).toBe(2);
   });
 
   it("an empty timeline takes it at the start", () => {

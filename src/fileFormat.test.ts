@@ -82,7 +82,7 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
 
   it("fills in what a view leaves out", () => {
     const { view } = parseBoardFile(file({ view: { split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8 } }));
-    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
+    expect(view).toEqual({ split: 0.5, pan: { x: 1, y: 2 }, zoom: 0.8, timelineZoom: 1, tab: "script", groups: [["script", "cards"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
   });
 
   it("loads ids that are names every object has, without mixing them up", () => {
@@ -156,16 +156,16 @@ const draftOne = (b: Board) => b.drafts[0];
 
 describe("a draft's script and title page in the file", () => {
   it("opens on the tab it was saved on, at its zoom", () => {
-    const { view } = parseBoardFile(file({ view: { tab: "script", scriptZoom: 1.5 } }));
-    expect(view.tab).toBe("script");
+    const { view } = parseBoardFile(file({ view: { tab: "cards", scriptZoom: 1.5 } }));
+    expect(view.tab).toBe("cards");
     expect(view.scriptZoom).toBe(1.5);
-    expect(parseBoardFile(file({ view: { tab: "mind map", scriptZoom: 40 } })).view).toMatchObject({ tab: "cards", groups: [["cards", "script"]], scriptZoom: 2 });
+    expect(parseBoardFile(file({ view: { tab: "mind map", scriptZoom: 40 } })).view).toMatchObject({ tab: "script", groups: [["script", "cards"]], scriptZoom: 2 });
     // Side by side, either way round; tabs it can't make sense of are back in one group.
     const groups = (v: unknown) => parseBoardFile(file({ view: { groups: v, sideSplit: 0.99 } })).view;
     expect(groups([["script"], ["cards"]])).toMatchObject({ groups: [["script"], ["cards"]], sideSplit: 0.8 });
-    expect(groups([["script", "cards"]]).groups).toEqual([["script", "cards"]]);
+    expect(groups([["cards", "script"]]).groups).toEqual([["cards", "script"]]);
     for (const bad of [[["cards"]], [["cards", "cards"]], [["cards"], ["script"], []], [["cards", "script", "notes"]], "both", null])
-      expect(groups(bad).groups).toEqual([["cards", "script"]]);
+      expect(groups(bad).groups).toEqual([["script", "cards"]]);
   });
 
   it("repairs a script without losing lines", () => {

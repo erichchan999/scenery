@@ -107,10 +107,10 @@
 .note-card > .body-view::before { content: ""; float: right; width: 24px; height: 20px; }
 .note-card:has(.note-comments) > .body-view::before { width: 60px; }
 .note-card > .body-view > :not(.body-text) { clear: right; }
-.note-card > .body-view:has(> .block-spotify:first-child)::before { height: 26px; }
+.note-card > .body-view:has(> .spotify:first-child)::before { height: 26px; }
 
-/* A thread: a line down from whoever began it, by way of each who's answered. (It's drawn under what's said, for what's
-   as wide as the card to go over: see below.) */
+/* A thread: a line down from whoever began it, by way of each who's answered. What's said keeps to the column right of
+   it. (Side by side, script has the card's whole width, and goes over it: see below.) */
 .comment-replies { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 .comment-reply { position: relative; }
 .comment-card:has(> .comment-replies, > .reply-box)::after { content: ""; grid-area: 2 / 1 / 5; justify-self: center; width: 2px; margin: 4px 0 -14px; border-radius: 1px; background: var(--thread); }
@@ -151,27 +151,38 @@
   text-transform: none;
   pointer-events: none;
 }
-/* Its Copy button, over its corner: clear of what it says. */
-.block-copy { position: absolute; top: -10px; right: -6px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: var(--shadow-button); }
+/* Its Copy button (a picture's and a song's too), over its corner: clear of what it says. */
+.block-copy { user-select: none; position: absolute; top: -10px; right: -6px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: var(--shadow-button); }
 .block-copy:hover { color: var(--text); border-color: var(--line-hover); }
 @media (hover: hover) {
   .block-copy { opacity: 0; }
-  .block-script:hover .block-copy, .active .block-copy, .block-copy:focus-visible, .block-copy:has(span) { opacity: 1; }
+  :is(.block-script, .block-embed):hover .block-copy, .active .block-copy, .block-copy:focus-visible, .block-copy:has(span) { opacity: 1; }
 }
 
+/* A picture, or a song's player. Selected (with the words round it, say), it has a ring: the browser marks only words. */
+.block-embed { position: relative; border-radius: var(--r-md); }
+/* Its Copy button's at the foot: clear of the ⋯ above it, of the × while it's being written, and of what's to press in a player. */
+.block-embed > .block-copy { top: auto; bottom: -6px; }
+.block-embed[data-selected] { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* While words are being selected, the pointer going over a player goes on selecting: a frame would take it. */
+.side-margin:active iframe { pointer-events: none; }
+.block-embed.image { width: fit-content; max-width: 100%; }
 .block-picture { display: grid; place-items: center; width: fit-content; min-width: 44px; max-width: 100%; min-height: 44px; padding: 0; background: var(--hover); cursor: zoom-in; }
 .block-picture img { display: block; max-width: 100%; height: auto; border-radius: var(--r-md); outline: 1px solid var(--picture-edge); outline-offset: -1px; }
 
-/* Spotify's player wants all the width there is, so it goes back over the column. In less than 270px an album's or a
-   podcast's play button is cut off: where there isn't that much, it's drawn as if there were, then --shrunk to fit.
+/* Spotify's player: as wide as the words are. In less than 270px an album's or a podcast's play button is cut off: where
+   there isn't that much, it's drawn as if there were, then --shrunk to fit.
    (Light, as it comes: a frame that's dark while what's in it isn't is filled in behind with white, corners and all.) */
-.block-spotify { --full: calc(100% / var(--shrunk, 1)); position: relative; display: block; width: var(--full); height: 152px; margin-bottom: calc(152px * (var(--shrunk, 1) - 1)); border: 0; border-radius: var(--r-lg); color-scheme: light; transform: scale(var(--shrunk, 1)); transform-origin: 0 0; }
-.body-view > .block-spotify { --full: calc((100% + var(--back)) / var(--shrunk, 1)); margin-left: calc(-1 * var(--back)); }
-.body-embed:has(> .block-spotify) { width: calc(100% + var(--back)); margin-left: calc(-1 * var(--back)); }
-/* What goes back over the column (side by side, whatever's put in) is on the card's paper, with some round it, so the
-   thread stops short of it and goes on below, as it does at an avatar; and it's clear of the avatar, if that's just above. */
-.block-spotify, :where(.view.split) :is(.block-script, .body-embed) { background: var(--paper); box-shadow: 0 0 0 4px var(--paper); }
-.body-view > .block-spotify:first-child, .view.split .body-view > .block-script:first-child { margin-top: 6px; }
+.block-embed.spotify { height: calc(152px * var(--shrunk, 1)); border-radius: var(--r-lg); }
+.block-spotify { display: block; width: calc(100% / var(--shrunk, 1)); height: 152px; border: 0; border-radius: var(--r-lg); color-scheme: light; transform: scale(var(--shrunk, 1)); transform-origin: 0 0; }
+.comment-card { --shrunk: 0.88; }
+/* A note has no thread: there it goes back over the column, for all the width there is. */
+.note-card > .body-view > .spotify, .note-card .body-embed:has(> .spotify) { width: calc(100% + var(--back)); margin-left: calc(-1 * var(--back)); }
+.note-card > .body-view > .spotify:first-child { margin-top: 6px; }
+/* Script that goes back over the column (side by side) is on the card's paper, with some round it, so the thread stops
+   short of it and goes on below, as it does at an avatar; and it's clear of the avatar, if that's just above. */
+:where(.view.split) :is(.block-script, .body-embed:has(> .snippet)) { background: var(--paper); box-shadow: 0 0 0 4px var(--paper); }
+.view.split .body-view > .block-script:first-child { margin-top: 6px; }
 
 /* ---------- Being written ---------- */
 
@@ -223,10 +234,11 @@
 
 /* ---------- Side by side with the cards ---------- */
 
-/* Less room: closer together, and what's put in has the width of the card. */
+/* Less room: closer together, and script (in a note, whatever's put in) has the width of the card. */
 .view.split :is(.comment-card, .note-card) { --side: 10px; --between: 6px; --shrunk: 0.8; }
+.view.split .comment-card { --shrunk: 0.68; }
 .view.split :is(.comment-reply, .reply-box) .body-editor { --shrunk: 0.6; }
-.view.split :is(.body-view > .block-script, .body-embed) { margin-left: calc(-1 * var(--back)); }
+.view.split :is(.body-view > .block-script, .body-embed:has(> .snippet), .note-card .body-embed) { margin-left: calc(-1 * var(--back)); }
 .view.split .body-foot { gap: 2px; margin-right: -2px; }
 .view.split .body-foot .btn { padding: 0 8px; }
 .view.split .body-foot .icon-btn { width: 26px; }

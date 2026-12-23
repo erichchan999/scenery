@@ -5,13 +5,16 @@
 // follows the pointer. Nothing changes on the board until the drop, which
 // is a single undo step. Esc cancels, and so does anything that takes what's
 // dragged off the board (Delete, Ctrl+X, Ctrl+Z).
+//
+// A divider takes its cards with it (all those up to the next divider), and
+// goes only before or after another's, never in among them.
 
 import { signal } from "@preact/signals";
 import { SCRATCH_CARD, TIMELINE_CARD, type Point } from "./model";
 import { toWorld, type Rect } from "./geometry";
 import { isOver } from "./dom";
-import { idTaken, moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
-import { timelineInsertion } from "./dropTarget";
+import { idTaken, moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout, withSections } from "./ops";
+import { sectionInsertion, timelineInsertion } from "./dropTarget";
 import { board, camera, change, selection, timelineZoom } from "./store";
 
 /** How far the pointer must move before a press becomes a drag. */
@@ -62,8 +65,10 @@ interface Session {
   anchor: string;
   /** Where the anchor was grabbed, as a fraction of its size. */
   grab: { fx: number; fy: number };
-  /** Set once the press has become a drag. */
+  /** What's dragged, a divider's cards with it: set once the press has become a drag. */
   ids: string[] | null;
+  /** The cards among it that can go in the scratch area: those picked out, not those that only came with a divider. */
+  loose: string[];
   drop: (() => void) | null;
   raf: number;
   /** When the pointer reached the timeline's scroll edge, if it's there now. */
@@ -85,6 +90,7 @@ export function armDrag(e: PointerEvent, anchor: string, el: HTMLElement) {
     anchor,
     grab: isCard ? { fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height } : { fx: 0.2, fy: 0.5 },
     ids: null,
+    loose: [],
     drop: null,
     raf: 0,
     edgeSince: null,
@@ -105,7 +111,9 @@ function begin(s: Session) {
   // Shift+press on a selected item took it out of the selection; dragging
   // it means moving it with the rest, so it goes back in.
   if (!selection.value.has(s.anchor)) selection.value = new Set([...selection.value, s.anchor]);
-  s.ids = orderedDragIds(board.value, selection.value);
+  const b = board.value;
+  s.ids = orderedDragIds(b, withSections(b, selection.value));
+  s.loose = s.ids.filter((id) => selection.value.has(id) && id in b.cards);
   draggingIds.value = new Set(s.ids);
   document.body.classList.add("dragging");
   window.addEventListener("keydown", onKey, true);
@@ -166,17 +174,16 @@ function update(s: Session) {
     s.drop = null;
     return cancel();
   }
-  const hasCards = ids.some((id) => id in b.cards);
   const viewport = document.querySelector(".scratch .viewport");
   const timeline = document.querySelector<HTMLElement>(".pane.timeline");
 
-  if (hasCards && isOver(viewport, p)) {
+  if (s.loose.length && isOver(viewport, p)) {
     const r = viewport!.getBoundingClientRect();
     const cam = camera.value;
     const w = toWorld({ x: p.x - r.left, y: p.y - r.top }, cam);
     const grab = s.anchor in b.cards ? s.grab : { fx: 0.5, fy: 0.5 };
     const at = { x: w.x - grab.fx * SCRATCH_CARD.w, y: w.y - grab.fy * SCRATCH_CARD.h };
-    const layout = scratchDropLayout(b, ids, s.anchor, at);
+    const layout = scratchDropLayout(b, s.loose, s.anchor, at);
     const ghost: GhostItem[] = Object.entries(layout).map(([id, q]) => ({
       id,
       kind: "card",
@@ -189,13 +196,13 @@ function update(s: Session) {
     }));
     const onTop = (g: GhostItem) => (g.id === s.anchor ? 1 : 0);
     ghost.sort((g1, g2) => onTop(g1) - onTop(g2)); // grabbed card drawn last, on top
-    dragView.value = { ghost, valid: true, marker: null, count: ids.length };
+    dragView.value = { ghost, valid: true, marker: null, count: ghost.length };
     s.drop = () => change((bb) => moveToScratch(bb, layout));
     return;
   }
 
   if (timeline && isOver(timeline, p)) {
-    const { index, marker } = insertionAt(p);
+    const { index, marker } = insertionAt(p, ids.some((id) => !(id in b.cards)));
     dragView.value = { ghost: stack(s, ids), valid: true, marker, count: ids.length };
     s.drop = () => change((bb) => moveToTimeline(bb, ids, index));
     return;
@@ -205,15 +212,15 @@ function update(s: Session) {
   s.drop = null;
 }
 
-/** Where in the timeline a drop at this point (in the window) would land, and where to draw the marker. */
-function insertionAt(p: Point) {
+/** Where in the timeline a drop at this point (in the window) would land, and where to draw the marker. `sections`: there's a divider in what's dropped. */
+function insertionAt(p: Point, sections = false) {
   const timeline = document.querySelector(".pane.timeline")!;
   const flow = timeline.querySelector(".flow")!.getBoundingClientRect();
   const items = [...timeline.querySelectorAll(".flow > .slot, .flow > .divider")].map((el) => ({
     rect: el.getBoundingClientRect(),
     divider: el.classList.contains("divider"),
   }));
-  return timelineInsertion(items, p, flow);
+  return (sections ? sectionInsertion : timelineInsertion)(items, p, flow);
 }
 
 /** The timeline position at a point in the window, as a drop there would choose. */

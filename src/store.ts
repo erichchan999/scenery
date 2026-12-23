@@ -1,8 +1,8 @@
 import { batch, effect, signal } from "@preact/signals";
-import { UNTITLED, type Block, type Board, type CardId, type ColorName, type Comment, type CommentStatus, type Draft, type Note, type Point, type Tab, type TitlePage } from "./model";
+import { TABS, UNTITLED, type Block, type Board, type CardId, type ColorName, type Comment, type CommentStatus, type Draft, type Note, type Point, type Tab, type TitlePage } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, type Camera } from "./geometry";
 import { caretAt, type Pos, type Sel, type Script } from "./script";
-import { ONE_GROUP, readGroups, toggleSplit, type Groups } from "./tabs";
+import { ONE_GROUP, readGroups, readTab, toggleSplit, type Groups } from "./tabs";
 import {
   addDivider,
   addScratchCard,
@@ -53,7 +53,7 @@ export const camera = signal<Camera>({ pan: { ...DEFAULT_VIEW.pan }, zoom: DEFAU
 export const timelineZoom = signal(1);
 
 /** The tab being worked in: the one showing, or (side by side) the side the keys go to. */
-export const tab = signal<Tab>("cards");
+export const tab = signal<Tab>(TABS[0]);
 
 /** How the tabs are arranged: one group, a tab at a time, or two side by side. */
 export const groups = signal<Groups>(ONE_GROUP);
@@ -77,13 +77,15 @@ effect(() => {
 });
 
 // A new project opens as the last one was left, anywhere in this browser:
-// someone who only writes scripts always lands on the script.
-const TAB_KEY = "scenery.tab";
-const GROUPS_KEY = "scenery.tabGroups";
+// someone who only writes scripts always lands on the script. (Not under the
+// names these had while the cards came first: what's kept there is mostly
+// just how the tabs were to begin with, and would hide how they are now.)
+const TAB_KEY = "scenery.lastTab";
+const GROUPS_KEY = "scenery.lastTabGroups";
 
 /** The tab and arrangement last used, in any project. */
 export function lastView(): { tab: Tab; groups: Groups } {
-  return { tab: recall(TAB_KEY) === "script" ? "script" : "cards", groups: readGroups(recallJSON(GROUPS_KEY)) };
+  return { tab: readTab(recall(TAB_KEY)), groups: readGroups(recallJSON(GROUPS_KEY)) };
 }
 
 function rememberView() {

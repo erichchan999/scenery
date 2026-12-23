@@ -17,6 +17,9 @@ export type Drop =
 /** One group, with the tabs in their usual order. */
 export const ONE_GROUP: Groups = [TABS];
 
+/** A tab from a file or storage: if it isn't one, the one that shows to begin with. */
+export const readTab = (v: unknown): Tab => TABS.find((t) => t === v) ?? TABS[0];
+
 /** The tab a group shows: the one being worked in, if it's there, or its first. */
 export const shownIn = (group: readonly Tab[], active: Tab): Tab => (group.includes(active) ? active : group[0]);
 

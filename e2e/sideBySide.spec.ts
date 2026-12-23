@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, box, twice } from "./fixtures";
-import { SAMPLE_FILE, controls, expectOpened, needsClipboard, readBoard, readFile, savesToFiles, writeFile } from "./fakeFiles";
+import { SAMPLE_FILE, controls, expectOpened, needsClipboard, readBoard, readFile, savesToFiles, test as servedTest, writeFile } from "./fakeFiles";
 import { sampleScript } from "../src/sample";
 
 // The tabs, one at a time over the whole window or side by side, arranged
@@ -402,6 +402,20 @@ test("how the tabs are arranged is saved with the project, and kept for new ones
   await page.keyboard.press("Enter"); // keep the name it's given
   await expect(page.locator(".file-status")).toHaveText(savesToFiles(page) ? "No file yet" : "In this browser");
   expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
+});
+
+servedTest("a new project has the script first, and shows it alone, whatever this browser kept from when the cards came first", async ({ served: page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem("scenery.tab", "cards");
+    localStorage.setItem("scenery.tabGroups", JSON.stringify([["cards"], ["script"]]));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.keyboard.press("Enter"); // keep the name it's given
+  await expect.poll(() => bars(page)).toEqual([["Script", "Cards"]]);
+  await expect(tab(page, "Script")).toHaveAttribute("aria-selected", "true");
+  await expect(editor(page)).toBeVisible();
+  await expect(side(page, "cards")).toHaveCount(0);
 });
 
 test("Ctrl+1 … Ctrl+7 make the line an element, from the script or its toolbar", async ({ app: page }) => {

@@ -10,6 +10,7 @@ const MOUSE: [string, string][] = [
   ["Click it again, or double-click", "Edit it"],
   ["Shift+click", "Add to or remove from the selection"],
   ["Drag a card", "Move it"],
+  ["Drag a divider", "Move it, its cards with it"],
   ["Drag on empty space", "Box-select (Shift adds)"],
   ["Double-click empty space", "New card (in the timeline, a scene)"],
   ["Middle-drag", "Pan the scratch area"],
@@ -17,7 +18,7 @@ const MOUSE: [string, string][] = [
   ["Shift+wheel", "Scroll sideways"],
   ["Ctrl+wheel", "Zoom the area under the pointer"],
   ["Drag the bar between the areas", "Resize (double-click resets)"],
-  ["Drag a tab to a side", "Cards and script side by side"],
+  ["Drag a tab to a side", "Script and cards side by side"],
   ["Click the app's name", "Close the project"],
 ];
 
@@ -65,6 +66,7 @@ const SCRIPT_COMMENTS: [string, string][] = [
   ["Ctrl+Alt+N", "A note on the selection (or the element)"],
   ["Script · Image · Spotify", "Put one in what you're writing, where the caret is (or paste it)"],
   ["Backspace beside one, twice", "Take it out again"],
+  ["Ctrl+C with one selected", "Copy it, to paste in another"],
   ["Ctrl+Enter · Esc", "Post it · leave it unwritten"],
   ["‹ ›  beside the draft", "The draft before · after"],
   ["Lock draft", "Only comments can be added until it's unlocked"],

@@ -318,6 +318,7 @@ describe("each tab's own undo", () => {
 });
 
 describe("side by side", () => {
+  beforeEach(() => arrangeTabs([["cards", "script"]], "cards"));
   afterEach(() => arrangeTabs([["cards", "script"]], "cards"));
 
   it("Ctrl+\\ splits the tabs side by side, or puts them back in one, keeping the one worked in", () => {

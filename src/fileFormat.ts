@@ -7,6 +7,7 @@
 import {
   COLORS,
   COMMENT_STATUSES,
+  TABS,
   TITLE_PAGE_FIELDS,
   UNTITLED,
   emptyTitlePage,
@@ -32,7 +33,7 @@ import { wholeElement } from "./anchors";
 import { readBody } from "./blocks";
 import { isNumber, isObject, list, newlines, str } from "./read";
 import { APP_NAME } from "./appName";
-import { ONE_GROUP, readGroups, type Groups } from "./tabs";
+import { ONE_GROUP, readGroups, readTab, type Groups } from "./tabs";
 
 const FORMAT = "scenery";
 /**
@@ -68,7 +69,7 @@ export const DEFAULT_VIEW: SavedView = {
   pan: { x: 24, y: 44 },
   zoom: 1,
   timelineZoom: 1,
-  tab: "cards",
+  tab: TABS[0],
   groups: ONE_GROUP,
   sideSplit: DEFAULT_SIDE_SPLIT,
   scriptZoom: 1,
@@ -420,7 +421,7 @@ export function parseBoardFile(text: string): BoardFile {
     pan: { x: num(pan.x, DEFAULT_VIEW.pan.x), y: num(pan.y, DEFAULT_VIEW.pan.y) },
     zoom: clampZoom(num(v.zoom, DEFAULT_VIEW.zoom)),
     timelineZoom: clampZoom(num(v.timelineZoom, DEFAULT_VIEW.timelineZoom)),
-    tab: v.tab === "script" ? "script" : "cards",
+    tab: readTab(v.tab),
     groups: readGroups(v.groups),
     sideSplit: clampSideSplit(num(v.sideSplit, DEFAULT_VIEW.sideSplit)),
     scriptZoom: clampScriptZoom(num(v.scriptZoom, DEFAULT_VIEW.scriptZoom)),

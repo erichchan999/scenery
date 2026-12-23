@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import type { Board, Tab } from "./model";
+import type { Board, Picture, Tab } from "./model";
 import type { DraftImport } from "./importDraft";
 
 /** The mouse and keyboard help sheet: the help for which tab. */
@@ -28,7 +28,7 @@ export const importOffer = signal<ImportOffer | null>(null);
 export const compareOpen = signal<{ older: string; newer: string } | null>(null);
 
 /** A picture in a note or comment, shown as big as the window lets it be. */
-export const pictureOpen = signal<{ src: string; alt: string } | null>(null);
+export const pictureOpen = signal<Picture | null>(null);
 
 /** What's asked before something goes that can't simply be put back (a draft deleted, say). */
 export interface Question {

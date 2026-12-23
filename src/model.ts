@@ -73,6 +73,8 @@ export type Block =
   | { type: "script"; lines: readonly ScriptLine[] }
   | { type: "image"; src: string; alt: string; width: number; height: number }
   | { type: "spotify"; url: string };
+export type Picture = Extract<Block, { type: "image" }>;
+export type Song = Extract<Block, { type: "spotify" }>;
 
 /** Where a comment stands: still to deal with, or dealt with. */
 export type CommentStatus = "open" | "resolved";
@@ -190,6 +192,6 @@ export function sceneNumbers(timeline: TimelineItem[]): Map<CardId, number> {
   return numbers;
 }
 
-/** The project's two tabs: its cards, and its script. */
-export type Tab = "cards" | "script";
-export const TABS: readonly Tab[] = ["cards", "script"];
+/** The project's two tabs: its script, and its cards. The first is the one that shows to begin with. */
+export type Tab = "script" | "cards";
+export const TABS: readonly Tab[] = ["script", "cards"];

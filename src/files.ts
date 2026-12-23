@@ -870,7 +870,7 @@ async function makeBoard() {
   const open = kept;
   let k: Kept;
   let b: Board;
-  // On the tab last used: someone who only writes scripts lands on the script.
+  // On the tab last used, the tabs arranged as they were.
   const view: SavedView = { ...DEFAULT_VIEW, ...lastView() };
   try {
     b = emptyBoard(unusedTitle(UNTITLED, (await listKept()).map((i) => i.title)), new Date().toISOString());

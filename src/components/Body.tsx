@@ -6,16 +6,17 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Block } from "../model";
+import type { Block, Picture, Song } from "../model";
 import { caretAt, clampSel, lineAt, type ElementType, type Script, type Sel } from "../script";
 import { ScriptEditor, completion, picker } from "../scriptEditor";
-import { copyFrom, copyLines, readClip } from "../scriptClip";
-import { isComing, isEmptyBody, spotifyLink, textBlock } from "../blocks";
+import { readClip } from "../scriptClip";
+import { copyBody, draws, readBodyClip, writeBody } from "../bodyClip";
+import { cleanBody, isComing, isEmptyBody, spotifyLink, textBlock } from "../blocks";
 import { pictureFiles, placeForPicture, whenIn } from "../pictures";
 import { notice } from "../files";
 import { pictureOpen } from "../dialogs";
 import { TYPING_PAUSE, halfWritten } from "../store";
-import { composing, keep } from "../dom";
+import { composing, keep, shortcutKey } from "../dom";
 import { CheckIcon, CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
 import { Marked } from "./Marked";
 import { useEscape } from "./Menu";
@@ -54,6 +55,7 @@ function GrowingText({
   onFocus,
   onBlur,
   onPaste,
+  onCopy,
   dataKey,
   extraClass,
 }: {
@@ -66,6 +68,8 @@ function GrowingText({
   onFocus?: () => void;
   onBlur?: (e: FocusEvent) => void;
   onPaste?: (e: ClipboardEvent) => void;
+  /** Copied from, or cut. */
+  onCopy?: (e: ClipboardEvent) => void;
   dataKey?: number;
   extraClass?: string;
 }) {
@@ -92,6 +96,8 @@ function GrowingText({
       onFocus={onFocus}
       onBlur={onBlur}
       onPaste={onPaste}
+      onCopy={onCopy}
+      onCut={onCopy}
     />
   );
 }
@@ -165,20 +171,20 @@ function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: Script;
   return <div ref={holder} class="snippet" />;
 }
 
-/** A button that copies some script, to paste into the script as script: it says it has, for a moment (and, with `idle`, what it does until then). */
-export function CopyScript({ lines, class: cls, title, label, idle }: { lines: Script; class: string; title: string; label: string; idle?: string }) {
+/** A button that copies something (`copy`: whether it could): it says it has, for a moment (and, with `idle`, what it does until then). */
+export function CopyButton({ copy, class: cls, title, label, idle }: { copy: () => boolean; class: string; title: string; label: string; idle?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(0);
   useLayoutEffect(() => () => clearTimeout(timer.current), []);
-  const copy = () => {
-    if (!copyLines(lines)) return;
+  const run = () => {
+    if (!copy()) return;
     setCopied(true);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setCopied(false), 1500);
   };
   const said = copied ? "Copied" : idle;
   return (
-    <button type="button" class={cls} title={copied ? undefined : title} aria-label={label} onMouseDown={keep} onClick={copy}>
+    <button type="button" class={cls} title={copied ? undefined : title} aria-label={label} onMouseDown={keep} onClick={run}>
       {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
       {said && <span>{said}</span>}
     </button>
@@ -186,23 +192,30 @@ export function CopyScript({ lines, class: cls, title, label, idle }: { lines: S
 }
 
 /** Some script, as it would read on the page: copied (with the button, or Ctrl+C), it pastes into the script as script. */
-function ScriptView({ lines }: { lines: Script }) {
-  const ref = useRef<HTMLDivElement>(null);
+function ScriptView({ b }: { b: Extract<Block, { type: "script" }> }) {
   return (
-    <div class="block-script">
-      <div ref={ref} class="snippet read" onCopy={(e) => copyFrom(e, ref.current!, lines)}>
-        {lines.map((l, i) => (
+    <div ref={draws(b)} class="block-script">
+      <div class="snippet read">
+        {b.lines.map((l, i) => (
           <div key={i} class="ln" data-type={l.type}>
             {l.text ? <Marked text={l.text} style={l.style} /> : "\u00a0"}
           </div>
         ))}
       </div>
-      <CopyScript lines={lines} class="block-copy" title="Copy it, to paste into the script" label="Copy the script" />
+      <CopyButton copy={() => copyBody([b])} class="block-copy" title="Copy it, to paste into the script" label="Copy the script" />
     </div>
   );
 }
 
-type Picture = Extract<Block, { type: "image" }>;
+/** A picture or a song: copied whole, with its button, or with what's selected round it (see bodyClip.ts). */
+function Embed({ b, children }: { b: Picture | Song; children: ComponentChildren }) {
+  return (
+    <div ref={draws(b)} class={`block-embed ${b.type}`}>
+      {children}
+      <CopyButton copy={() => copyBody([b])} class="block-copy" title="Copy it, to paste into a comment or note" label={b.type === "image" ? "Copy the picture" : "Copy the song"} />
+    </div>
+  );
+}
 
 /** The tallest a picture is shown in a card, in pixels. */
 const PICTURE_TALL = 260;
@@ -210,33 +223,38 @@ const PICTURE_TALL = 260;
 /** A picture, its own size or as big as the card lets it be: bigger, on a click. */
 function PictureView({ b }: { b: Picture }) {
   const open = (e: MouseEvent) => {
+    window.getSelection()?.removeAllRanges(); // Ctrl+C copies the picture, not words left selected
     (e.currentTarget as HTMLElement).focus({ preventScroll: true }); // to come back to: in Safari, a click doesn't
-    pictureOpen.value = { src: b.src, alt: b.alt };
+    pictureOpen.value = b;
   };
   // Its size is said before it's drawn, so the cards below don't move as it is.
   const scale = Math.min(1, PICTURE_TALL / (b.height || PICTURE_TALL));
   return (
-    <button type="button" class="block-picture" title="Look at it bigger" onClick={open}>
-      <img src={b.src} alt={b.alt} width={Math.round(b.width * scale) || undefined} height={Math.round(b.height * scale) || undefined} decoding="async" draggable={false} />
-    </button>
+    <Embed b={b}>
+      <button type="button" class="block-picture" title="Look at it bigger" onClick={open}>
+        <img src={b.src} alt={b.alt} width={Math.round(b.width * scale) || undefined} height={Math.round(b.height * scale) || undefined} decoding="async" draggable={false} />
+      </button>
+    </Embed>
   );
 }
 
 /** Spotify's own player for a song, album, playlist or podcast. */
-function SpotifyFrame({ url }: { url: string }) {
-  const link = spotifyLink(url);
+function SpotifyFrame({ b }: { b: Song }) {
+  const link = spotifyLink(b.url);
   if (!link) return null;
   return (
-    <iframe
-      class="block-spotify"
-      src={link.embed}
-      title={`Spotify ${link.kind}`}
-      height={152}
-      loading="lazy"
-      allow="encrypted-media; clipboard-write; fullscreen; picture-in-picture"
-      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms"
-      referrerpolicy="no-referrer"
-    />
+    <Embed b={b}>
+      <iframe
+        class="block-spotify"
+        src={link.embed}
+        title={`Spotify ${link.kind}`}
+        height={152}
+        loading="lazy"
+        allow="encrypted-media; clipboard-write; fullscreen; picture-in-picture"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms"
+        referrerpolicy="no-referrer"
+      />
+    </Embed>
   );
 }
 
@@ -253,15 +271,15 @@ export function BodyView({ body }: { body: readonly Block[] }) {
     <div class="body-view">
       {body.map((b, i) =>
         b.type === "text" ? (
-          <p key={i} class="body-text">
+          <p key={i} ref={draws(b)} class="body-text">
             {b.text}
           </p>
         ) : b.type === "script" ? (
-          <ScriptView key={i} lines={b.lines} />
+          <ScriptView key={i} b={b} />
         ) : b.type === "image" ? (
           <PictureView key={i} b={b} />
         ) : (
-          <SpotifyFrame key={i} url={b.url} />
+          <SpotifyFrame key={i} b={b} />
         ),
       )}
     </div>
@@ -425,6 +443,31 @@ export function BodyEditor({
     return over;
   };
 
+  /**
+   * What was copied from a comment or note, pasted at a place in the text:
+   * its first words go on from those before it, and those after it go on
+   * from its last, the caret between them.
+   */
+  const pasteBody = (body: readonly Block[], { key, at, to = at }: Place) => {
+    const blocks = body.slice();
+    const lead = blocks[0].type === "text" ? (blocks.shift() as { text: string }).text : "";
+    const last = blocks[blocks.length - 1];
+    const trail = last.type === "text" ? (blocks.pop() as { text: string }).text : "";
+    const tail = item(textBlock(trail));
+    change((list) =>
+      normalize(
+        list.flatMap((x) => {
+          if (x.key !== key || x.block.type !== "text") return [x];
+          const t = x.block.text;
+          tail.block = textBlock(trail + (trail ? t.slice(to) : t.slice(to).trimStart()));
+          return [{ key, block: textBlock((t.slice(0, at) + lead).trimEnd()) }, ...blocks.map(item), tail];
+        }),
+      ),
+    );
+    where.current = { key: tail.key, at: trail.length };
+    onceDrawn(() => focusText(tail.key, trail.length, true));
+  };
+
   /** The text before or after one, to go on to with the arrow keys or take something out from. */
   const textNext = (key: number, step: -1 | 1): Item | undefined => {
     const list = current.current;
@@ -495,7 +538,21 @@ export function BodyEditor({
       if (armed !== embed.key) return setArmed(embed.key);
       setArmed(null);
       takeOut(embed.key);
-    } else if (armed !== null && e.key !== "Shift") setArmed(null);
+    } else if (armed !== null && !["Shift", "Control", "Meta"].includes(e.key) && !((e.ctrlKey || e.metaKey) && ["c", "x"].includes(shortcutKey(e)))) setArmed(null);
+  };
+
+  /** Ctrl+C with something put in picked out (see `textKeys`) copies it; Ctrl+X takes it out too, to paste somewhere else. */
+  const copyArmed = (e: ClipboardEvent) => {
+    const el = e.currentTarget as HTMLTextAreaElement;
+    if (el.selectionStart !== el.selectionEnd) return; // words are selected: it's those
+    const picked = current.current.find((x) => x.key === armed);
+    const body = picked ? cleanBody([picked.block]) : [];
+    if (!picked || !body.length || !e.clipboardData) return;
+    e.preventDefault();
+    writeBody(e.clipboardData, body);
+    if (e.type !== "cut") return;
+    setArmed(null);
+    takeOut(picked.key);
   };
   const setBlock = (key: number, block: Block) => change((list) => list.map((x) => (x.key === key ? { key, block } : x)));
 
@@ -526,12 +583,18 @@ export function BodyEditor({
     report.current(blocksOf(current.current));
   };
 
-  /** Pasted into text: a picture, lines of script or a Spotify link each come in as what they are, in place of any text selected. */
+  /** Pasted into text: what's copied from a comment or note, a picture, lines of script or a Spotify link each come in as what they are, in place of any text selected. */
   const onPaste = (key: number) => (e: ClipboardEvent) => {
     const data = e.clipboardData;
     const el = e.currentTarget as HTMLTextAreaElement;
     if (!data) return;
     const at = { key, at: el.selectionStart, to: el.selectionEnd };
+    const body = readBodyClip(data);
+    if (body?.some((b) => b.type !== "text")) {
+      e.preventDefault();
+      pasteBody(body, at);
+      return;
+    }
     const pictures = pictureFiles(data.files);
     if (pictures.length) {
       e.preventDefault();
@@ -566,6 +629,7 @@ export function BodyEditor({
       ref={root}
       onBlurCapture={(e) => (where.current = placeOf(e.target) ?? where.current)}
       onMouseDown={(e) => {
+        setArmed(null);
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
         const last = current.current[current.current.length - 1];
@@ -603,6 +667,7 @@ export function BodyEditor({
               extraClass={gap ? "gap" : undefined}
               keys={textKeys(x.key)}
               onPaste={onPaste(x.key)}
+              onCopy={copyArmed}
               onBlur={() => setArmed(null)}
             />
           );
@@ -633,7 +698,7 @@ export function BodyEditor({
         }
         return (
           <div key={x.key} data-key={x.key} class={`body-embed${pick}`}>
-            {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame url={b.url} />}
+            {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame b={b} />}
             <Remove label={b.type === "image" ? "Take out this picture" : "Take out this song"} run={() => takeOut(x.key)} />
           </div>
         );

@@ -5,24 +5,24 @@ import { SERVED, savesToFiles, test as servedTest } from "./fakeFiles";
 const html = (page: Page) => page.locator("html");
 const darkMode = (page: Page) => page.getByRole("switch", { name: "Dark mode" });
 
-test("the top bar's switch turns night to day and back, and this browser remembers it", async ({ app: page }) => {
-  await expect(darkMode(page)).toHaveAttribute("aria-checked", "true");
-  await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  await expect(darkMode(page)).toHaveAttribute("title", "Switch to light mode");
-  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const dark = await background();
-
-  await darkMode(page).click();
+test("Light to begin with: the top bar's switch turns day to night, and this browser remembers it", async ({ app: page }) => {
   await expect(darkMode(page)).toHaveAttribute("aria-checked", "false");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(darkMode(page)).toHaveAttribute("title", "Switch to dark mode");
-  expect(await background()).not.toBe(dark);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+
+  await darkMode(page).click();
+  await expect(darkMode(page)).toHaveAttribute("aria-checked", "true");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await expect(darkMode(page)).toHaveAttribute("title", "Switch to light mode");
+  expect(await background()).not.toBe(light);
   // Clicked, it lets go of the keyboard: Enter goes back to the cards.
   await expect(darkMode(page)).not.toBeFocused();
 
   await page.reload();
-  await expect(html(page)).toHaveAttribute("data-theme", "light");
-  await expect(darkMode(page)).toHaveAttribute("aria-checked", "false");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await expect(darkMode(page)).toHaveAttribute("aria-checked", "true");
 });
 
 test("the File menu has no themes any more", async ({ app: page }) => {
@@ -31,9 +31,10 @@ test("the File menu has no themes any more", async ({ app: page }) => {
   await expect(page.getByRole("menu")).not.toContainText("Theme");
 });
 
-test("Light: the sample's sluglines still show in full on every card", async ({ app: page }) => {
-  await darkMode(page).click();
+test("Light and Dark: the sample's sluglines show in full on every card", async ({ app: page }) => {
   await page.evaluate(() => document.fonts.ready);
+  expect(await cutFirstLines(page)).toEqual([]);
+  await darkMode(page).click();
   expect(await cutFirstLines(page)).toEqual([]);
 });
 
@@ -68,9 +69,9 @@ test("in one of Windows' contrast themes, what's on is in the theme's own colour
 });
 
 servedTest("the start screen has the switch too, in its corner", async ({ served: page }) => {
-  await expect(darkMode(page)).toHaveAttribute("aria-checked", "true");
+  await expect(darkMode(page)).toHaveAttribute("aria-checked", "false");
   await darkMode(page).click();
-  await expect(html(page)).toHaveAttribute("data-theme", "light");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
   const sw = (await darkMode(page).boundingBox())!;
   const viewport = page.viewportSize()!;
   expect(sw.x + sw.width).toBeGreaterThan(viewport.width - 40);
@@ -90,22 +91,19 @@ servedTest("an installed app's title bar carries on what's under it: the sky on 
 servedTest("a theme picked in one tab shows in the others", async ({ served: page, context }) => {
   const other = await context.newPage();
   await other.goto(SERVED);
-  await expect(html(other)).toHaveAttribute("data-theme", "dark");
-  await darkMode(page).click();
   await expect(html(other)).toHaveAttribute("data-theme", "light");
+  await darkMode(page).click();
+  await expect(html(other)).toHaveAttribute("data-theme", "dark");
 });
 
-servedTest("a theme this version doesn't have falls back to Dark; Sketch, drawn on white, to Light", async ({ served: page }) => {
+servedTest("a theme this version doesn't have falls back to Light", async ({ served: page }) => {
+  await darkMode(page).click();
   await page.evaluate(() => localStorage.setItem("scenery.theme", "neon"));
-  await page.reload();
-  await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  await page.evaluate(() => localStorage.setItem("scenery.theme", "sketch"));
   await page.reload();
   await expect(html(page)).toHaveAttribute("data-theme", "light");
 });
 
-servedTest("a page in Light is light from the first thing drawn: it doesn't open dark and turn", async ({ served: page }) => {
-  await page.evaluate(() => localStorage.setItem("scenery.theme", "light"));
+servedTest("a page is in its theme from the first thing drawn: it doesn't open in the other and turn", async ({ served: page }) => {
   // The theme as the page's body comes in, before the app starts.
   await page.addInitScript(() => {
     new MutationObserver((_, watching) => {
@@ -114,6 +112,10 @@ servedTest("a page in Light is light from the first thing drawn: it doesn't open
       watching.disconnect();
     }).observe(document, { childList: true, subtree: true });
   });
+  const first = () => page.evaluate(() => (window as unknown as { __first?: string }).__first);
   await page.reload();
-  expect(await page.evaluate(() => (window as unknown as { __first?: string }).__first)).toBe("light");
+  expect(await first()).toBe("light");
+  await page.evaluate(() => localStorage.setItem("scenery.theme", "dark"));
+  await page.reload();
+  expect(await first()).toBe("dark");
 });

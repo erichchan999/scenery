@@ -15,6 +15,21 @@ export interface FlowItem {
   divider: boolean;
 }
 
+const line = (flow: ScreenBox, y: number): Rect => ({ x: flow.left, y: y - 1.5, w: flow.width, h: 3 });
+
+/**
+ * Where a divider dropped at `p`, its cards with it, lands in the timeline:
+ * before whichever divider starts nearest, or at the end, and never between
+ * the cards of another. As `timelineInsertion` gives it.
+ */
+export function sectionInsertion(items: FlowItem[], p: Point, flow: ScreenBox): { index: number; marker: Rect } {
+  const end = Math.max(flow.top, ...items.map((it) => it.rect.top + it.rect.height));
+  const places = items.flatMap((it, index) => (it.divider ? [{ index, y: it.rect.top - GAP / 2 }] : []));
+  places.push({ index: items.length, y: end + GAP / 2 });
+  const { index, y } = places.reduce((best, x) => (Math.abs(x.y - p.y) < Math.abs(best.y - p.y) ? x : best));
+  return { index, marker: line(flow, y) };
+}
+
 /**
  * Where a drop at `p` lands in the timeline: before item `index`
  * (items.length means at the end), and where to draw the marker.
@@ -23,7 +38,6 @@ export interface FlowItem {
  */
 export function timelineInsertion(items: FlowItem[], p: Point, flow: ScreenBox): { index: number; marker: Rect } {
   const bar = (x: number, r: ScreenBox): Rect => ({ x: x - 1.5, y: r.top, w: 3, h: r.height });
-  const line = (y: number): Rect => ({ x: flow.left, y: y - 1.5, w: flow.width, h: 3 });
   const right = (r: ScreenBox) => r.left + r.width;
   const bottom = (r: ScreenBox) => r.top + r.height;
 
@@ -43,7 +57,7 @@ export function timelineInsertion(items: FlowItem[], p: Point, flow: ScreenBox):
   // After item i: a bar right of it if it's a card, else a line under it.
   const after = (i: number): Rect => {
     const r = items[i].rect;
-    return items[i].divider ? line(bottom(r) + GAP / 2) : bar(right(r) + GAP / 2, r);
+    return items[i].divider ? line(flow, bottom(r) + GAP / 2) : bar(right(r) + GAP / 2, r);
   };
 
   const row = rows.find((r) => p.y <= r.bottom + GAP / 2);
@@ -54,7 +68,7 @@ export function timelineInsertion(items: FlowItem[], p: Point, flow: ScreenBox):
     const r = items[i].rect;
     if (p.y < r.top + r.height / 2) {
       // Before the divider: the end of the previous section.
-      return { index: i, marker: i > 0 && !items[i - 1].divider ? after(i - 1) : line(r.top - GAP / 2) };
+      return { index: i, marker: i > 0 && !items[i - 1].divider ? after(i - 1) : line(flow, r.top - GAP / 2) };
     }
     const next = items[i + 1];
     return { index: i + 1, marker: next && !next.divider ? bar(next.rect.left - GAP / 2, next.rect) : after(i) };

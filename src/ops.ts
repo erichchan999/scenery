@@ -143,6 +143,17 @@ export function orderedDragIds(b: Board, ids: Iterable<string>): string[] {
   return [...fromTimeline, ...fromScratch];
 }
 
+/** These, and with each divider the cards it starts: all those after it, up to the next divider. */
+export function withSections(b: Board, ids: Iterable<string>): Set<string> {
+  const out = new Set(ids);
+  let inIt = false;
+  for (const item of b.timeline) {
+    if (item.type === "divider") inIt = out.has(item.id);
+    else if (inIt) out.add(item.id);
+  }
+  return out;
+}
+
 /**
  * Move items into the timeline as one block, before what is now at `index`
  * (timeline.length = at the end). Cards may come from the scratch area.

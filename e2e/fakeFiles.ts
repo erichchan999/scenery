@@ -29,7 +29,7 @@
 import { test as base, expect, type ConsoleMessage, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { SERVED_PORT } from "../playwright.config";
-import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
+import { DEFAULT_VIEW, serialize, type SavedView } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 
 export const SERVED = `http://localhost:${SERVED_PORT}/`;
@@ -291,9 +291,12 @@ export const readBoard = async (page: Page, name: string) => JSON.parse(await re
 
 export const SAMPLE_FILE = "The Last Fare.scenery";
 
+/** How the sample board was left: the cards first, and showing (a new project has the script so). */
+const SAMPLE_VIEW: SavedView = { ...DEFAULT_VIEW, tab: "cards", groups: [["cards", "script"]] };
+
 /** Put the made-up sample board in a file and open it from the start screen, as you would with Open project…. */
 export async function openSampleBoard(page: Page, name = SAMPLE_FILE) {
-  await writeFile(page, name, serialize(sampleBoard(), DEFAULT_VIEW));
+  await writeFile(page, name, serialize(sampleBoard(), SAMPLE_VIEW));
   await controls(page, { open: name });
   await page.getByRole("button", { name: "Open project…" }).click();
   await expect(page.locator(".timeline .card")).toHaveCount(12);

@@ -494,6 +494,7 @@ test("Fit doesn't count a card grown while it's edited, and leaves a timeline wi
 servedTest("a new, empty board says how to begin", async ({ served: page }) => {
   await expect(page).toHaveTitle("Scenery");
   await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("tab", { name: "Cards" }).click();
   await expect(page.locator(".flow-empty")).toContainText("Double-click to add a scene");
   await expect(page.locator(".scratch-empty")).toContainText("Double-click to add an idea");
 
@@ -514,6 +515,7 @@ servedTest("a new, empty board says how to begin", async ({ served: page }) => {
 
 servedTest("the places drawn where the first cards go aren't in the way: a double-click on one adds a card right there", async ({ served: page }) => {
   await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("tab", { name: "Cards" }).click();
   await expect(page.locator(".flow-empty .place")).toHaveCount(7);
   const place = (await page.locator(".scratch-empty .place").nth(2).boundingBox())!;
   const spot = { x: place.x + place.width / 2, y: place.y + place.height / 2 };

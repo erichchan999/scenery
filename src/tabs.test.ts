@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isShowing, moveTab, readGroups, shownIn, toggleSplit, type Groups } from "./tabs";
+import { ONE_GROUP, isShowing, moveTab, readGroups, readTab, shownIn, toggleSplit, type Groups } from "./tabs";
 
 const ONE: Groups = [["cards", "script"]];
 const SPLIT: Groups = [["cards"], ["script"]];
@@ -32,6 +32,12 @@ describe("moving a tab", () => {
 });
 
 describe("arrangements", () => {
+  it("to begin with: the script and then the cards, one at a time, the script showing", () => {
+    expect(ONE_GROUP).toEqual([["script", "cards"]]);
+    expect(readTab(undefined)).toBe("script");
+    expect(readTab("cards")).toBe("cards");
+  });
+
   it("in one group, the tab worked in shows; side by side, both do", () => {
     expect(shownIn(["cards", "script"], "script")).toBe("script");
     expect(shownIn(["cards"], "script")).toBe("cards");
@@ -47,8 +53,9 @@ describe("arrangements", () => {
 
   it("from a file: only an arrangement of every tab once", () => {
     expect(readGroups([["script"], ["cards"]])).toEqual([["script"], ["cards"]]);
-    expect(readGroups(undefined)).toEqual(ONE);
-    expect(readGroups([["cards", "script"], []])).toEqual(ONE);
-    expect(readGroups([["cards", "cards"]])).toEqual(ONE);
+    expect(readGroups(ONE)).toEqual(ONE);
+    expect(readGroups(undefined)).toEqual(ONE_GROUP);
+    expect(readGroups([["cards", "script"], []])).toEqual(ONE_GROUP);
+    expect(readGroups([["cards", "cards"]])).toEqual(ONE_GROUP);
   });
 });

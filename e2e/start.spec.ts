@@ -231,10 +231,10 @@ test("by day the sun is up over the hills, by night the moon", async ({ served: 
       const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top;
       return y(".flat.mountains svg") - y(what);
     }, `.${what} circle:not(.halo)`);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await height("moon")).toBeGreaterThan(0);
-  expect(await height("sun")).toBeLessThan(0);
-  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await height("sun")).toBeGreaterThan(0);
   expect(await height("moon")).toBeLessThan(0);
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  expect(await height("moon")).toBeGreaterThan(0);
+  expect(await height("sun")).toBeLessThan(0);
 });

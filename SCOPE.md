@@ -16,10 +16,10 @@ switch that off).
 | Browser | Every project is kept in the browser's storage on your computer as you go. Chrome (or Edge) also autosaves it straight into its file on disk. Firefox and Safari can't write into files, so there Open project… brings a file in and Ctrl+S downloads a copy |
 | Privacy | Projects never leave your computer; the website only delivers the app. A Spotify song put in a note or comment plays in Spotify's own player, which comes from Spotify: it's told which song, nothing else |
 | Users | Just you, one Windows PC, mouse and keyboard |
-| Tabs | Cards and Script, in one project and one file: one at a time over the whole window, or side by side, arranged by dragging the tabs. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
+| Tabs | Script and Cards, in one project and one file: one at a time over the whole window, or side by side, arranged by dragging the tabs. Nothing passes between them: cards don't make scenes in the script, nor the script cards |
 | Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints. Side by side: each with its own tab bar, a draggable divider between |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
-| Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
+| Structure | Named dividers ("ACT II", "Midpoint") between the cards. Dragged, one takes its cards with it, to go before or after another's |
 | Scratch area | Infinite canvas, middle-drag to pan, wheel to zoom, cards anywhere |
 | Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
@@ -33,17 +33,19 @@ switch that off).
 | Notes | The writer's own, beside the script: pictures, songs on Spotify, script, words, on some of the text or a whole element, with a dotted line from it to the note. Notes can be commented on |
 | Export | Cards: print a beat sheet. Script: print the draft you're on or save it as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all |
 | Import | Script: Final Draft (`.fdx`), Fountain, Word (`.docx`), or text laid out as a screenplay, as a new draft; another project's drafts, those you choose (plain text also pastes into either tab) |
-| Look | Dark (to begin with) or Light, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
+| Look | Light (to begin with) or Dark, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
 
 ## How it behaves
 
 ### Tabs
-- A project has two parts, each on its own tab: **Cards** (the timeline and
-  scratch area) and **Script** (the screenplay). They are kept apart on
+- A project has two parts, each on its own tab: **Script** (the screenplay)
+  and **Cards** (the timeline and scratch area). They are kept apart on
   purpose: nothing on one tab reads or changes the other, so either can be
   used alone, or both.
 - The tabs sit in a tab bar under the top bar, as in a browser. To begin
-  with both are in the one bar, and the one clicked fills the window.
+  with both are in the one bar, Script first and showing, and the one clicked
+  fills the window. A project opens as it was left, and a new one with the
+  tabs as they were last arranged in this browser.
 - **Side by side.** Drag a tab to the left or right of the page below: the
   half it would take lights up, and letting go there shows the two side by
   side, each with its own tab bar and working just as it does alone. The
@@ -197,7 +199,8 @@ switch that off).
   other cards don't shift under the pointer; nothing changes until you let go,
   and the drop is one undo step. Esc cancels; letting go anywhere but the
   timeline or scratch area does nothing, and there what's dragged fades and
-  the pointer says so (for a divider, over the scratch area too).
+  the pointer says so (for a divider, over the scratch area too, unless
+  there are cards picked out with it: those go).
 - Drag within scratch: card goes where you drop it, in front of the others.
 - Drag within the timeline: a bright bar, in front of what's dragged, shows
   where it will land; the rest reflow and renumber.
@@ -216,7 +219,11 @@ switch that off).
   just after Cards ▾, adds one before the selected scene (else at the end),
   named "New divider" and ready to retype. Select it like a card; click its
   name again, double-click it, or click the pencil it shows when pointed at,
-  to rename; drag to move (within the timeline only); Delete to remove.
+  to rename; Delete to remove (its cards stay).
+- Drag a divider to move it, with all the cards it starts (up to the next
+  divider), within the timeline only. It goes before or after another
+  divider's cards, whichever is nearest, and never in among them: a line
+  across the timeline shows where. Cards before the first divider stay first.
 - A box in the timeline selects the scenes it touches, and a divider only
   if it touches the divider's name (so a box from one row of scenes to the
   next doesn't pick up the divider between them). Holding the pointer past
@@ -521,16 +528,17 @@ marks the app's own choice.
     pasted, the link is the player straight away (typed, Enter or **Add**,
     which shows once something is). Until it has a link it's nothing: posted
     like that, it's left out. A Spotify link pasted into the text comes in as
-    a song too. It shows as Spotify's player, as wide as the card, and drawn
-    smaller where that's narrow (side by side with the cards), as Spotify cuts
-    off an album's play button in too little room. The line down a comment's
-    replies stops short of it and goes on below.
+    a song too. It shows as Spotify's player, as wide as the words are (in a
+    note, as the card is), and drawn smaller where that's narrow, as Spotify
+    cuts off an album's play button in too little room. The line down a
+    comment's replies goes on beside it.
   As many as you like, in any order, with words between. Pasted, one takes
   the place of any words selected; put in while some script is being written,
   it goes after that. The × at its corner takes it out; so does Backspace at
   the start of the text after it (or Delete at the end of the text before it),
-  which picks it out the first time and takes it out the second. ↑ and ↓ go
-  from the text above one to the text below it.
+  which picks it out the first time and takes it out the second. Picked out,
+  Ctrl+C copies it, and Ctrl+X takes it out to paste somewhere else. ↑ and ↓
+  go from the text above one to the text below it.
 - What's half written, whether a comment, a reply or a change to one, is there
   again after a look at the cards or at another draft, though it isn't saved
   with the project. With a new one half written, starting another goes back to
@@ -553,6 +561,13 @@ marks the app's own choice.
   comment changes the script by itself, and there's nothing to accept or
   reject. A picture opens bigger with a click (Esc, its Close button or
   another click closes it); a song plays in its player.
+- Pictures and songs copy too, to paste into any comment, reply or note,
+  this project's or another's. Each has a copy button, at its foot; or drag
+  over it, with whatever words, script and pictures are round it, and Ctrl+C
+  copies the lot, in order (a picture or a song selected has a ring round
+  it). Ctrl+C also copies a picture opened bigger, or the one just closed.
+  Pasted into a program that isn't Scenery, a song is its link, and a picture
+  is a picture where the program takes them from web pages.
 - The draft's comments go with its text as you write: text typed inside
   the part commented on is in it, text typed just before or after isn't.
   If all of it is deleted, the card says so ("The text it was on is gone:
@@ -796,7 +811,7 @@ works, except what needs a file:
   banner offers **Download a copy** too.
 
 ### Night and day
-- **Dark** (to begin with) or **Light**, switched by the sun-and-moon switch
+- **Light** (to begin with) or **Dark**, switched by the sun-and-moon switch
   at the right of the top bar, and in the start screen's top right corner: a
   knob over the sun for day, over the moon for night. On the start screen the
   scenery changes with it: the sun goes down behind the hills and the moon
@@ -804,7 +819,7 @@ works, except what needs a file:
   tabs switch too. Only colours change: cards keep their size and place in
   both.
 - Someone who had the old Sketch theme (since taken out) gets Light, which
-  is white like it was.
+  is white like it was. Someone who chose Dark keeps it.
 - The beat sheet and the script print the same either way.
 - In one of Windows' contrast themes the app is in that theme's few colours
   instead: what's on or chosen is in its highlight colour, and a card's own
@@ -1091,7 +1106,7 @@ Auto save setting and the folder the file dialogs remember.
   ],
   "people": { "p_3k9x0q2m7a1b5c8d4e6f": { "name": "Guest" }, "p_7h6g5f4d3s2a1z0x9c8v": { "name": "Guest" } },
   "deleted": ["d_0a9s8d7f6g"],
-  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "groups": [["cards"], ["script"]], "sideSplit": 0.5, "scriptZoom": 1, "draft": "d1" }
+  "view": { "split": 0.45, "pan": { "x": 0, "y": 0 }, "zoom": 1, "timelineZoom": 1, "tab": "script", "groups": [["script"], ["cards"]], "sideSplit": 0.5, "scriptZoom": 1, "draft": "d1" }
 }
 ```
 
@@ -1154,9 +1169,9 @@ can't open version 5 files: they say it was saved by a newer version.
 height, `pan` and `zoom` the scratch area's, `timelineZoom` the timeline's
 (a file without it opens at 100%), `tab` the tab showing (side by side,
 the side being worked in), `groups` how the tabs are arranged, left to
-right (`[["cards", "script"]]` one at a time, `[["cards"], ["script"]]`
+right (`[["script", "cards"]]` one at a time, `[["script"], ["cards"]]`
 side by side; a file without it, or with one that leaves a tab out, has
-them one at a time), `sideSplit` the left side's share of the width side
+them one at a time, the script first), `sideSplit` the left side's share of the width side
 by side, `scriptZoom` the script page's zoom, and `draft` the draft
 you're on (a file without it, or naming one it hasn't, opens on the
 newest).
@@ -1205,11 +1220,16 @@ itself rather than the page:
 - How the marks of comments and notes look on the text, in Firefox and
   Safari (where an older one can't mark text this way, comments and notes
   still work, unmarked).
-- Copying and pasting in Safari, cards and script: the tests can't there, and
-  in Firefox can't check that script keeps its elements.
+- Copying and pasting in Safari, cards, script and what comments say: the
+  tests can't there, and in Firefox can't check that script keeps its
+  elements, or that words, pictures and songs dragged over in a comment all
+  come.
 - A Spotify song in a note or comment, with a real Spotify account: it
   plays in the card (the tests stand in for Spotify's player), signed in or
-  not, and the website's `Content-Security-Policy` lets its frame load.
+  not, and the website's `Content-Security-Policy` lets its frame load; and
+  words selected by dragging go on over the player.
+- A picture copied from a comment and pasted into another program (Google
+  Docs, Word, Mail).
 - The script printed on your own printer, on Letter paper; and saved as a
   PDF from Chrome's print dialog, which should pick Letter by itself.
 - The exported `.fdx` opened in Final Draft (or another program that opens

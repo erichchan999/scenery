@@ -8,10 +8,11 @@
   <link rel="icon" href="/src/logo.svg">
   <script>
     // The theme (src/theme.ts), before anything is drawn: the page never opens in one and turns to the other.
+    let theme = "light";
     try {
-      const saved = localStorage.getItem("scenery.theme");
-      document.documentElement.dataset.theme = saved === "light" || saved === "sketch" ? "light" : "dark";
+      if (localStorage.getItem("scenery.theme") === "dark") theme = "dark";
     } catch {}
+    document.documentElement.dataset.theme = theme;
   </script>
 </head>
 <body>

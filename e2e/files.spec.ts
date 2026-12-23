@@ -16,13 +16,14 @@ const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" })
 const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
 const titleInput = (page: Page) => page.getByRole("textbox", { name: "Project title" });
 
-/** New project, titled; no file yet. */
+/** New project, titled, on its cards; no file yet. */
 async function untitledBoard(page: Page, title: string) {
   await page.getByRole("button", { name: "New project" }).click();
   await expect(titleInput(page)).toBeFocused();
   await page.keyboard.type(title);
   await page.keyboard.press("Enter");
   await expect(page.locator(".board-title")).toHaveText(title);
+  await page.getByRole("tab", { name: "Cards" }).click();
 }
 
 /** New project, titled after `name` and saved to that file with Ctrl+S. */
@@ -91,6 +92,7 @@ test("New project starts Untitled with no file; Ctrl+S asks where to save it, th
 
   await page.keyboard.type("Heist");
   await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: "Cards" }).click();
   await addScene(page, "INT. BANK - DAY");
   await kept(page);
   await expect(unsavedDot(page)).toBeVisible();
@@ -752,6 +754,7 @@ test("a script still being read to import as its project's closed doesn't go int
   await untitledBoard(page, "Other");
   await controls(page, { slowRead: 0 });
   await page.waitForTimeout(300); // long enough to have read it
+  await page.getByRole("tab", { name: "Script" }).click();
   await expect(page.locator(".script-text .ln")).toHaveText([""]);
   await expect(page.locator(".draft-name")).toHaveText("Draft 1");
 });

@@ -67,6 +67,7 @@ much of what they'd get wrong, not all of it.
 | `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
 | `src/scriptEditor.ts`, `src/scriptHandle.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand; and a handle on it for the toolbar, the margin and the find panel |
 | `src/scriptClip.ts` | Lines of script on the clipboard, elements and all |
+| `src/bodyClip.ts` | What comments and notes say on the clipboard: words, script, pictures and songs together |
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/find.ts` | Finding text in the script (Ctrl+F) |
 | `src/paginate.ts` | The script laid out on pages, as it prints: page breaks, (MORE) and (CONT'D) |

@@ -185,16 +185,33 @@ test.describe("in the timeline", () => {
     expect((await order(page)).slice(-3)).toEqual(["c12", "c2", "c3"]);
   });
 
-  test("drag a divider to a new place", async ({ app: page }) => {
-    const label = page.locator(".divider-label").getByText("Act II", { exact: true });
-    const to = await half(card(page, "c3"), "left");
-    await press(page, await center(label));
-    await page.mouse.move(to.x, to.y, { steps: 8 });
+  test("a divider dragged takes its cards with it, before or after another's: never in among them", async ({ app: page }) => {
+    const labels = page.locator(".divider-label");
+    const act2 = labels.getByText("Act II", { exact: true });
+    const before = await order(page);
+    // Held over the tops of Act I's cards, it'd go above the lot of them.
+    const c2 = (await card(page, "c2").boundingBox())!;
+    await press(page, await center(act2));
+    await page.mouse.move(c2.x + c2.width / 2, c2.y + 10, { steps: 8 });
     await expect(page.locator('[data-divider-id="d4"]')).toBeHidden();
+    await expect(card(page, "c5")).toBeHidden(); // it goes too
+    await expect(page.locator(".drag-count")).toHaveText("6");
+    const line = await box(page, ".drop-marker.across");
+    expect(line.y).toBeLessThan((await box(page, '[data-divider-id="d0"]')).y);
     await page.mouse.up();
-    const next = page.locator('.divider:has(.divider-label:text-is("Act II")) + .slot .card');
-    await expect(next).toHaveAttribute("data-card-id", "c3");
-    await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III"]);
+    await expect(labels).toHaveText(["Act II", "Act I", "Act III"]);
+    expect(await order(page)).toEqual(["c5", "c6", "c7", "c8", "c9", "c1", "c2", "c3", "c4", "c10", "c11", "c12"]);
+    await expect(card(page, "c5").locator(".num")).toHaveText("1");
+
+    // One step to take back.
+    await page.keyboard.press("Control+z");
+    await expect(labels).toHaveText(["Act I", "Act II", "Act III"]);
+    expect(await order(page)).toEqual(before);
+
+    // Let go over its own cards, it stays where it is.
+    await drag(page, await center(act2), await half(card(page, "c5"), "right"));
+    expect(await order(page)).toEqual(before);
+    await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
   });
 
   test("a tiny drag on a selected card doesn't start editing", async ({ app: page }) => {

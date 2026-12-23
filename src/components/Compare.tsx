@@ -14,11 +14,11 @@ import { board, tab } from "../store";
 import { compareOpen } from "../dialogs";
 import { compareDrafts, tally, type LineRow, type SceneRow, type Section } from "../compare";
 import { atLeft, spaceBefore, type ScriptLine } from "../script";
-import { copyFrom } from "../scriptClip";
+import { copyFrom, copyLines } from "../scriptClip";
 import { backToScript } from "../scriptHandle";
 import type { Draft } from "../model";
 import { Caret, ChevronDownIcon, ChevronUpIcon, CloseIcon, CompareIcon, UnfoldIcon } from "./icons";
-import { CopyScript } from "./Body";
+import { CopyButton } from "./Body";
 import { Marked } from "./Marked";
 import { useEscape } from "./Menu";
 import { useKeyboardIn } from "./Modal";
@@ -93,8 +93,8 @@ function SceneView({ r, index, base, unfolded }: { r: SceneRow; index: number; b
                       {what}
                     </span>
                   ))}
-                  <CopyScript
-                    lines={s.lines}
+                  <CopyButton
+                    copy={() => copyLines(s.lines)}
                     class="compare-copy"
                     title="Copy this scene, to paste into the script"
                     label={`Copy ${sceneName(s).toLowerCase()} of the ${side === "old" ? "older" : "newer"} draft`}
@@ -224,7 +224,7 @@ export function CompareDrafts() {
     const side = (root.dataset.selecting as Side | undefined) ?? "new";
     const els: (Element | undefined)[] = [];
     for (const el of root.querySelectorAll<HTMLElement>(`.compare-cell.${side} .ln[data-i]`)) els[Number(el.dataset.i)] = el;
-    copyFrom(e, root, flat[side], els);
+    copyFrom(e, flat[side], els);
   };
 
   const out: JSX.Element[] = [];

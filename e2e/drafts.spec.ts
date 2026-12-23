@@ -383,7 +383,7 @@ test.describe("comments", () => {
     await expect(posted.locator(".block-picture")).toBeFocused();
   });
 
-  test("the line down a comment's replies stops for a song's player, the comment's or a reply's, and the player's clear of who wrote it", async ({ app: page }) => {
+  test("a song's player, the comment's or a reply's, keeps to the words' column: the line down the replies goes on beside it", async ({ app: page }) => {
     // The player stood in for by an empty page: whatever shows in its place is what's drawn over it, or under.
     await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
     const pasteSong = () =>
@@ -419,24 +419,28 @@ test.describe("comments", () => {
     };
     await expect(c.locator("iframe.block-spotify")).toHaveCount(2);
     expect(await lineAt(c.locator(".comment-reply .body-text").first())).toBe(true); // it's there beside words
+    const words = (await c.locator(".comment-reply .body-text").first().boundingBox())!;
     for (const which of [0, 1]) {
       const player = c.locator("iframe.block-spotify").nth(which);
-      expect(await lineAt(player)).toBe(false);
-      const [p, a] = [(await player.boundingBox())!, (await c.locator(".avatar").nth(which).boundingBox())!];
-      expect(p.y - (a.y + a.height)).toBeGreaterThanOrEqual(4);
+      expect(await lineAt(player)).toBe(true);
+      const p = (await player.boundingBox())!;
+      expect(p.x).toBeCloseTo(words.x, 0);
+      expect(p.width).toBeCloseTo(words.width, 0);
     }
 
-    // Side by side the cards are narrower: the player's drawn smaller, all of it there, and what's round it closes up.
+    // However narrow it is, it's drawn smaller, not cut off: Spotify's needs 270 pixels. Side by side the cards are
+    // narrower still, and what's round it closes up.
     const room = (player: Locator) => player.evaluate((e: HTMLElement) => e.offsetWidth);
+    expect(await room(c.locator("iframe.block-spotify").first())).toBeGreaterThanOrEqual(270);
     await page.keyboard.press("Control+\\");
     await expect(page.locator(".view.split")).toHaveCount(1);
     for (const which of [0, 1]) {
       const player = c.locator("iframe.block-spotify").nth(which);
       expect(await room(player)).toBeGreaterThanOrEqual(270);
-      expect(await lineAt(player)).toBe(false);
+      expect(await lineAt(player)).toBe(true);
       const [p, a, next, whole] = [(await player.boundingBox())!, (await c.locator(".avatar").nth(which).boundingBox())!, (await c.locator(".avatar").nth(which + 1).boundingBox())!, (await c.boundingBox())!];
       expect(p.x + p.width).toBeLessThanOrEqual(whole.x + whole.width - 10);
-      expect(p.y - (a.y + a.height)).toBeGreaterThanOrEqual(4);
+      expect(p.x).toBeGreaterThan(a.x + a.width);
       expect(next.y - (p.y + p.height)).toBeGreaterThanOrEqual(8);
       expect(next.y - (p.y + p.height)).toBeLessThanOrEqual(20);
     }
@@ -445,6 +449,135 @@ test.describe("comments", () => {
     await reply.click();
     await pasteSong();
     expect(await room(c.locator(".reply-box iframe.block-spotify"))).toBeGreaterThanOrEqual(270);
+  });
+
+  test("a picture and a song can be selected with the words round them and copied, or each by itself, and pasted into a reply or another comment as they were", async ({ app: page }) => {
+    needsClipboard(page);
+    await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
+    const song = { type: "spotify", url: SONG };
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("Like this street?");
+    await writing.locator('input[type="file"]').setInputFiles({ name: "Street.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await expect(writing.locator("img")).toHaveCount(1);
+    await writing.getByRole("button", { name: "Spotify" }).click();
+    await page.keyboard.type(SONG);
+    await page.keyboard.press("Enter");
+    await expect(writing.locator("iframe")).toHaveCount(1);
+    await page.keyboard.press("Control+Enter");
+    const posted = card(page);
+    const [words, picture, player] = [said(posted), posted.locator(".block-embed.image").first(), posted.locator(".block-embed.spotify").first()];
+
+    // Dragged over, from the middle of the words to past the middle of the player.
+    const [w, p] = [(await words.boundingBox())!, (await player.boundingBox())!];
+    await page.mouse.move(w.x + 1, w.y + w.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(w.x + 40, w.y + w.height + 6, { steps: 4 });
+    await expect(player).not.toHaveAttribute("data-selected");
+    await page.mouse.move(p.x + p.width * 0.8, p.y + p.height * 0.8, { steps: 8 });
+    await page.mouse.up();
+    for (const embed of [picture, player]) await expect(embed).toHaveAttribute("data-selected");
+    await page.keyboard.press("Control+c");
+
+    // Into a reply, among what's written there: the words go on from those before and after.
+    const reply = posted.getByRole("textbox", { name: "Reply" }).first();
+    await reply.click();
+    await expect(picture).not.toHaveAttribute("data-selected");
+    await page.keyboard.type("Yes! No.");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Control+v");
+    await expect(posted.locator(".reply-box iframe")).toHaveCount(1);
+    await page.keyboard.type("Or");
+    await page.keyboard.press("Control+Enter");
+    const repliesInFile = async () => (await fileOf(page)).drafts[0].comments[0]?.replies.map((r: { body: unknown }) => r.body);
+    await expect.poll(repliesInFile).toEqual([[text("Yes!Like this street?"), STREET, song, text("OrNo.")]]);
+
+    // Each by itself, with its Copy button: the picture, then the song, whose link is what other programs get.
+    await reply.click();
+    await picture.getByRole("button", { name: "Copy the picture" }).click();
+    await expect(picture.locator(".block-copy")).toHaveText("Copied");
+    await page.keyboard.press("Control+v");
+    await expect(posted.locator(".reply-box img")).toHaveCount(1);
+    await player.hover();
+    await player.getByRole("button", { name: "Copy the song" }).click();
+    await page.keyboard.press("Control+v");
+    await expect(posted.locator(".reply-box iframe")).toHaveCount(1);
+    await page.keyboard.press("Control+Enter");
+    await expect.poll(async () => (await repliesInFile())[1]).toEqual([STREET, song]);
+
+    // Or the picture with Ctrl+C: looked at bigger, or with the keyboard on it after.
+    for (const back of [true, false]) {
+      await picture.locator(".block-picture").click();
+      await expect(page.getByRole("dialog", { name: "Street" })).toBeVisible();
+      if (back) await page.keyboard.press("Escape");
+      await page.keyboard.press("Control+c");
+      if (!back) await page.keyboard.press("Escape");
+      await reply.click();
+      await page.keyboard.press("Control+v");
+      await expect(posted.locator(".reply-box img")).toHaveCount(back ? 1 : 2);
+    }
+  });
+
+  test("something put in, picked out with Backspace, copies with Ctrl+C and moves with Ctrl+X", async ({ app: page }) => {
+    needsClipboard(page);
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("Before.");
+    await writing.locator('input[type="file"]').setInputFiles({ name: "Street.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await expect(writing.locator("img")).toHaveCount(1);
+    await page.keyboard.type("After.");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    await expect(writing.locator(".body-embed.armed")).toHaveCount(1);
+    // A press in the words lets go of it: Ctrl+X takes the word picked out there, and the picture stays.
+    const words = writing.getByRole("textbox").last();
+    await words.dblclick({ position: { x: 12, y: 10 } });
+    await expect(writing.locator(".body-embed.armed")).toHaveCount(0);
+    await page.keyboard.press("Control+x");
+    await expect(words).toHaveValue(".");
+    await expect(writing.locator("img")).toHaveCount(1);
+    await page.keyboard.press("Control+v");
+    await expect(words).toHaveValue("After.");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Control+c");
+    await expect(writing.locator(".body-embed.armed")).toHaveCount(1);
+    await page.keyboard.press("Control+x");
+    await expect(writing.locator("img")).toHaveCount(0);
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Control+v");
+    await expect(writing.locator("img")).toHaveCount(1);
+    await page.keyboard.press("Control+Enter");
+    await expect.poll(() => saidInFile(page)).toEqual([[text("Before.\nAfter."), STREET]]);
+  });
+
+  test("a script of one line in a comment, picked out and moved, is still script", async ({ app: page }) => {
+    needsClipboard(page);
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("Before.");
+    await writing.getByRole("button", { name: "Script" }).click();
+    const lines = writing.locator(".snippet .ln");
+    await expect(lines).toHaveCount(1);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Rain.");
+    await writing.getByRole("textbox").last().click();
+    await page.keyboard.type("After.");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Control+x");
+    await expect(lines).toHaveCount(0);
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Control+v");
+    await expect(lines).toHaveText(["Rain."]);
+    await page.keyboard.press("Control+Enter");
+    await expect.poll(async () => (await saidInFile(page))[0]?.map((b: { type: string }) => b.type)).toEqual(["text", "script"]);
   });
 
   test("a song's link typed in, not yet added, goes with the comment all the same; Esc takes a waiting song out", async ({ app: page }) => {

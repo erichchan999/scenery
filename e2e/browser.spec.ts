@@ -54,12 +54,13 @@ async function kept(page: Page) {
 const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
 const title = (page: Page) => page.locator(".board-title");
 
-/** New project, then name it (it's ready to retype straight away). Without a name, it stays "Untitled…". */
+/** New project, then name it (it's ready to retype straight away), and go to its cards. Without a name, it stays "Untitled…". */
 async function newBoard(page: Page, name?: string) {
   await page.getByRole("button", { name: "New project", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Project title" })).toBeFocused();
   if (name) await page.keyboard.type(name);
   await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: "Cards" }).click();
   await kept(page);
 }
 const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });

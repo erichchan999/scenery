@@ -25,14 +25,14 @@ export function readClip(data: DataTransfer): ScriptLine[] | null {
   return null;
 }
 
-/** Copy lines, as a Copy button does: what Ctrl+C on them would put on the clipboard. False if the browser wouldn't. */
-export function copyLines(lines: Script): boolean {
+/** Copy something, as a Copy button does: `write` puts it on the clipboard. False if the browser wouldn't. */
+export function copyAs(write: (data: DataTransfer) => void): boolean {
   let done = false;
   const onCopy = (e: ClipboardEvent) => {
     if (!e.clipboardData) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    writeClip(e.clipboardData, lines);
+    write(e.clipboardData);
     done = true;
   };
   document.addEventListener("copy", onCopy, true);
@@ -45,6 +45,9 @@ export function copyLines(lines: Script): boolean {
   }
   return done;
 }
+
+/** Copy lines, as a Copy button does: what Ctrl+C on them would put on the clipboard. False if the browser wouldn't. */
+export const copyLines = (lines: Script) => copyAs((data) => writeClip(data, lines));
 
 /**
  * Where a point on the page is among the lines of a script drawn there
@@ -70,25 +73,33 @@ function posAmong(els: readonly (Element | undefined)[], lines: Script, node: No
   return last < 0 ? null : { line: last, offset: lines[last]?.text.length ?? 0 };
 }
 
-/** The lines selected on the page among those of a script drawn there (see posAmong), as lines; null if none of them are. */
-function selectedAmong(els: readonly (Element | undefined)[], lines: Script): ScriptLine[] | null {
+/** What's selected on the page, end to end; null if nothing is. (Firefox has it in pieces, either side of what can't be selected, as a Copy button can't.) */
+export function selectedRange(): Range | null {
   const s = window.getSelection();
   if (!s || s.rangeCount === 0 || s.isCollapsed) return null;
-  const r = s.getRangeAt(0);
+  const all = s.getRangeAt(0).cloneRange();
+  for (let i = 1; i < s.rangeCount; i++) {
+    const r = s.getRangeAt(i);
+    if (r.compareBoundaryPoints(Range.START_TO_START, all) < 0) all.setStart(r.startContainer, r.startOffset);
+    if (r.compareBoundaryPoints(Range.END_TO_END, all) > 0) all.setEnd(r.endContainer, r.endOffset);
+  }
+  return all;
+}
+
+/** The lines selected on the page among those of a script drawn there (see posAmong), as lines; null if none of them are. */
+export function selectedAmong(els: readonly (Element | undefined)[], lines: Script): ScriptLine[] | null {
+  const r = selectedRange();
+  if (!r) return null;
   const start = posAmong(els, lines, r.startContainer, r.startOffset);
   const end = posAmong(els, lines, r.endContainer, r.endOffset);
   if (!start || !end || comparePos(start, end) >= 0) return null;
   return slice(lines, start, end);
 }
 
-/**
- * Ctrl+C on a script drawn as `.ln` lines inside `root` (one for each
- * line, in order; or `els`, where `els[i]` shows line i, if not all are
- * drawn): the lines selected, elements and all.
- */
-export function copyFrom(e: ClipboardEvent, root: Element, lines: Script, els?: readonly (Element | undefined)[]) {
+/** Ctrl+C on a script drawn as lines on the page (`els[i]` showing line i, if it's drawn): the lines selected, elements and all. */
+export function copyFrom(e: ClipboardEvent, lines: Script, els: readonly (Element | undefined)[]) {
   if (!e.clipboardData) return;
-  const part = selectedAmong(els ?? Array.from(root.querySelectorAll(".ln")), lines);
+  const part = selectedAmong(els, lines);
   if (!part) return;
   e.preventDefault();
   writeClip(e.clipboardData, part);

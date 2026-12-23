@@ -9,17 +9,10 @@ import { recall, remember } from "./prefs";
 
 export type ThemeId = "dark" | "light";
 
-/** Dark to begin with. */
-const DEFAULT: ThemeId = "dark";
-
 const THEME_KEY = "scenery.theme";
 
-function readTheme(): ThemeId {
-  const saved = recall(THEME_KEY);
-  if (saved === "dark" || saved === "light") return saved;
-  // Sketch, a theme there used to be, was drawn on white.
-  return saved === "sketch" ? "light" : DEFAULT;
-}
+/** Light to begin with (index.html says the same, before anything's drawn). */
+const readTheme = (): ThemeId => (recall(THEME_KEY) === "dark" ? "dark" : "light");
 
 export const theme = signal<ThemeId>(readTheme());
 
