@@ -557,6 +557,14 @@ test.describe("writing", () => {
       ["dialogue", "First line."],
       ["dialogue", "Second line."],
     ]);
+
+    // Copied from Pages or PowerPoint, with soft returns.
+    await paste(page, " Third.\u2028Fourth.\vFifth.");
+    expect((await lines(page)).slice(-3)).toEqual([
+      ["dialogue", "Second line. Third."],
+      ["dialogue", "Fourth."],
+      ["dialogue", "Fifth."],
+    ]);
   });
 
   test("part of a line pasted goes in as it is, the spaces at its ends too", async ({ app: page }) => {

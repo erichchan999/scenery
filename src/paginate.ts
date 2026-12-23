@@ -38,11 +38,18 @@ const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\ua960-\ua97f\uac00-\ud7a3
 /** How wide a character is, in thirds of a column of Courier. (An accent that's a character of its own goes over the letter before it.) */
 const thirds = (c: string) => (c < "\u0300" ? 3 : c <= "\u036f" ? 0 : WIDE.test(c) ? 5 : 3);
 
-/** Marks that stay with what's before them, and with what's after. */
-const CLOSING = /[!),./:;?\]}"'%’”…\-–\u3000、。々〉》」』】〕〗〙〛〜〞゛゜ゝゞ゠・ヽヾ！％），．：；？］｝｡｣､･]/;
-const OPENING = /[([{"'‘“$£€〈《「『【〔〖〘〚〝（［｛｢＄￡￥]/;
+/** Marks that stay with what's before them, with what's after, and (a hyphen and a space that are there not to break) with both. */
+const CLOSING = /[!),./:;?\]}\u3000、。々〉》」』】〕〗〙〛〜〞゛゜ゝゞ゠・ヽヾ！％），．：；？］｝｡｣､･]/;
+const OPENING = /[([{¡¿‚„〈《「『【〔〖〘〚〝（［｛｢]/;
+const STUCK = /[\u2011\u202f]/;
+const QUOTE = /["'‘’“”‹›«»]/;
+const DASH = /[-‐‒–]/;
+/** What goes before an amount, and after one: "£5", "45°". */
+const BEFORE_AMOUNT = /[$+£€¥＄￡￥]/;
+const AFTER_AMOUNT = /[%¢°′″]/;
 
-const isLatin = (c: string | undefined) => c !== undefined && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9"));
+const isDigit = (c: string) => c >= "0" && c <= "9";
+const isLatin = (c: string | undefined) => c !== undefined && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || isDigit(c));
 
 /**
  * Whether a row can end before character `j` of a text, as Chrome has it:
@@ -50,24 +57,32 @@ const isLatin = (c: string | undefined) => c !== undefined && ((c >= "a" && c <=
  * ellipsis or a question mark ("it--|that", "10-|12", "word|—|word"); before
  * a bracket straight after a mark; and either side of a wide character. Not
  * between a mark and what it stays with ("wait—”"), nor after a dash with a
- * space before it (but a hyphen starting a word: "-|like").
+ * space before it (but a hyphen starting a word: "-|like"). It goes by
+ * Unicode's rules (its report 14), and between two characters of ASCII by
+ * rules of Chrome's own.
  */
 function endsBefore(text: string, j: number): boolean {
   const a = text[j - 1];
   const b = text[j];
   if (a === " " || b === " ") return b !== " ";
   if (isLatin(a) && isLatin(b)) return false;
-  if (a === "-" && b >= "0" && b <= "9") return isLatin(text[j - 2]);
-  if (a === "-" && /["'-]/.test(b)) return true;
-  if (OPENING.test(a) || (CLOSING.test(b) && !(a === "?" && b === "-"))) return false;
-  if (a === "-") return !/[‘“$]/.test(b);
-  if (b === "—") return !/[—’”]/.test(a);
+  if (a <= "~" && b <= "~") {
+    if (a === "-") return isDigit(b) ? isLatin(text[j - 2]) : !/[!$),./:;?\]}]/.test(b);
+    if (a === "?") return !/[!"'),./:;?\]}]/.test(b);
+    return /[(<[{]/.test(b) && /[!"#%&)*+,.:;=>\\\]|}~]/.test(a);
+  }
+  if (STUCK.test(b)) return DASH.test(a);
+  if (STUCK.test(a) || OPENING.test(a) || CLOSING.test(b) || DASH.test(b) || b === "…") return false;
   // Quotation marks have a place to break on their outer side only with wide characters either side of them.
-  if (/[‘“]/.test(b)) return WIDE.test(a) && WIDE.test(text[j + 1]);
-  if (/[’”]/.test(a)) return WIDE.test(text[j - 2]) && WIDE.test(b);
-  if (WIDE.test(a) || WIDE.test(b)) return true;
-  if (a === "–") return j > 1 && text[j - 2] !== " ";
-  return /[—…?]/.test(a) || (/[([{]/.test(b) && /[!%&),.:;\]}]/.test(a));
+  if (/[‘“‹«]/.test(b)) return WIDE.test(a) && WIDE.test(text[j + 1]);
+  if (/[’”›»]/.test(a)) return WIDE.test(text[j - 2]) && WIDE.test(b);
+  if (QUOTE.test(a) || QUOTE.test(b)) return false;
+  if (b === "—") return a !== "—";
+  if (/[—…!?/}]/.test(a)) return true;
+  if (WIDE.test(a) || WIDE.test(b)) return !BEFORE_AMOUNT.test(a) && !AFTER_AMOUNT.test(b);
+  const starts = OPENING.test(b) || BEFORE_AMOUNT.test(b) || AFTER_AMOUNT.test(b);
+  if (DASH.test(a)) return starts || isDigit(b) || (j > 1 && text[j - 2] !== " ");
+  return starts && (/[),.:;\]]/.test(a) || BEFORE_AMOUNT.test(a) || AFTER_AMOUNT.test(a));
 }
 
 /**

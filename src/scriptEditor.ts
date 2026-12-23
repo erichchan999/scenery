@@ -49,6 +49,7 @@ import {
 } from "./script";
 import { completionFor, type Completion } from "./scriptComplete";
 import { composing, elementKey, historyKey, shortcutKey, textAt } from "./dom";
+import { newlines } from "./read";
 import { readClip, writeClip } from "./scriptClip";
 
 /** What the editor needs from the rest of the app. */
@@ -957,10 +958,10 @@ export class ScriptEditor {
     // Lines copied from a script here keep their elements; anything else is pasted as text.
     let pieces: string | ScriptLine[] | null = readClip(e.clipboardData);
     if (!pieces) {
-      const text = e.clipboardData.getData("text/plain");
+      const text = newlines(e.clipboardData.getData("text/plain"));
       const lines = textToLines(text, this.lines[start.line].type);
       // One line of text goes in as text, as it is, into whatever line it's pasted in.
-      pieces = !/[\r\n]/.test(text) ? plainText(text) : lines.length === 1 ? lines[0].text : lines;
+      pieces = !/[\n\f]/.test(text) ? plainText(text) : lines.length === 1 ? lines[0].text : lines;
     }
     if (pieces.length === 0) return;
     const r = replace(this.lines, start, end, pieces);

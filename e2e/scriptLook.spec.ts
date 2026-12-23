@@ -303,6 +303,19 @@ test.describe("what pops up at the line being written", () => {
     expect(await inSight()).toBe(true);
   });
 
+  test("a suggestion longer than the window's wide is cut short, in the window", async ({ app: page }) => {
+    const b = sampleBoard();
+    const place = "the old ferry office at the far end of the harbour wall, ".repeat(4).toUpperCase();
+    await open(page, { ...b, drafts: [{ ...b.drafts[0], script: [...b.drafts[0].script, { type: "scene", text: `INT. ${place} - NIGHT` }] }] });
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("int. the old");
+    const list = await edges(page.locator(".completions"));
+    expect(list.x).toBeGreaterThanOrEqual(0);
+    expect(list.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(await page.locator(".completions").evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  });
+
   test("a line that ends by the window's edge: it stays inside", async ({ app: page }) => {
     await page.setViewportSize({ width: 1000, height: 700 });
     await open(page, sampleBoard(), { groups: [["cards"], ["script"]] });

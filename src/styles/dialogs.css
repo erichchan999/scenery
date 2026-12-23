@@ -71,7 +71,7 @@
 .import-all, .import-list label { display: flex; align-items: flex-start; gap: 12px; margin: 0 -10px; padding: 9px 10px; border-radius: var(--r-md); cursor: pointer; transition: background-color var(--quick); }
 .import-all:hover, .import-list label:hover { background: var(--hover); }
 .import-all { font-weight: 600; }
-.import-list { margin: 6px 0 0; padding: 6px 0 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.import-list { margin: 6px 0 0; padding: 6px 0 0; list-style: none; border-top: 1px solid var(--line-strong); overflow-wrap: anywhere; }
 .import-list b { display: block; font-weight: 600; }
 .import-what { color: var(--muted); font-size: var(--fs-sm); }
 /* A box to tick, in the app's own drawing. */

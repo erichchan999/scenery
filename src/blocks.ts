@@ -4,7 +4,7 @@
 
 import type { Block } from "./model";
 import { isBlank, lineOf, linesToText, readLines } from "./script";
-import { isNumber, isObject, list, str } from "./read";
+import { isNumber, isObject, list, newlines, str } from "./read";
 
 export const textBlock = (text: string): Block => ({ type: "text", text });
 
@@ -23,7 +23,7 @@ export function cleanBody(body: readonly Block[]): Block[] {
   const out: Block[] = [];
   for (const b of body) {
     if (b.type === "text") {
-      const text = b.text.replace(/\r\n?/g, "\n").trim();
+      const text = newlines(b.text).trim();
       if (!text) continue;
       const last = out[out.length - 1];
       if (last?.type === "text") out[out.length - 1] = textBlock(`${last.text}\n\n${text}`);
@@ -106,7 +106,7 @@ export function readBody(data: unknown): Block[] {
   const out: Block[] = [];
   for (const b of list(data)) {
     if (!isObject(b)) continue;
-    if (b.type === "text") out.push(textBlock(str(b.text).replace(/\r\n?/g, "\n")));
+    if (b.type === "text") out.push(textBlock(newlines(str(b.text))));
     else if (b.type === "script") out.push({ type: "script", lines: readLines(b.lines) });
     else if (b.type === "image" && isPictureData(str(b.src))) out.push({ type: "image", src: str(b.src).replace(/\s+/g, ""), alt: str(b.alt), width: size(b.width), height: size(b.height) });
     else if (b.type === "spotify") {

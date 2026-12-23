@@ -282,8 +282,13 @@ describe("reading and writing", () => {
     expect(textToLines("One.\r\n\r\n\tTwo.  \n", "dialogue")).toEqual([L("dialogue", "One."), L("dialogue", "    Two.")]);
   });
 
-  it("text from elsewhere goes in with ordinary spaces, for its tabs and its non-breaking ones", () => {
+  it("a soft return, as Pages and PowerPoint copy it, ends a line too, and so does a page", () => {
+    expect(textToLines("One.\u2028Two.\vThree.\n\fFour.", "action")).toEqual(["One.", "Two.", "Three.", "Four."].map((t) => L("action", t)));
+  });
+
+  it("text from elsewhere goes in with ordinary spaces, for its tabs and its non-breaking ones, and without what can't be seen", () => {
     expect(plainText("a\tb\u00a0c ")).toBe("a    b c ");
+    expect(plainText("\ufeffmaga\u00adzine\u200b")).toBe("magazine");
   });
 
   it("lines become text as they'd read: capitals, brackets, blank lines between elements but not inside a speech", () => {

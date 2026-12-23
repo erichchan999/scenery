@@ -76,11 +76,15 @@ describe("clipboard formats", () => {
     ]);
   });
 
-  it("text from elsewhere: Windows line ends, extra blank lines, a single line", () => {
+  it("text from elsewhere: Windows line ends, soft returns, extra blank lines, a single line", () => {
     expect(textToClip("EXT. ROOF - NIGHT\r\nThey argue.\r\n\r\n\r\n  INT. CAR - LATER  \r\n")).toEqual([
       { type: "card", card: { text: "EXT. ROOF - NIGHT\nThey argue.", color: null } },
       { type: "card", card: { text: "INT. CAR - LATER", color: null } },
     ]);
+    expect(textToClip("EXT. ROOF\u2028They argue.\u2028\u2028INT. CAR\vHe drives.")).toEqual([
+      { type: "card", card: { text: "EXT. ROOF\nThey argue.", color: null } },
+      { type: "card", card: { text: "INT. CAR\nHe drives.", color: null } },
+    ]); // (soft returns, as Pages and PowerPoint copy them)
     expect(textToClip("   \n\n ")).toEqual([]);
   });
 });

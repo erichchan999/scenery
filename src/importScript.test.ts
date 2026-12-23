@@ -111,6 +111,11 @@ describe("Fountain", () => {
     expect(parseFountain("**C:\\\\** is full").lines).toEqual([{ type: "action", text: "C:\\ is full", style: "11100000000" }]);
   });
 
+  it("reads lines ended with soft returns, and leaves out what can't be seen", () => {
+    const r = parseFountain("INT. A - DAY\u2028\u2028She reads a **maga\u00adzine**.\u2028\u2028MAYA\vHi.");
+    expect(r.lines).toEqual([L("scene", "INT. A - DAY"), { type: "action", text: "She reads a magazine.", style: "000000000000111111110" }, L("character", "MAYA"), L("dialogue", "Hi.")]);
+  });
+
   it("knows a name that ends in a full stop, but not a caption that does", () => {
     const r = parseFountain("JOHN JR.\nHello.\n\nMR. T.\nFool.\n\nBOOM.\nThe door goes.");
     expect(r.lines).toEqual([L("character", "JOHN JR."), L("dialogue", "Hello."), L("character", "MR. T."), L("dialogue", "Fool."), L("action", "BOOM. The door goes.")]);

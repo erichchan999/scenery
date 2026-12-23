@@ -8,6 +8,7 @@
 // onto join back into one, as the Script tab wraps them itself.
 
 import { emptyTitlePage, type TitlePage } from "./model";
+import { newlines, seen } from "./read";
 import { BOLD, ITALIC, UNDERLINE, continuedLines, isCaps, lineOf, looksLikeSceneHeading, marksOf, speakerName, type ElementType, type MarkedText, type ScriptLine } from "./script";
 
 export interface Imported {
@@ -24,7 +25,7 @@ export class ImportError extends Error {}
 export const SCRIPT_EXTENSIONS = [".fdx", ".fountain", ".spmd", ".docx", ".txt"];
 
 /** Runs of spaces and tabs as one space, and none at either end. */
-export const tidy = (t: string) => t.replace(/[\s\u00a0]+/g, " ").trim();
+export const tidy = (t: string) => seen(t).replace(/[\s\u00a0]+/g, " ").trim();
 
 /** Add text to the script: onto the line before if it's the same element and `join`, else as a line of its own. */
 export function push(lines: ScriptLine[], type: ElementType, text: string, join = false, style = "") {
@@ -40,6 +41,7 @@ function tidyMarked({ text, style }: MarkedText): MarkedText {
   let t = "";
   let s = "";
   for (let i = 0; i < text.length; i++) {
+    if (!seen(text[i])) continue;
     if (/[\s\u00a0]/.test(text[i])) {
       if (t === "" || t.endsWith(" ")) continue;
       t += " ";
@@ -168,7 +170,7 @@ const LEFT_OUT = /^(?:={3,}$|#|=(?!=))/;
  * lyrics come in as action and dialogue.
  */
 export function parseFountain(text: string): Imported {
-  const rows = withoutAsides(text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n")).split("\n");
+  const rows = withoutAsides(newlines(text.replace(/^\ufeff/, ""))).split("\n");
   const front = fountainTitlePage(rows);
   const lines: ScriptLine[] = [];
   const blank = (i: number) => i < 0 || i >= rows.length || rows[i].trim() === "";
@@ -499,7 +501,7 @@ function leftEdge(rows: string[]) {
 
 /** Laid out as a screenplay: many lines set in from the action, as names and dialogue are. */
 export function looksLaidOut(text: string): boolean {
-  const rows = text.replace(/\r\n?|\f/g, "\n").split("\n");
+  const rows = newlines(text).split(/[\n\f]/);
   const left = leftEdge(rows);
   const used = rows.filter((r) => r.trim() && !paperOnly(r));
   const inset = used.filter((r) => textIndent(r) - left >= 8).length;
@@ -512,7 +514,7 @@ export function looksLaidOut(text: string): boolean {
  * parentheticals 15, names 22, transitions over at the right.
  */
 export function parseLaidOut(text: string): Imported {
-  const rows = text.replace(/^\ufeff/, "").replace(/\r\n?|\f/g, "\n").split("\n");
+  const rows = newlines(text.replace(/^\ufeff/, "")).split(/[\n\f]/);
   const left = leftEdge(rows);
   const front = laidOutTitlePage(rows, left);
   const lines: ScriptLine[] = [];

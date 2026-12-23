@@ -162,9 +162,9 @@
 .element-picker .el-icon { color: var(--muted); }
 .element-picker li[aria-selected="true"] .el-icon { color: var(--text); }
 .element-picker .key { order: 1; margin-left: auto; }
-/* In Courier, as they'll be on the page, right under what's been typed of them. */
-.completions { margin-left: -17px; }
-.completions li { font: var(--fs-base) var(--font-script); }
+/* In Courier, as they'll be on the page, right under what's been typed of them; one longer than the window's wide is cut short. */
+.completions { max-width: calc(100vw - 33px); margin-left: -17px; }
+.completions li { display: block; overflow: hidden; font: var(--fs-base)/34px var(--font-script); text-overflow: ellipsis; }
 
 /* ---------- Drafts ---------- */
 /* A long name's cut short to make room for the rest, and given what's left over. */

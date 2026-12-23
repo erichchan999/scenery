@@ -5,7 +5,7 @@
 // Each edit returns new lines, reusing every line it didn't change: the
 // editor redraws only the lines that are new objects.
 
-import { isObject, list, str } from "./read";
+import { isObject, list, newlines, seen, str } from "./read";
 
 export const ELEMENTS = ["scene", "action", "character", "parenthetical", "dialogue", "transition", "shot"] as const;
 export type ElementType = (typeof ELEMENTS)[number];
@@ -521,7 +521,7 @@ export function readLines(data: unknown): ScriptLine[] {
       lineOf(
         ELEMENTS.includes(l.type as ElementType) ? (l.type as ElementType) : "action",
         // One element is one line of text: a line break inside one would make two.
-        str(l.text).replace(/\r\n?|\n/g, " "),
+        newlines(str(l.text)).replace(/\n/g, " "),
         typeof l.style === "string" && /^[0-7]*$/.test(l.style) ? l.style : undefined,
       ),
     );
@@ -534,13 +534,12 @@ export function readScript(data: unknown): ScriptLine[] {
 }
 
 /** Text from elsewhere, to go in a line. Tabs become spaces: Tab changes the element instead. */
-export const plainText = (text: string) => text.replace(/\t/g, "    ").replace(/\u00a0/g, " ");
+export const plainText = (text: string) => seen(text).replace(/\t/g, "    ").replace(/\u00a0/g, " ");
 
 /** Plain text as lines of one element, one per line of text, leaving out blank lines. */
 export function textToLines(text: string, type: ElementType): ScriptLine[] {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
+  return newlines(text)
+    .split(/[\n\f]/)
     .map((t) => plainText(t).trimEnd())
     .filter((t) => t.trim())
     .map((t) => ({ type, text: t }));

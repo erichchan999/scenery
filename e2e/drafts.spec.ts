@@ -1237,6 +1237,26 @@ test.describe("importing a draft", () => {
     expect(file.drafts[0].comments).toEqual([]);
     expect(file.drafts[1].comments.map((c: Comment) => c.body)).toEqual([LEN_COMMENT.body]);
   });
+
+  test("long names with nowhere to break, as files' often are, stay in their boxes: the dialog's, the notice's and a tooltip's", async ({ app: page }) => {
+    const long = "The_Last_Fare_third_draft_with_the_producer's_notes_and_the_director's_too_FINAL_v2";
+    const over = (box: string) => page.locator(box).evaluate((el) => el.scrollWidth - el.clientWidth);
+    const b = sampleBoard();
+    await writeFile(page, `${long}.scenery`, serialize({ ...b, drafts: [{ ...b.drafts[0], id: "d_two", name: "Draft 2" }, { ...b.drafts[0], id: "d_long", name: long }] }, DEFAULT_VIEW));
+    await controls(page, { open: `${long}.scenery` });
+    await openScript(page);
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
+    await expect(page.locator(".import-list")).toContainText(long);
+    expect(await over(".modal")).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Import 2 drafts" }).click();
+
+    await expect(page.locator(".banner")).toContainText(long);
+    expect(await over(".banner")).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Next draft" }).hover();
+    await expect(page.getByRole("tooltip")).toHaveText(`On to ${long}`);
+    expect(await over(".tooltip")).toBeLessThanOrEqual(0);
+  });
 });
 
 test.describe("comparing drafts", () => {

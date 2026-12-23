@@ -9,7 +9,7 @@
 import { SCRATCH_CARD, UNTITLED, type Board, type Card, type Point, type TimelineItem } from "./model";
 import { CASCADE_STEP, clampIndex, orderedDragIds, uniqueIds, type NewId } from "./ops";
 import { readCard } from "./fileFormat";
-import { isNumber, str } from "./read";
+import { isNumber, newlines, str } from "./read";
 
 /** Clipboard type for our own format. */
 export const CLIP_TYPE = "application/x-scenery";
@@ -66,8 +66,7 @@ export function clipToText(items: ClipItem[]): string {
 }
 
 export function textToClip(text: string): ClipItem[] {
-  return text
-    .replace(/\r\n?/g, "\n")
+  return newlines(text)
     .split(/\n[ \t]*\n/)
     .map((block) => block.trim())
     .filter(Boolean)

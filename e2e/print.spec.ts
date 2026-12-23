@@ -84,6 +84,17 @@ test("a long beat sheet runs onto more pages, with margins on each", async ({ ap
   expect(await printToPdf(page, "test-results/beat-sheet-long.pdf")).toBeGreaterThan(1);
 });
 
+test("a long web address in a card breaks where its line ends: the sheet's no wider than the page, so nothing's cut off", async ({ app: page }) => {
+  await page.locator('[data-card-id="c2"]').dblclick();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(`\nhttps://example.com/${"map".repeat(80)}`);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await page.emulateMedia({ media: "print" });
+  const [page1, sheet] = await page.evaluate(() => [".print-beats", ".beats"].map((s) => document.querySelector(s)!.getBoundingClientRect()));
+  expect(sheet.right).toBeLessThan(page1.right);
+});
+
 test("the app itself never prints, and the printed copy is removed afterwards", async ({ app: page }) => {
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });

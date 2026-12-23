@@ -335,7 +335,9 @@ dialogue under it. Nothing above whatever starts a page.
   pasted into a script, this project's or another's. Other programs get
   plain text, set out as it reads on the page. Plain text from elsewhere:
   one line goes in as it is; several become lines of the element the caret
-  is in (blank lines dropped).
+  is in (blank lines dropped), those ended with a soft return in Pages,
+  Keynote or PowerPoint too. What can't be seen in it, such as a web page's
+  marks for where a word may be split, is left out.
 - A whole line, selected with a triple-click or Shift+↓ from its start,
   goes with its line break: Ctrl+X then Ctrl+V at the start of another line
   moves it above that line, and Delete takes it out altogether. Typing over
@@ -843,7 +845,8 @@ For the **cards**:
   the title, date and scene count, then each divider with its numbered
   scenes: colour dot, then the card's text, line by line. Only the timeline
   prints, not the scratch area. 12 scenes fit easily on one page; a long
-  story runs on, with margins on every page.
+  story runs on, with margins on every page, and a divider goes over with
+  the scene after it.
 - With no scenes in the timeline it says there's nothing to print.
 
 For the **script**, the drafts menu (‹ Draft 2 ▾ ›) has, for the draft

@@ -30,7 +30,7 @@ import { clampPos, comparePos, readScript, type Pos, type Script, type ScriptLin
 import { FIRST_DRAFT, draftNumberName, firstDraft } from "./drafts";
 import { wholeElement } from "./anchors";
 import { readBody } from "./blocks";
-import { isNumber, isObject, list, str } from "./read";
+import { isNumber, isObject, list, newlines, str } from "./read";
 import { APP_NAME } from "./appName";
 import { ONE_GROUP, readGroups, type Groups } from "./tabs";
 
@@ -250,7 +250,7 @@ const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`
 /** A title page as saved, forgivingly: whatever isn't text is left empty. */
 function readTitlePage(data: unknown): TitlePage {
   const t = emptyTitlePage();
-  if (isObject(data)) for (const k of TITLE_PAGE_FIELDS) t[k] = str(data[k]).replace(/\r\n?/g, "\n");
+  if (isObject(data)) for (const k of TITLE_PAGE_FIELDS) t[k] = newlines(str(data[k]));
   return t;
 }
 
@@ -290,7 +290,7 @@ function readNotes(data: unknown, lines: Script): Note[] {
       id: uniqueId(n.id, seen, `n${i + 1}`),
       element: n.element === true,
       ...readRange(n, lines),
-      quote: str(n.quote).replace(/\r\n?/g, "\n"),
+      quote: newlines(str(n.quote)),
       body: readBody(n.body),
     };
     return wholeElement(note, lines);
@@ -313,7 +313,7 @@ function readComments(data: unknown, lines: Script, notes: readonly Note[]): Com
       at: str(c.at),
       note,
       ...(typeof c.note === "string" && note === null ? { from: range.from, to: range.from } : range),
-      quote: str(c.quote).replace(/\r\n?/g, "\n"),
+      quote: newlines(str(c.quote)),
       body: readBody(c.body),
       status,
       replies: readReplies(c.replies),

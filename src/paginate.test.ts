@@ -47,6 +47,17 @@ describe("wrap", () => {
     expect(rows("a well-(known)", 8)).toEqual(["a well-", "(known)"]);
   });
 
+  it("knows other languages' marks, and hyphens of their own", () => {
+    expect(rows("il dit «oui…» et", 11)).toEqual(["il dit", "«oui…» et"]);
+    expect(rows("sort—«Quoi?»", 8)).toEqual(["sort", "—«Quoi?»"]);
+    expect(rows("¡No!¿Por qué?", 7)).toEqual(["¡No!", "¿Por", "qué?"]);
+    expect(rows("er sagte„ja“", 10)).toEqual(["er", "sagte„ja“"]);
+    expect(rows("épuisé/énervé", 8)).toEqual(["épuisé/", "énervé"]);
+    expect(rows("well\u2010known", 6)).toEqual(["well\u2010", "known"]);
+    expect(rows("a well\u2011known", 7)).toEqual(["a", "well\u2011kn", "own"]); // one that's there not to break
+    expect(rows("it's –12 out", 9)).toEqual(["it's –12", "out"]);
+  });
+
   it("gives Chinese, Japanese and Korean the room they take, and breaks between their characters", () => {
     expect(rows("雨".repeat(40), 60)).toEqual(["雨".repeat(36), "雨".repeat(4)]);
     expect(rows("비가 온다", 7)).toEqual(["비가 온", "다"]);

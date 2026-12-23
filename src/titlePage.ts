@@ -3,6 +3,7 @@
 // bottom on either side. See SCOPE.md, "Title page".
 
 import { DEFAULT_CREDIT, type TitlePage } from "./model";
+import { newlines } from "./read";
 import { PAGE } from "./script";
 
 /** The page row (of 66, six to the inch) the title is on: a third of the way down. */
@@ -10,8 +11,7 @@ export const TITLE_ROW = 22;
 
 /** A field's lines, without blank ones at the start or end. */
 export function fieldLines(text: string): string[] {
-  const lines = text
-    .replace(/\r\n?/g, "\n")
+  const lines = newlines(text)
     .split("\n")
     .map((l) => l.replace(/\t/g, "    ").trimEnd());
   while (lines.length && !lines[0].trim()) lines.shift();

@@ -25,7 +25,10 @@
 .beats { width: calc(100% - 1.5in); margin: 0 0.75in; border-collapse: collapse; }
 .beats .page-gap { height: 0.6in; padding: 0; }
 .beats td { padding: 0; vertical-align: top; }
+/* A long web address, say, breaks where its line ends: it would make the table wider than the page, and so cut off every card's text. */
+.beats :is(h1, .beat-text), .beats-divider td { overflow-wrap: anywhere; }
 .beats tr { break-inside: avoid; }
+.beats-divider { break-after: avoid; } /* it goes over with its first scene */
 .beats-title h1 { margin: 0; font-size: 18pt; }
 .beats-title p { margin: 2pt 0 8pt; color: #555; font-size: 9.5pt; }
 .beats-divider td { padding: 11pt 0 3pt; font-size: 9pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid #999; }
