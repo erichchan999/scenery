@@ -55,8 +55,7 @@ test("New project pressed twice in a hurry makes one project", async ({ served: 
     b.click();
     b.click();
   });
-  await expect(page.locator(".board-title-input")).toBeFocused();
-  await page.keyboard.press("Enter");
+  await expect(page.locator(".board-title")).toHaveText("Untitled");
   await toStart(page);
   await expect(tile(page)).toHaveCount(1);
 });
@@ -65,16 +64,16 @@ test("a double click opens a project in the list, or makes a new one, as a click
   await openSampleBoard(page);
   const cards = page.locator(".card");
   const all = await cards.count();
-  const title = page.locator(".board-title-input");
+  const title = page.locator(".board-title");
   await toStart(page);
   await twice(page, tile(page).getByRole("button").first(), () => expect(cards).toHaveCount(all));
   await expect(cards).toHaveCount(all);
   await expect(cards.locator("textarea")).toHaveCount(0);
 
   await toStart(page);
-  await twice(page, button(page, "New project"), () => expect(title).toBeFocused());
+  await twice(page, button(page, "New project"), () => expect(title).toHaveText("Untitled"));
   await expect(cards).toHaveCount(0);
-  await expect(title).toBeFocused();
+  await expect(title).toHaveText("Untitled");
 });
 
 test("a project's tile has its cards, a new row from each divider, and the first lines of its script", async ({ served: page }) => {
@@ -222,6 +221,32 @@ test("what slides into place has no filter, and the hills none of them cut short
   await button(page, "New project").click();
   await toStart(page);
   await check([[1440, 900], [390, 844], [3840, 1000]]);
+});
+
+test("from day to night and back the scenery changes as one, no piece of it by itself, or it flickers", async ({ served: page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const changes = await page.evaluate(() => {
+    const scenery = document.querySelector(".scenery")!;
+    const toggle = document.querySelector<HTMLElement>(".theme-toggle")!;
+    return ["night", "day"].map(() => {
+      for (const a of document.getAnimations()) a.finish();
+      toggle.click();
+      const changing = (of: Element) =>
+        of.getAnimations({ subtree: true }).flatMap((a) => (a instanceof CSSTransition ? [{ what: (a.effect as KeyframeEffect).target!, property: a.transitionProperty }] : []));
+      const all = changing(scenery);
+      return {
+        paint: all.filter((c) => c.what === scenery).map((c) => c.property),
+        pieces: all.filter((c) => c.what !== scenery).map((c) => `${c.what.localName} ${c.property}`),
+        knob: changing(toggle.querySelector(".theme-knob")!).map((c) => c.property),
+      };
+    });
+  });
+  for (const { paint, pieces, knob } of changes) {
+    expect(paint).toEqual(expect.arrayContaining(["--sky-top", "--sky-low", "--hill-1", "--hill-4", "--sun-down", "--moon-down", "--stars-out"]));
+    expect(paint.filter((p) => !p.startsWith("--"))).toEqual([]);
+    expect(pieces).toEqual(["h1 color"]); // the name's in front of a sky that's nearly its colour half way: it changes quickly, then
+    expect(knob).toContain("background-color");
+  }
 });
 
 test("by day the sun is up over the hills, by night the moon", async ({ served: page }) => {

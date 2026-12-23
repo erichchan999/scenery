@@ -5,7 +5,8 @@
 .start { position: relative; height: 100%; overflow: hidden auto; outline: none; background: var(--chrome); transition: background-color var(--turn); --dusk: 800ms; --turn: 240ms; }
 .start-boards h2, .start-boards .start-where, .start-board-name, .start-board-file, .start-board-when, .start-board-tag, .preview-script { transition: color var(--turn), background-color var(--turn); }
 .start-corner { position: absolute; top: 14px; right: 16px; z-index: 1; }
-.start-corner .theme-knob { background: var(--sky-button); }
+/* Its own colour changes as the sun's and moon's on it do, or it'd flash white under a white moon. */
+.start-corner .theme-knob { background: var(--sky-button); transition: transform var(--smooth) var(--ease), background-color var(--smooth); }
 /* From dark lettering to light, or back, as the sky behind it is half way there. */
 .start h1, .start-lede { margin: 0; transition: color calc(var(--dusk) / 6) linear calc(var(--dusk) / 4); }
 .start h1 { color: var(--on-sky); font-weight: 700; line-height: 1; }
@@ -19,9 +20,8 @@
    there's always more of it to see, so it fills any window without being
    stretched. Each piece is a flat standing in front of the last, its shade
    falling on that one. */
-.scenery { position: absolute; inset: 0; overflow: hidden; background: var(--sky-top); transition: background-color var(--dusk); }
+.scenery { position: absolute; inset: 0; overflow: hidden; background: var(--sky-top); }
 .scenery svg { position: absolute; top: var(--horizon); left: calc(50% + var(--aside, 0px)); width: 1em; height: 1em; overflow: visible; pointer-events: none; }
-.scenery path, .scenery circle { transition: fill var(--dusk); }
 .band:nth-child(1) { fill: color-mix(in oklab, var(--sky-top), var(--sky-mid)); }
 .band:nth-child(2) { fill: var(--sky-mid); }
 .band:nth-child(3) { fill: color-mix(in oklab, var(--sky-mid), var(--sky-low)); }
@@ -35,8 +35,8 @@
 .flat path { fill: var(--paint); }
 /* Its shade is some lines round it, each wider than the last, a little up from it; faint, but only once they're
    together: each on its own that faint, it'd be off in colour. */
-.cast { opacity: var(--hill-shade-depth); transform: translateY(-3px); transition: opacity var(--dusk); }
-.cast path { fill: none; stroke: var(--hill-shade); stroke-opacity: 0.092; stroke-linejoin: round; transition: stroke var(--dusk); }
+.cast { opacity: var(--hill-shade-depth); transform: translateY(-3px); }
+.cast path { fill: none; stroke: var(--hill-shade); stroke-opacity: 0.092; stroke-linejoin: round; }
 .flat .edge { fill: color-mix(in oklab, var(--paint) 68%, var(--edge-light)); transform: translate(1.1px, -0.7px); }
 .flat .shade { fill: color-mix(in oklab, var(--paint) 80%, var(--next)); }
 .flat .road { fill: color-mix(in oklab, var(--paint) 70%, var(--hill-1)); }
@@ -47,17 +47,63 @@
 .flat .pane { fill: var(--hill-3); }
 
 /* The sun by day, the moon and stars by night. The one that isn't up is down behind the hills. */
-.scenery .sun, .scenery .moon { --down: calc(6.6 * var(--lift, 1em)); transition: translate 420ms cubic-bezier(0.5, 0, 0.9, 0.5); }
-.scenery .sun { transform: translate(var(--sun-at)); }
-.scenery .moon { transform: translate(var(--moon-at)); }
+.scenery .sun, .scenery .moon { --down: calc(6.6 * var(--lift, 1em)); }
+.scenery .sun { transform: translate(var(--sun-at)); translate: 0 calc(var(--sun-down) * var(--down)); }
+.scenery .moon { transform: translate(var(--moon-at)); translate: 0 calc(var(--moon-down) * var(--down)); }
 .scenery circle { fill: var(--sun); }
 .scenery .halo { fill: var(--sun-glow); }
 .craters { fill: color-mix(in oklab, var(--sun) 86%, var(--sky-low)); }
-.stars { opacity: 0; transition: opacity calc(var(--dusk) / 2); }
-.scenery .stars circle { fill: var(--on-sky); }
-[data-theme="dark"] .scenery .sun, [data-theme="light"] .scenery .moon { translate: 0 var(--down); }
-[data-theme="light"] .scenery .sun, [data-theme="dark"] .scenery .moon { transition: translate 560ms var(--ease) 240ms; }
-[data-theme="dark"] .stars { opacity: 0.9; transition-delay: calc(var(--dusk) / 2); }
+.stars { opacity: var(--stars-out); }
+.scenery .stars circle { fill: var(--star); }
+
+/* From day to night, or back, it's the paint that changes, here on the scenery, and not each piece painted with it: so
+   every frame is drawn from one set of colours. A piece with a transition of its own flickers: the browser runs some
+   (a background, a fade, a move) apart from the rest, a frame or more ahead, and gives all that's over them layers as
+   big as the window, more than it has room for in a big one. */
+@property --sky-top { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-mid { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-low { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sun { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sun-glow { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --star { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hill-1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hill-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hill-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hill-4 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hill-shade { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hill-shade-depth { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --edge-light { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --house { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --window { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --stars-out { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sun-down { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --moon-down { syntax: "<number>"; inherits: true; initial-value: 0; }
+.scenery {
+  --star: var(--on-sky);
+  --stars-out: 0;
+  --sun-down: 0;
+  --moon-down: 1;
+  --sets: 420ms cubic-bezier(0.5, 0, 0.9, 0.5);
+  --rises: 560ms var(--ease) 240ms;
+  --sun-goes: var(--rises);
+  --moon-goes: var(--sets);
+  --stars-go: calc(var(--dusk) / 2);
+  transition:
+    --sky-top var(--dusk), --sky-mid var(--dusk), --sky-low var(--dusk),
+    --sun var(--dusk), --sun-glow var(--dusk), --star var(--dusk),
+    --hill-1 var(--dusk), --hill-2 var(--dusk), --hill-3 var(--dusk), --hill-4 var(--dusk),
+    --hill-shade var(--dusk), --hill-shade-depth var(--dusk), --edge-light var(--dusk),
+    --house var(--dusk), --window var(--dusk),
+    --sun-down var(--sun-goes), --moon-down var(--moon-goes), --stars-out var(--stars-go);
+}
+[data-theme="dark"] .scenery {
+  --stars-out: 0.9;
+  --sun-down: 1;
+  --moon-down: 0;
+  --sun-goes: var(--sets);
+  --moon-goes: var(--rises);
+  --stars-go: calc(var(--dusk) / 2) calc(var(--dusk) / 2);
+}
 
 /* As the page opens the flats slide into place, the furthest first; the sun comes up last. All of it from under the
    window's foot, whatever shape the window is: --lift is what it goes up by, where that isn't the scene's own size,

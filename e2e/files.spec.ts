@@ -15,12 +15,17 @@ const kept = (page: Page) => expect(status(page)).toHaveAttribute("data-kept", "
 const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });
 const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
 const titleInput = (page: Page) => page.getByRole("textbox", { name: "Project title" });
+/** Click the project's title, and type another in its place; not finished with Enter yet. */
+async function retitle(page: Page, title: string) {
+  await page.locator(".board-title").click();
+  await expect(titleInput(page)).toBeFocused();
+  await page.keyboard.type(title);
+}
 
 /** New project, titled, on its cards; no file yet. */
 async function untitledBoard(page: Page, title: string) {
   await page.getByRole("button", { name: "New project" }).click();
-  await expect(titleInput(page)).toBeFocused();
-  await page.keyboard.type(title);
+  await retitle(page, title);
   await page.keyboard.press("Enter");
   await expect(page.locator(".board-title")).toHaveText(title);
   await page.getByRole("tab", { name: "Cards" }).click();
@@ -83,14 +88,14 @@ test("on the page opened from disk: just the name, New project and Open project"
 
 test("New project starts Untitled with no file; Ctrl+S asks where to save it, then every change saves itself", async ({ served: page }) => {
   await page.getByRole("button", { name: "New project" }).click();
-  await expect(titleInput(page)).toHaveValue("Untitled");
-  await expect(titleInput(page)).toBeFocused();
+  await expect(page.locator(".board-title")).toHaveText("Untitled");
+  await expect(titleInput(page)).toHaveCount(0); // it isn't being renamed until it's clicked
   await expect(status(page)).toHaveText("No file yet");
   await expect(unsavedDot(page)).toHaveCount(0);
   await expect(autoSave(page)).toHaveAttribute("aria-disabled", "true");
   expect((await getControls(page)).suggested).toBeUndefined(); // no Save dialog yet
 
-  await page.keyboard.type("Heist");
+  await retitle(page, "Heist");
   await page.keyboard.press("Enter");
   await page.getByRole("tab", { name: "Cards" }).click();
   await addScene(page, "INT. BANK - DAY");
@@ -117,8 +122,7 @@ test("New project starts Untitled with no file; Ctrl+S asks where to save it, th
 
 test("Ctrl+S straight after typing a new board's title uses that title", async ({ served: page }) => {
   await page.getByRole("button", { name: "New project" }).click();
-  await expect(titleInput(page)).toBeFocused();
-  await page.keyboard.type("Heist");
+  await retitle(page, "Heist");
   await controls(page, { save: "Heist.scenery" });
   await page.keyboard.press("Control+s");
   await saved(page, "Heist.scenery");

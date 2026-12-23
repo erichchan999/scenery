@@ -854,7 +854,7 @@ export async function openCopy(f: File) {
 /** A new board being made: a second click meanwhile (a double-click's) doesn't make another. */
 let making = false;
 
-/** Start a new board, "Untitled" (or "Untitled 2"...), kept here, with its title ready to retype. It gets a file when you first save it. */
+/** Start a new board, "Untitled" (or "Untitled 2"...), kept here. It gets a file when you first save it. */
 export async function newBoard() {
   if (making) return;
   making = true;
@@ -880,7 +880,6 @@ async function makeBoard() {
     return;
   }
   if (!(await adopt(open, k, b, view))) return;
-  titleEditing.value = true;
   void askToKeepStorage();
 }
 

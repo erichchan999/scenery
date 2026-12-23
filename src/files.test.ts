@@ -182,12 +182,12 @@ afterEach(() => {
 });
 
 describe("new board", () => {
-  it("starts Untitled, kept in the browser, with its title ready to retype and no file yet", async () => {
+  it("starts Untitled, kept in the browser, with no file yet, its title not being retyped", async () => {
     await newBoard();
     expect(screen.value).toBe("board");
     expect(board.value).toMatchObject({ title: "Untitled", cards: {}, timeline: [], scratch: {}, people: {}, deleted: [] });
     expect(board.value.drafts).toMatchObject([{ id: "d1", name: "Draft 1", script: [{ type: "scene", text: "" }], comments: [] }]);
-    expect(titleEditing.value).toBe(true);
+    expect(titleEditing.value).toBe(false);
     expect(fileName.value).toBeNull();
     expect(saveState.value).toBe("saved"); // nothing in it to save yet
     expect(await listKept()).toMatchObject([{ title: "Untitled", hasFile: false }]);

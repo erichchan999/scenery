@@ -64,9 +64,9 @@ test("double-clicked, a menu's item is chosen, and nothing's done to what was un
     await expect(cards).toHaveCount(all);
     await expect(cards.locator("textarea")).toHaveCount(0);
   }
-  // A new project's title stays ready to retype.
-  const title = page.locator(".board-title-input");
+  // Nor to a new project.
   await page.getByRole("button", { name: "File", exact: true }).click();
-  await twice(page, page.getByRole("menuitem", { name: "New project" }), () => expect(title).toBeFocused());
-  await expect(title).toBeFocused();
+  await twice(page, page.getByRole("menuitem", { name: "New project" }), () => expect(page.locator(".board-title")).toHaveText("Untitled"));
+  await expect(page.locator(".board-title")).toHaveText("Untitled");
+  await expect(cards).toHaveCount(0);
 });

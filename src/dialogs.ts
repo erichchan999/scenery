@@ -67,7 +67,7 @@ export const dialogOpen = () =>
   pictureOpen.value !== null ||
   question.value !== null;
 
-/** The board's title is being retyped in the top bar (after a click on it, or straight after New board). */
+/** The board's title is being retyped in the top bar (after a click on it). */
 export const titleEditing = signal(false);
 
 /** Rename the board to what's typed in its title field, if that's open. */

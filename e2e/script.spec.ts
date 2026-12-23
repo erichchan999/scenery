@@ -73,8 +73,7 @@ test.describe("the tabs", () => {
 
     await page.getByRole("button", { name: "File" }).click();
     await page.getByRole("menuitem", { name: "New project" }).click();
-    await expect(page.locator(".board-title-input")).toBeFocused(); // the new project's open
-    await page.keyboard.press("Enter"); // keep the name it's given
+    await expect(page.locator(".board-title")).toHaveText("Untitled"); // the new project's open
     await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
     expect(await lines(page)).toEqual([["scene", ""]]);
     await expect(page.locator(".script-text .ln.empty")).toHaveAttribute("data-name", "Scene");

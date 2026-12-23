@@ -1691,7 +1691,7 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     // Left open, it isn't there in the next project.
     await page.getByRole("button", { name: "File", exact: true }).click();
     await page.getByRole("menuitem", { name: "New project" }).click();
-    await expect(page.locator(".board-title-input")).toBeFocused();
+    await expect(page.locator(".board-title")).toHaveText("Untitled");
     await expect(editor(page)).toBeVisible();
     await expect(find).toHaveCount(0);
   });

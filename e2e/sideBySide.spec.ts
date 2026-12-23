@@ -398,8 +398,7 @@ test("how the tabs are arranged is saved with the project, and kept for new ones
   await page.getByRole("button", { name: "File" }).click();
   // A new project: as the last one opened was left (not as it was before that, joined by Ctrl+\).
   await page.getByRole("menuitem", { name: "New project" }).click();
-  await expect(page.locator(".board-title-input")).toBeFocused();
-  await page.keyboard.press("Enter"); // keep the name it's given
+  await expect(page.locator(".board-title")).toHaveText("Untitled");
   await expect(page.locator(".file-status")).toHaveText(savesToFiles(page) ? "No file yet" : "In this browser");
   expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
 });
@@ -411,7 +410,6 @@ servedTest("a new project has the script first, and shows it alone, whatever thi
   });
   await page.reload();
   await page.getByRole("button", { name: "New project" }).click();
-  await page.keyboard.press("Enter"); // keep the name it's given
   await expect.poll(() => bars(page)).toEqual([["Script", "Cards"]]);
   await expect(tab(page, "Script")).toHaveAttribute("aria-selected", "true");
   await expect(editor(page)).toBeVisible();

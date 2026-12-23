@@ -719,9 +719,9 @@ marks the app's own choice.
   the two buttons under that.
 - The website and the page opened from disk are different addresses to the
   browser, so each has its own list of projects.
-- **New project** starts "Untitled" (or "Untitled 2"...) straight away, with
-  its title ready to retype; no dialog. It has no file until you first save
-  it.
+- **New project** starts "Untitled" (or "Untitled 2"...) straight away; no
+  dialog, and its title is left alone until you click it to rename it. It has
+  no file until you first save it.
 - The top bar shows the project's file name (**No file yet** before it has
   one) and an **Auto save** switch. A dot after the name means there are
   changes the file doesn't have that won't get there by themselves (no file
