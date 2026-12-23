@@ -722,10 +722,22 @@ export class ScriptEditor {
     }
   };
 
+  /**
+   * The keyboard's on something else (a dialog, say), so this isn't for the
+   * script, and goes no further: Safari types where the caret was last, and
+   * Firefox cuts and pastes there, whatever has the keyboard.
+   */
+  private elsewhere(e: Event): boolean {
+    if (document.activeElement === this.root) return false;
+    e.preventDefault();
+    return true;
+  }
+
   private onBeforeInput = (e: InputEvent) => {
     const t = e.inputType;
     // An input method's: they can't be stopped, and mustn't be. (Safari puts in what's been composed with one of its own, insertFromComposition.)
     if (t.endsWith("Composition") || t.endsWith("CompositionText")) return;
+    if (this.elsewhere(e)) return;
     const sel = this.selection();
     this.before = sel;
     if (t === "formatBold" || t === "formatItalic" || t === "formatUnderline") {
@@ -939,6 +951,7 @@ export class ScriptEditor {
   private onCopy = (e: ClipboardEvent) => void this.copy(e);
 
   private onCut = (e: ClipboardEvent) => {
+    if (this.elsewhere(e)) return;
     if (this.locked) {
       e.preventDefault();
       return this.owner.refused?.();
@@ -950,6 +963,7 @@ export class ScriptEditor {
   };
 
   private onPaste = (e: ClipboardEvent) => {
+    if (this.elsewhere(e)) return;
     e.preventDefault();
     if (this.locked) return this.owner.refused?.();
     const sel = this.selection();

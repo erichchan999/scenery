@@ -64,7 +64,8 @@ test("the board's title stands out from the buttons beside it", async ({ app: pa
 test("the title's box grows with what's typed in it, so all of it shows, up to a limit that leaves room for the rest", async ({ app: page }) => {
   await page.locator(".board-title").click();
   const input = page.locator(".board-title-input");
-  const sizes = () => input.evaluate((e: HTMLInputElement) => ({ shown: e.clientWidth, needed: e.scrollWidth }));
+  // (Whole pixels, and WebKit rounds one up and the other down.)
+  const sizes = () => input.evaluate((e: HTMLInputElement) => ({ shown: e.clientWidth + 1, needed: e.scrollWidth }));
   await page.keyboard.type("Heist");
   const short = await sizes();
   expect(short.needed).toBeLessThanOrEqual(short.shown);
@@ -73,7 +74,7 @@ test("the title's box grows with what's typed in it, so all of it shows, up to a
   expect(long.shown).toBeGreaterThan(short.shown);
   expect(long.needed).toBeLessThanOrEqual(long.shown);
   await page.keyboard.type(", and then some more of it than anyone would ever call a film");
-  expect((await sizes()).shown).toBeLessThanOrEqual(360);
+  expect((await sizes()).shown).toBeLessThanOrEqual(361);
   await page.keyboard.press("Escape");
 });
 
@@ -85,7 +86,8 @@ test("scratch area shows its loose cards", async ({ app: page }) => {
   const stored: Record<string, [number, number]> = { s1: [40, 40], s2: [300, 70], s3: [580, 30], s4: [130, 240], s5: [430, 260] };
   for (const [id, [x, y]] of Object.entries(stored)) {
     const b = await box(page, `[data-card-id="${id}"]`);
-    expect([b.x - vp.x, b.y - vp.y], id).toEqual([24 + x, 44 + y]);
+    expect(b.x - vp.x, id).toBeCloseTo(24 + x, 2);
+    expect(b.y - vp.y, id).toBeCloseTo(44 + y, 2);
   }
 });
 
@@ -266,7 +268,8 @@ test("the scratch area's dots go with its cards, thinning out as it's zoomed out
 
 test("Ctrl+0 and Fit bring every scratch card into view", async ({ app: page }) => {
   const spot = await emptyScratchSpot(page);
-  await middleDrag(page, spot, -1100, -600, 4);
+  // (Not out of the window: Firefox says something else of where the pointer is then.)
+  await middleDrag(page, spot, -1100, 200, 4);
 
   const allInside = async () => {
     const vp = await box(page, ".viewport");
@@ -279,7 +282,8 @@ test("Ctrl+0 and Fit bring every scratch card into view", async ({ app: page }) 
   await page.keyboard.press("Control+0");
   expect(await allInside()).toBe(true);
 
-  await middleDrag(page, spot, 900, 0, 3);
+  await middleDrag(page, { x: spot.x - 900, y: spot.y }, 900, 0, 3);
+  expect(await allInside()).toBe(false);
   await page.locator(".scratch").getByRole("button", { name: "Fit" }).click();
   expect(await allInside()).toBe(true);
 });

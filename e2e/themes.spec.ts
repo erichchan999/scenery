@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, cutFirstLines } from "./fixtures";
-import { SERVED, test as servedTest } from "./fakeFiles";
+import { SERVED, savesToFiles, test as servedTest } from "./fakeFiles";
 
 const html = (page: Page) => page.locator("html");
 const darkMode = (page: Page) => page.getByRole("switch", { name: "Dark mode" });
@@ -50,7 +50,7 @@ test("in one of Windows' contrast themes, what's on is in the theme's own colour
   const [on, off] = ['.tabbar [aria-selected="true"]', '.tabbar [aria-selected="false"]'];
   await expect.poll(() => background(on)).toBe(chosen);
   expect(await background(off)).not.toBe(chosen);
-  expect(await background('.autosave[aria-checked="true"] .switch')).toBe(chosen);
+  if (savesToFiles(page)) expect(await background('.autosave[aria-checked="true"] .switch')).toBe(chosen);
   expect(await background(".theme-knob")).toBe(chosen);
   await page.locator(".file-menu-button").focus();
   await page.keyboard.press("ArrowDown"); // opens it, on its first item

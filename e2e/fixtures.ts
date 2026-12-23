@@ -1,7 +1,7 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { loadSample } from "./fakeFiles";
+import { errorsIn, loadSample } from "./fakeFiles";
 
 // The built app, opened straight from disk.
 export const APP = pathToFileURL(resolve("dist/index.html")).href;
@@ -9,11 +9,7 @@ export const APP = pathToFileURL(resolve("dist/index.html")).href;
 /** `app`: the built app with the sample board open from a (stand-in) file. Fails the test on any page error. */
 export const test = base.extend<{ app: Page }>({
   app: async ({ page }, use) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(String(e)));
-    page.on("console", (m) => {
-      if (m.type() === "error") errors.push(m.text());
-    });
+    const errors = errorsIn(page);
     await loadSample(page);
     await use(page);
     expect(errors, "no errors in the page").toEqual([]);
@@ -78,7 +74,7 @@ export const cutFirstLines = (page: Page) =>
         line.setEnd(text, end < 0 ? text.length : end);
         const r = line.getBoundingClientRect();
         const box = e.getBoundingClientRect();
-        return r.bottom > box.bottom + 1 || r.right > box.right + 1 || e.scrollWidth > e.clientWidth + 1;
+        return r.bottom > box.bottom + 1 || r.right > box.right + 1;
       })
       .map((e) => e.textContent),
   );

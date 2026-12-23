@@ -3,7 +3,7 @@
 
 import { test as base, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
-import { test, SERVED, install, openSampleBoard } from "./fakeFiles";
+import { test, SERVED, browserOf, openSampleBoard, prepare } from "./fakeFiles";
 import { APP } from "./fixtures";
 
 test("Chrome can install it as an app: a valid manifest, with every icon", async ({ served: page }) => {
@@ -19,6 +19,7 @@ test("Chrome can install it as an app: a valid manifest, with every icon", async
     }, icon.src);
     expect(size, icon.src).toBe(icon.sizes);
   }
+  if (browserOf(page) !== "chromium") return;
   // Chrome's own verdict. (Test browsers are private windows, which can't install anything.)
   const cdp = await page.context().newCDPSession(page);
   const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
@@ -26,13 +27,14 @@ test("Chrome can install it as an app: a valid manifest, with every icon", async
 });
 
 base("once visited, it opens and works with no network", async ({ page, context }) => {
+  base.skip(browserOf(page) === "firefox", "Firefox's offline worker can still reach the network in a test.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
-    // The deliberate probe below fails, and Chrome logs that.
-    if (m.type() === "error" && !m.location().url.endsWith("/not-there.txt")) errors.push(m.text());
+    // The deliberate probe below fails, and Chrome logs that. So does WebKit, not saying which it was.
+    if (m.type() === "error" && !m.location().url.endsWith("/not-there.txt") && !m.text().includes("Response served by service worker is an error")) errors.push(m.text());
   });
-  await page.addInitScript(install);
+  await prepare(page);
   await page.goto(SERVED);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);

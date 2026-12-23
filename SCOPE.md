@@ -381,6 +381,10 @@ dialogue under it. Nothing above whatever starts a page.
   a dash or an ellipsis inside a word ("it--|that", "wall|—|and"), or
   between Chinese, Japanese or Korean characters, each as wide as it's
   tall. A closing quote or a full stop stays with the word before it.
+  Firefox ends a few lines elsewhere than Chrome and Safari do (after a
+  slash, "INT./|EXT.", and never inside a phone number), so its pages are
+  laid out, and print, that way: now and then a page there ends a line
+  sooner or later.
 - Pages break the way screenwriting programs break them:
   - a scene or shot never ends a page: it goes over with what follows;
   - action that doesn't fit breaks at the end of a sentence, leaving at
@@ -1198,9 +1202,11 @@ itself rather than the page:
 - Ctrl+Alt+M and Ctrl+Alt+N reach the app, not the browser or Windows; on a
   keyboard with AltGr (which Windows treats as Ctrl+Alt), AltGr letters
   still type as usual in the script.
-- The marks of comments and notes on the text, in Firefox and Safari (where
-  the browser can't mark text this way, comments and notes still work,
-  unmarked).
+- How the marks of comments and notes look on the text, in Firefox and
+  Safari (where an older one can't mark text this way, comments and notes
+  still work, unmarked).
+- Copying and pasting in Safari, cards and script: the tests can't there, and
+  in Firefox can't check that script keeps its elements.
 - A Spotify song in a note or comment, with a real Spotify account: it
   plays in the card (the tests stand in for Spotify's player), signed in or
   not, and the website's `Content-Security-Policy` lets its frame load.
@@ -1222,17 +1228,18 @@ itself rather than the page:
 - On the real website: Install works and the app opens offline.
 - The start screen opening on an iPhone: the hills slide up whole, with no
   dark square in the middle. (Safari draws what moves its own way, which the
-  tests, in Chrome, can only guard against.)
+  tests can only guard against, in Chrome.)
 - Middle-drag with your mouse moves the scratch area, without Windows'
   middle-click scrolling taking over.
-- In Firefox (the tests run in Chrome with its file access taken away, not
-  in Firefox itself): New project, Open project…, Ctrl+S downloading a copy,
+- In Firefox itself (the tests run in a test build of it, with no window):
+  New project, Open project…, Ctrl+S downloading a copy,
   opening it from the list after closing Firefox; the shortcuts above, and
   Ctrl+Shift+S (Firefox's own screenshot key; it downloads a copy too);
   Ctrl+wheel zooms the scratch area, not the page; the beat sheet and the
   script without Firefox's own headers and footers; writing in the script
   (Firefox edits text a little differently); exports downloading; one
   prompt about keeping data, on the first New project.
-- In Safari, the same. Safari clears a website's stored data after seven
+- In Safari, the same (the tests run in WebKit, what it's made on, on
+  Windows). Safari clears a website's stored data after seven
   days of using Safari without visiting it; adding Scenery to the Dock (File →
   Add to Dock) exempts it.

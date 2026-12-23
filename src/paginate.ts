@@ -51,15 +51,36 @@ const AFTER_AMOUNT = /[%¢°′″]/;
 const isDigit = (c: string) => c >= "0" && c <= "9";
 const isLatin = (c: string | undefined) => c !== undefined && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || isDigit(c));
 
+/** Firefox, by a setting only it has. */
+const FIREFOX = typeof CSS !== "undefined" && CSS.supports("-moz-appearance", "none");
+
 /**
- * Whether a row can end before character `j` of a text, as Chrome has it:
+ * Whether a row can end between two characters of ASCII in Firefox, which goes
+ * by Unicode's rules there too: after a slash, "!", "?" or "|" ("INT./|EXT."),
+ * and a hyphen, but not between two or before a number ("wait--|what",
+ * "|555-0123").
+ */
+function endsInFirefox(a: string, b: string): boolean {
+  if (/[-!"'),./:;?\]|}]/.test(b)) return false;
+  const opens = /[([{]/.test(b);
+  const amount = /[$%+\\]/.test(b);
+  if (/[!?|]/.test(a)) return true;
+  if (/[-/]/.test(a)) return !isDigit(b);
+  if (/[,.:;]/.test(a)) return opens || amount;
+  if (/[)\]]/.test(a)) return opens;
+  if (/[$%+\\]/.test(a)) return amount;
+  return a === "}" && !amount;
+}
+
+/**
+ * Whether a row can end before character `j` of a text, as the browser has it:
  * after spaces; either side of an em dash, and after any other dash, an
  * ellipsis or a question mark ("it--|that", "10-|12", "word|—|word"); before
  * a bracket straight after a mark; and either side of a wide character. Not
  * between a mark and what it stays with ("wait—”"), nor after a dash with a
  * space before it (but a hyphen starting a word: "-|like"). It goes by
  * Unicode's rules (its report 14), and between two characters of ASCII by
- * rules of Chrome's own.
+ * Chrome's own, which Safari shares and Firefox doesn't.
  */
 function endsBefore(text: string, j: number): boolean {
   const a = text[j - 1];
@@ -67,6 +88,7 @@ function endsBefore(text: string, j: number): boolean {
   if (a === " " || b === " ") return b !== " ";
   if (isLatin(a) && isLatin(b)) return false;
   if (a <= "~" && b <= "~") {
+    if (FIREFOX) return endsInFirefox(a, b);
     if (a === "-") return isDigit(b) ? isLatin(text[j - 2]) : !/[!$),./:;?\]}]/.test(b);
     if (a === "?") return !/[!"'),./:;?\]}]/.test(b);
     return /[(<[{]/.test(b) && /[!"#%&)*+,.:;=>\\\]|}~]/.test(a);
@@ -81,7 +103,7 @@ function endsBefore(text: string, j: number): boolean {
   if (/[—…!?/}]/.test(a)) return true;
   if (WIDE.test(a) || WIDE.test(b)) return !BEFORE_AMOUNT.test(a) && !AFTER_AMOUNT.test(b);
   const starts = OPENING.test(b) || BEFORE_AMOUNT.test(b) || AFTER_AMOUNT.test(b);
-  if (DASH.test(a)) return starts || isDigit(b) || (j > 1 && text[j - 2] !== " ");
+  if (DASH.test(a)) return starts || isDigit(b) || FIREFOX || (j > 1 && text[j - 2] !== " ");
   return starts && (/[),.:;\]]/.test(a) || BEFORE_AMOUNT.test(a) || AFTER_AMOUNT.test(a));
 }
 

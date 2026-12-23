@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, box, twice } from "./fixtures";
-import { SAMPLE_FILE, controls, readBoard, readFile, writeFile } from "./fakeFiles";
+import { SAMPLE_FILE, controls, expectOpened, needsClipboard, readBoard, readFile, savesToFiles, writeFile } from "./fakeFiles";
 import { sampleScript } from "../src/sample";
 
 // The tabs, one at a time over the whole window or side by side, arranged
@@ -278,7 +278,7 @@ test("a project opens at its own script zoom, whatever the last was fitted to", 
   await writeFile(page, "Zoomed.scenery", JSON.stringify(file));
   await controls(page, { open: "Zoomed.scenery" });
   await page.keyboard.press("Control+o");
-  await expect(page.locator(".file-status")).toHaveText("Zoomed.scenery");
+  await expectOpened(page, "Zoomed.scenery");
   expect(await bars(page)).toEqual([["Cards", "Script"]]);
   await expect(page.locator(".script-toolbar .pct")).toHaveText("150%");
 
@@ -290,7 +290,7 @@ test("a project opens at its own script zoom, whatever the last was fitted to", 
   await writeFile(page, "Beside.scenery", JSON.stringify(file));
   await controls(page, { open: "Beside.scenery" });
   await page.keyboard.press("Control+o");
-  await expect(page.locator(".file-status")).toHaveText("Beside.scenery");
+  await expectOpened(page, "Beside.scenery");
   await expect(page.locator(".script-toolbar .pct")).toHaveText("60%");
   await page.locator(".side-divider").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
@@ -325,6 +325,7 @@ test("keys go to the side clicked last", async ({ app: page }) => {
 });
 
 test("words left selected in the script don't take Ctrl+C, Ctrl+X or Ctrl+V from a card clicked", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await sideBySide(page);
   const text = sampleScript()[2].text;
   await line(page, 2).dblclick();
@@ -390,7 +391,7 @@ test("how the tabs are arranged is saved with the project, and kept for new ones
   await writeFile(page, "Arranged.scenery", saved);
   await controls(page, { open: "Arranged.scenery" });
   await page.keyboard.press("Control+o");
-  await expect(page.locator(".file-status")).toHaveText("Arranged.scenery");
+  await expectOpened(page, "Arranged.scenery");
   expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
   expect(await leftShare(page)).toBeCloseTo(0.45, 1);
 
@@ -399,7 +400,7 @@ test("how the tabs are arranged is saved with the project, and kept for new ones
   await page.getByRole("menuitem", { name: "New project" }).click();
   await expect(page.locator(".board-title-input")).toBeFocused();
   await page.keyboard.press("Enter"); // keep the name it's given
-  await expect(page.locator(".file-status")).toHaveText("No file yet");
+  await expect(page.locator(".file-status")).toHaveText(savesToFiles(page) ? "No file yet" : "In this browser");
   expect(await bars(page)).toEqual([["Script"], ["Cards"]]);
 });
 

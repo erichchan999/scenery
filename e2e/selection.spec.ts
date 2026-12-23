@@ -77,7 +77,7 @@ test.describe("selecting with a box in the timeline", () => {
     await page.mouse.down();
     await page.mouse.move(c2.x + 40, from.y + 20, { steps: 6 });
     await expect(page.locator(".timeline .marquee")).toBeVisible();
-    expect(await selectedIds(page)).toEqual(["c2", "c3", "c4"]);
+    await expect.poll(() => selectedIds(page)).toEqual(["c2", "c3", "c4"]);
     await page.mouse.up();
     await expect(page.locator(".marquee")).toHaveCount(0);
     expect(await selectedIds(page)).toEqual(["c2", "c3", "c4"]);

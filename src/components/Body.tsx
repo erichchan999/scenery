@@ -209,10 +209,14 @@ const PICTURE_TALL = 260;
 
 /** A picture, its own size or as big as the card lets it be: bigger, on a click. */
 function PictureView({ b }: { b: Picture }) {
+  const open = (e: MouseEvent) => {
+    (e.currentTarget as HTMLElement).focus({ preventScroll: true }); // to come back to: in Safari, a click doesn't
+    pictureOpen.value = { src: b.src, alt: b.alt };
+  };
   // Its size is said before it's drawn, so the cards below don't move as it is.
   const scale = Math.min(1, PICTURE_TALL / (b.height || PICTURE_TALL));
   return (
-    <button type="button" class="block-picture" title="Look at it bigger" onClick={() => (pictureOpen.value = { src: b.src, alt: b.alt })}>
+    <button type="button" class="block-picture" title="Look at it bigger" onClick={open}>
       <img src={b.src} alt={b.alt} width={Math.round(b.width * scale) || undefined} height={Math.round(b.height * scale) || undefined} decoding="async" draggable={false} />
     </button>
   );

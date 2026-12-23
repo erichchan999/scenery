@@ -50,8 +50,7 @@
 .script-toolbar[data-fit="icons"] .script-pages::before { display: none; }
 /* Two rows: the elements all the way across under the rest, which is level with the Cards bar beside it,
    and a line between them with its foot. (The keyboard goes from one to the next as they're seen, not as
-   they're written.) */
-.script-toolbar[data-rows="2"] { reading-flow: flex-visual; }
+   they're written: useTabAsSeen in ScriptTab.tsx.) */
 .script-toolbar[data-rows="2"]::before { content: ""; order: 1; flex: 0 0 calc(100% + 20px); height: 1px; margin: 6px -10px; background: var(--line); }
 .script-toolbar[data-rows="2"] .elements { order: 2; flex: 1; }
 .script-toolbar[data-rows="2"] .elements button { flex: 1 0 auto; justify-content: center; }

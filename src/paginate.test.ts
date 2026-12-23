@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pageAt, paginate, wrap, type Page } from "./paginate";
 import { PAGE, type ElementType, type ScriptLine } from "./script";
 import { sampleScript } from "./sample";
@@ -78,6 +78,22 @@ describe("wrap", () => {
   it("never breaks an emoji in two", () => {
     expect(wrap("😀😀😀", 3).map((r) => r.text)).toEqual(["😀", "😀", "😀"]);
     expect(wrap("😀😀😀", 4).map((r) => r.text)).toEqual(["😀😀", "😀"]);
+  });
+
+  it("in Firefox, ends a line where Firefox does: after a slash or “!”, not between two hyphens or before a number", async () => {
+    const rows = (w: typeof wrap, text: string) => w(text, 10).map((r) => r.text);
+    expect(rows(wrap, "INSIDE INT./EXT.")).toEqual(["INSIDE", "INT./EXT."]);
+    expect(rows(wrap, "call 555-0123")).toEqual(["call 555-", "0123"]);
+    vi.stubGlobal("CSS", { supports: (setting: string) => setting === "-moz-appearance" });
+    vi.resetModules();
+    const { wrap: inFirefox } = await import("./paginate");
+    vi.unstubAllGlobals();
+    expect(rows(inFirefox, "AT INT./EXT.")).toEqual(["AT INT./", "EXT."]);
+    expect(rows(inFirefox, "call 555-0123")).toEqual(["call", "555-0123"]);
+    expect(rows(inFirefox, "so wait--what")).toEqual(["so wait--", "what"]);
+    expect(rows(inFirefox, "so, wait---what")).toEqual(["so,", "wait---", "what"]);
+    expect(rows(inFirefox, "oh no no!no!")).toEqual(["oh no no!", "no!"]);
+    expect(rows(inFirefox, "it's either/or")).toEqual(["it's", "either/or"]);
   });
 
   it("an empty text is one empty line", () => {

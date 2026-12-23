@@ -31,6 +31,50 @@ test("nothing typed with the help sheet open reaches the script behind it; close
   expect(await editor(page).innerText()).toBe(`${before}!`);
 });
 
+test("nor does anything typed, cut or pasted with another of its dialogs open, or a button with the keyboard", async ({ app: page }) => {
+  await openScript(page);
+  await fromDrafts(page, "New draft"); // so there's one to delete
+  await expect(page.locator(".script-toolbar .draft-label")).toHaveText("Draft 2");
+  const line = editor(page).locator(".ln").nth(1);
+  /** As the browser has it when Ctrl+X or Ctrl+V is pressed: Firefox (and Safari) send it to where the caret was last. */
+  const clip = (type: "cut" | "paste") =>
+    page.evaluate((type) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "PASTED");
+      document.querySelector(".script-text")!.dispatchEvent(new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true }));
+    }, type);
+  const before = await editor(page).innerText();
+  const nothingReachesIt = async () => {
+    await page.keyboard.type("qz");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await clip("cut");
+    await clip("paste");
+    expect(await editor(page).innerText()).toBe(before);
+  };
+  for (const item of ["Export…", "Delete draft…"]) {
+    await line.dblclick();
+    await fromDrafts(page, item);
+    const dialog = page.locator('[role="dialog"], [role="alertdialog"]');
+    await expect(dialog).toHaveCount(1);
+    await nothingReachesIt();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(editor(page)).toBeFocused();
+  }
+  await page.getByRole("button", { name: "Writing the script: help" }).focus();
+  await nothingReachesIt();
+
+  // It's still there to type in.
+  await line.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await expect(line).toHaveText(/!$/);
+  await clip("paste");
+  await expect(line).toHaveText(/!PASTED$/);
+});
+
 test("Esc for an input method (it takes back what's being composed) doesn't close the dialog, the find panel or the comment it's typed in", async ({ app: page }) => {
   const composingEsc = () =>
     page.evaluate(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 229, isComposing: true, bubbles: true, cancelable: true })));

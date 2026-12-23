@@ -5,7 +5,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, answer, box, twice } from "./fixtures";
-import { SAMPLE_FILE, controls, readBoard, writeFile } from "./fakeFiles";
+import { SAMPLE_FILE, browserOf, controls, expectOpened, needsClipboard, readBoard, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
 import { sampleBoard, sampleScript } from "../src/sample";
 import type { Board, Comment, Draft, Note } from "../src/model";
@@ -262,6 +262,7 @@ test.describe("comments", () => {
   });
 
   test("can have some script in it: Script puts in the lines it's on, to write as you'd have them, elements and all; posted, it reads as script and copies into the script", async ({ app: page }) => {
+    needsClipboard(page);
     await openScript(page);
     await select(page, 5, 0, 4);
     await page.keyboard.press("Control+Alt+m");
@@ -1096,6 +1097,7 @@ test.describe("beside the page", () => {
     await controls(page, { open: "Crowded.scenery" });
     await page.getByRole("button", { name: "File" }).click();
     await page.getByRole("menuitem", { name: /Open project/ }).click();
+    await expectOpened(page, "Crowded.scenery");
     await openScript(page);
     await expect(commentsButton(page)).toHaveAccessibleName("Comments: 12 open");
     await expect(notesButton(page)).toHaveAccessibleName("Notes: 12 notes");
@@ -1144,8 +1146,8 @@ test.describe("drafts", () => {
     await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again. Twice.");
 
     await expect.poll(async () => (await fileOf(page)).drafts.map((d: Draft) => d.name)).toEqual(["Draft 1", "Draft 2"]);
+    await expect.poll(async () => fileOf(page).then((f) => f.drafts.findIndex((d: Draft) => d.id === f.view.draft))).toBe(1);
     const saved = await fileOf(page);
-    expect(saved.view.draft).toBe(saved.drafts[1].id);
     expect(saved.drafts[1].comments.map((c: Comment) => c.body)).toEqual([[text("How hard?")]]);
     expect(saved.drafts[1].comments[0].id).not.toBe(saved.drafts[0].comments[0].id);
     expect(saved.drafts[1].notes.map((n: Note) => n.body)).toEqual([[text("Strip lights: green.")]]);
@@ -1357,7 +1359,7 @@ test.describe("comparing drafts", () => {
     await controls(page, { open: "Two drafts.scenery" });
     await page.getByRole("button", { name: "File" }).click();
     await page.getByRole("menuitem", { name: /Open project/ }).click();
-    await expect(page.locator(".file-status")).toHaveText("Two drafts.scenery");
+    await expectOpened(page, "Two drafts.scenery");
     await openScript(page);
     await page.locator(".draft-name").click();
     await page.getByRole("menuitem", { name: "Compare drafts…" }).click();
@@ -1365,6 +1367,7 @@ test.describe("comparing drafts", () => {
   }
 
   test("side by side, scene by scene: what's rewritten, new or cut says so, line against line; scenes the same are folded; Esc closes it", async ({ app: page }) => {
+    needsClipboard(page);
     const dialog = await compare(page);
     await expect(dialog.getByRole("combobox", { name: "Older" })).toHaveValue("d1");
     await expect(dialog.getByRole("combobox", { name: "Newer" })).toHaveValue("d2");
@@ -1403,6 +1406,7 @@ test.describe("comparing drafts", () => {
   });
 
   test("lines selected on one side copy as script, elements and all", async ({ app: page }) => {
+    needsClipboard(page);
     const dialog = await compare(page);
     const one = dialog.getByRole("region", { name: "Scene 1 · Rewritten" });
     // Frank's voice note, on the newer side.
@@ -1614,10 +1618,12 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
     await expect(page.locator(".banner")).toContainText("This draft is locked.");
 
-    // An accent's key (or any input method) can't be stopped: what it types goes again, the caret where it was.
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
-    await cdp.send("Input.insertText", { text: "é" });
+    // An accent's key (or any input method) can't be stopped: what it types goes again, the caret where it was. (Only Chrome can be made to type one.)
+    if (browserOf(page) === "chromium") {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
+      await cdp.send("Input.insertText", { text: "é" });
+    }
     await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
     await expect(line(page, 1)).toHaveClass(/current/);
     expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe("INT. TAXI - NIGHT".length);

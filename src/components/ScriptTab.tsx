@@ -432,9 +432,59 @@ function useFit(bar: RefObject<HTMLElement | null>) {
   }, []);
 }
 
+/**
+ * On two rows, Tab goes along the toolbar as it's seen, not as it's written.
+ * (`reading-flow` is for this, but only Chrome has it, and it takes Notes and
+ * Comments before the elements they come after when there's least room.)
+ */
+function useTabAsSeen(bar: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = bar.current!;
+    /** What Tab stops at: as written, and as seen. */
+    const stops = () => {
+      const written = [...el.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter((b) => b.checkVisibility());
+      const at = new Map(written.map((b) => [b, b.getBoundingClientRect()]));
+      const seen = [...written].sort((a, b) => {
+        const [p, q] = [at.get(a)!, at.get(b)!];
+        return p.bottom <= q.top ? -1 : q.bottom <= p.top ? 1 : p.left - q.left;
+      });
+      return { written, seen };
+    };
+    /** Shift+Tab was pressed outside it, and may be on its way in. */
+    let comingBack = false;
+    const tab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || el.dataset.rows !== "2" || el.querySelector('[role="menu"]')) return;
+      if (!el.contains(document.activeElement)) {
+        comingBack = e.shiftKey;
+        setTimeout(() => (comingBack = false));
+        return;
+      }
+      const { written, seen } = stops();
+      const next = seen[seen.indexOf(document.activeElement as HTMLElement) + (e.shiftKey ? -1 : 1)];
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      } else (e.shiftKey ? written[0] : written.at(-1)!).focus(); // the browser goes on out of it from there
+    };
+    const entered = (e: FocusEvent) => {
+      if (!comingBack) return;
+      comingBack = false;
+      const { written, seen } = stops();
+      if (e.target === written.at(-1)) seen.at(-1)!.focus();
+    };
+    window.addEventListener("keydown", tab, true);
+    el.addEventListener("focusin", entered);
+    return () => {
+      window.removeEventListener("keydown", tab, true);
+      el.removeEventListener("focusin", entered);
+    };
+  }, []);
+}
+
 function ScriptToolbar({ pages }: { pages: Page[] }) {
   const bar = useRef<HTMLDivElement>(null);
   useFit(bar);
+  useTabAsSeen(bar);
   const lines = currentDraft(board.value).script;
   const sel = scriptSel.value;
   const line = sel ? Math.min(sel.focus.line, lines.length - 1) : 0;

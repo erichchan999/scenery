@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, box, firstLines } from "./fixtures";
-import { loadSample } from "./fakeFiles";
+import { loadSample, needsClipboard } from "./fakeFiles";
 
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const scratchCards = (page: Page) => page.locator(".scratch .card");
@@ -11,6 +11,7 @@ async function emptyScratchSpot(page: Page) {
 }
 
 test("copy a scene, select another, paste: the copy goes right after it", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await card(page, "c2").click();
   await page.keyboard.press("Control+c");
   await card(page, "c5").click();
@@ -33,6 +34,7 @@ test("copy a scene, select another, paste: the copy goes right after it", async 
 });
 
 test("paste with the pointer over the scratch area: the copy lands under the pointer", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await card(page, "c3").click();
   await page.keyboard.press("Control+c");
   const spot = await emptyScratchSpot(page);
@@ -55,6 +57,7 @@ test("paste with the pointer over the scratch area: the copy lands under the poi
 });
 
 test("Ctrl+X cuts: paste moves the card somewhere else", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await card(page, "s1").click();
   await page.keyboard.press("Control+x");
   await expect(scratchCards(page)).toHaveCount(4);
@@ -65,6 +68,7 @@ test("Ctrl+X cuts: paste moves the card somewhere else", async ({ app: page }) =
 });
 
 test("several cards and a divider copy and paste together, in story order", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await page.locator(".divider-label").getByText("Act II", { exact: true }).click();
   await card(page, "c5").click({ modifiers: ["Shift"] });
   await card(page, "c6").click({ modifiers: ["Shift"] });
@@ -79,6 +83,7 @@ test("several cards and a divider copy and paste together, in story order", asyn
 });
 
 test("copies paste into other programs as plain text", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await card(page, "c3").click();
   await card(page, "c4").click({ modifiers: ["Shift"] });
   await page.keyboard.press("Control+c");
@@ -110,6 +115,7 @@ test("text copied from elsewhere pastes as new cards", async ({ app: page }) => 
 });
 
 test("while typing in a card, Ctrl+C and Ctrl+V work on the text", async ({ app: page }) => {
+  needsClipboard(page, { text: true });
   await card(page, "c1").locator(".text").dblclick();
   const input = card(page, "c1").locator("textarea.edit");
   await page.keyboard.press("Control+a");
@@ -124,6 +130,7 @@ test("while typing in a card, Ctrl+C and Ctrl+V work on the text", async ({ app:
 });
 
 test("copy from one board, paste into another", async ({ app: page, context }) => {
+  needsClipboard(page);
   await card(page, "c3").click();
   await page.keyboard.press("Control+c");
 

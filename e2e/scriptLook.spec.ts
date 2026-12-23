@@ -4,7 +4,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
-import { controls, writeFile } from "./fakeFiles";
+import { controls, expectOpened, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize, type SavedView } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 import type { Board, Comment, Draft, Note } from "../src/model";
@@ -19,7 +19,7 @@ async function open(page: Page, board: Board, view: Partial<SavedView> = {}) {
   await writeFile(page, "Look.scenery", serialize(board, { ...DEFAULT_VIEW, tab: "script", ...view }));
   await controls(page, { open: "Look.scenery" });
   await page.keyboard.press("Control+o");
-  await expect(page.locator(".file-status")).toHaveText("Look.scenery");
+  await expectOpened(page, "Look.scenery");
   await expect(editor(page)).toBeVisible();
 }
 
@@ -130,6 +130,32 @@ test.describe("the toolbar", () => {
     await expect(elements(page).getByRole("button", { name: "Scene" })).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(page.getByRole("button", { name: "Writing the script: help" })).toBeFocused();
+
+    // All the way along, out of the end of it, and back in; the same however little room it has.
+    const bar = page.locator(".script-toolbar");
+    const fits = new Set<string | null>();
+    for (const width of [1440, 1100, 860]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(bar).toHaveAttribute("data-rows", "2");
+      fits.add(await bar.getAttribute("data-fit"));
+      const has = () => bar.evaluate((b) => b.contains(document.activeElement));
+      const where = async () => (await page.locator(":focus").boundingBox())!;
+      const count = await bar.locator("button:visible:enabled").count();
+      await page.getByRole("button", { name: "Script menu" }).focus();
+      let was = await where();
+      for (let i = 1; i < count; i++) {
+        await page.keyboard.press("Tab");
+        expect(await has(), `stop ${i + 1} of ${count}, ${width} across`).toBe(true);
+        const now = await where();
+        expect(now.y >= was.y + was.height || now.x > was.x, `after what's before it, ${width} across`).toBe(true);
+        was = now;
+      }
+      await page.keyboard.press("Tab");
+      expect(await has()).toBe(false);
+      await page.keyboard.press("Shift+Tab");
+      expect(await where()).toEqual(was);
+    }
+    expect(fits.size).toBeGreaterThan(1);
   });
 });
 

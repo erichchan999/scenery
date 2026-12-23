@@ -1,4 +1,5 @@
 import { test, expect, box } from "./fixtures";
+import { needsChrome } from "./fakeFiles";
 
 // Headless Chrome hides scrollbars; Chrome on Windows draws real ones. Showing
 // them is a launch option, which applies to the whole file, so this test has
@@ -6,6 +7,7 @@ import { test, expect, box } from "./fixtures";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 test("pressing on the timeline's scrollbar scrolls instead of drawing a box", async ({ app: page }) => {
+  needsChrome(page, "draw scrollbars without a window");
   const timeline = page.locator(".pane.timeline");
   const bar = await timeline.evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth);
   expect(bar).toBeGreaterThan(0);

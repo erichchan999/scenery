@@ -2,7 +2,7 @@
 
 import type { Page } from "@playwright/test";
 import { box, twice } from "./fixtures";
-import { SERVED, controls, expect, openSampleBoard, test, writeFile } from "./fakeFiles";
+import { SERVED, controls, expect, needsChrome, openSampleBoard, savesToFiles, test, writeFile } from "./fakeFiles";
 import { sampleBoard } from "../src/sample";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -107,7 +107,7 @@ test("an empty project is a blank page", async ({ served: page }) => {
 test("a tile's remove button shows under the pointer and to the keyboard; the rest of the tile opens the project", async ({ served: page }) => {
   await openSampleBoard(page);
   await toStart(page);
-  const remove = tile(page).getByRole("button", { name: "Remove The Last Fare.scenery from this list" });
+  const remove = tile(page).getByRole("button", { name: savesToFiles(page) ? "Remove The Last Fare.scenery from this list" : "Remove The Last Fare from this browser" });
   await page.mouse.move(5, 890);
   await expect(remove).toHaveCSS("opacity", "0");
   await tile(page).hover();
@@ -166,6 +166,7 @@ test("the scenery slides into place as the page opens, once, and in under a seco
 });
 
 test("it all comes up from the window's foot, the sun out of sight behind the hills till then, on a phone as on a desktop", async ({ served: page }) => {
+  needsChrome(page, "hold an animation still");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("switch", { name: "Dark mode" }).click();
   // Held still as it's about to start.
@@ -184,6 +185,7 @@ test("it all comes up from the window's foot, the sun out of sight behind the hi
 });
 
 test("what slides into place has no filter, and the hills none of them cut short: Safari cuts off at its box what has one", async ({ served: page }) => {
+  needsChrome(page, "hold an animation still");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const cdp = await page.context().newCDPSession(page);
   const speed = (playbackRate: number) => cdp.send("Animation.setPlaybackRate", { playbackRate });

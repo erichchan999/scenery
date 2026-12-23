@@ -1,4 +1,5 @@
 import { test, expect, twice } from "./fixtures";
+import { savesToFiles } from "./fakeFiles";
 
 // Every menu under a button is the one Menu (src/components/Menu.tsx).
 
@@ -57,7 +58,7 @@ test("opened with a click, a menu leaves the keyboard in the script; so does pre
 test("double-clicked, a menu's item is chosen, and nothing's done to what was under the menu", async ({ app: page }) => {
   const cards = page.locator(".card");
   const all = await cards.count();
-  for (const item of [/^Save Ctrl/, /^Save As/]) {
+  for (const item of savesToFiles(page) ? [/^Save Ctrl/, /^Save As/] : [/^Download a copy/]) {
     await page.getByRole("button", { name: "File", exact: true }).click();
     await twice(page, page.getByRole("menuitem", { name: item }), () => expect(page.getByRole("menu")).toHaveCount(0));
     await expect(cards).toHaveCount(all);

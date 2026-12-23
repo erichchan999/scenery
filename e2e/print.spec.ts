@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures";
+import { browserOf, needsChrome } from "./fakeFiles";
 
 /** Print to a PDF the way Chrome's print dialog would lay it out; returns its page count. */
 async function printToPdf(page: Page, path: string, format: "A4" | "Letter" = "A4") {
@@ -64,8 +65,10 @@ test("Ctrl+P does nothing while the help sheet is open", async ({ app: page }) =
 });
 
 test("beat sheet: the story on one page, section by section", async ({ app: page }) => {
-  expect(await printToPdf(page, "test-results/beat-sheet.pdf")).toBe(1);
-  expect(await printToPdf(page, "test-results/beat-sheet-letter.pdf", "Letter")).toBe(1);
+  if (browserOf(page) === "chromium") {
+    expect(await printToPdf(page, "test-results/beat-sheet.pdf")).toBe(1);
+    expect(await printToPdf(page, "test-results/beat-sheet-letter.pdf", "Letter")).toBe(1);
+  }
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await expect(page.locator("#print-root .beat")).toHaveCount(12);
   await expect(page.locator("#print-root .beats-divider")).toHaveText(["Act I", "Act II", "Act III"]);
@@ -75,6 +78,7 @@ test("beat sheet: the story on one page, section by section", async ({ app: page
 });
 
 test("a long beat sheet runs onto more pages, with margins on each", async ({ app: page }) => {
+  needsChrome(page, "print to a PDF");
   // Copy all 12 scenes and paste them four times: 60 scenes.
   await page.locator('[data-card-id="c1"]').click();
   for (let n = 2; n <= 12; n++) await page.locator(`[data-card-id="c${n}"]`).click({ modifiers: ["Shift"] });

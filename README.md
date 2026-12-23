@@ -20,7 +20,8 @@ deliberately leaves out: [SCOPE.md](SCOPE.md).
 | `npm run dev` | Live-reloading dev server |
 | `npm run build` | Type-checks, then writes the site to `dist/` |
 | `npm test` | Unit tests (`src/**/*.test.ts`) |
-| `npm run e2e` | Builds, then drives the built page in your installed Chrome (`e2e/`) |
+| `npx playwright install webkit firefox` | Once, and after updating Playwright: the test builds of WebKit (what Safari is made on) and Firefox |
+| `npm run e2e` | Builds, then drives the built page in your installed Chrome, WebKit and Firefox (`e2e/`). For one of them: `npm run e2e -- --project=chrome` (or `webkit`, `firefox`) |
 
 The app's mark is `src/logo.svg`. After changing it, redraw the icons in
 `public/` from it with `node scripts/make-icons.mjs`.
@@ -30,13 +31,21 @@ The app's mark is `src/logo.svg`. After changing it, redraw the icons in
 The unit tests run the file and storage logic (`src/files.test.ts`) against
 stand-in files and an in-memory stand-in for the browser's storage.
 
-The e2e tests open the built `dist/index.html` from disk in Chrome. Chrome's
-real file dialogs can't be clicked by a test, so the file tests serve the page
-on `http://localhost:4179` instead and swap the dialogs for files in Chrome's
-private in-browser file system (`e2e/fakeFiles.ts`). Everything after the
-dialog (writes, timestamps, remembering the file) is Chrome's own code.
+The e2e tests serve the built `dist/index.html` on `http://localhost:4179`.
+Chrome's real file dialogs can't be clicked by a test, so they're swapped for
+files in Chrome's private in-browser file system (`e2e/fakeFiles.ts`).
+Everything after the dialog (writes, timestamps, remembering the file) is
+Chrome's own code.
 `e2e/browser.spec.ts` takes Chrome's file access away before the app starts,
 which is how Firefox and Safari look to the app.
+
+The same tests run in WebKit and Firefox, but for those of saving into files
+(`e2e/files.spec.ts`), which only Chrome can do. A few others are skipped
+there, each saying why: they need Chrome's own debugging tools (printing to a
+PDF, typing as an input method does), or a clipboard those test builds don't have.
+
+Playwright's WebKit on Windows isn't Safari on an iPhone or a Mac: it catches
+much of what they'd get wrong, not all of it.
 
 ## How the code is laid out
 
