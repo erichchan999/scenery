@@ -7,19 +7,19 @@ import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Block } from "../model";
-import { caretAt, clampSel, type ElementType, type Script, type Sel } from "../script";
+import { caretAt, clampSel, lineAt, type ElementType, type Script, type Sel } from "../script";
 import { ScriptEditor, completion, picker } from "../scriptEditor";
 import { copyFrom, copyLines, readClip } from "../scriptClip";
 import { isEmptyBody, spotifyLink, textBlock } from "../blocks";
 import { pictureFiles, pictureFromFile } from "../pictures";
 import { notice } from "../files";
 import { pictureOpen } from "../dialogs";
-import { TYPING_PAUSE } from "../store";
-import { keep } from "../dom";
+import { TYPING_PAUSE, halfWritten } from "../store";
+import { composing, keep } from "../dom";
 import { CheckIcon, CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
 import { Marked } from "./Marked";
 import { useEscape } from "./Menu";
-import { useKeyboardIn } from "./Modal";
+import { useKeyboardIn, useOnceDrawn } from "./Modal";
 
 /**
  * The script in a comment or note that has the keyboard, and the element of
@@ -30,7 +30,7 @@ export const snippetAt = signal<{ editor: ScriptEditor; type: ElementType } | nu
 /** Ctrl+Enter does it; Esc doesn't (an open list of elements or names, or the box for a Spotify link, closes first). */
 export function postKeys(post: () => void, cancel: () => void) {
   return (e: KeyboardEvent) => {
-    if (e.isComposing) return;
+    if (composing(e)) return;
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       e.stopPropagation();
@@ -114,7 +114,7 @@ function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: Script;
     /** The toolbar shows the element of the line the caret's in here. */
     const report = (sel: Sel | null) => {
       if (!sel || document.activeElement !== ed.root) return;
-      const type = current[Math.min(sel.focus.line, current.length - 1)]?.type;
+      const type = current[Math.min(lineAt(sel), current.length - 1)]?.type;
       const at = snippetAt.peek();
       if (type && (at?.editor !== ed || at.type !== type)) snippetAt.value = { editor: ed, type };
     };
@@ -127,6 +127,7 @@ function SnippetEditor({ lines, set, focus, label = "Script" }: { lines: Script;
       ed.render(current);
       ed.select(clampSel(current, step.sel ?? caretAt(0, 0)));
       changed.current(current);
+      report(ed.selection()); // the line may be another element with the caret where it was
     };
     const ed: ScriptEditor = new ScriptEditor(
       holder.current!,
@@ -291,6 +292,13 @@ function normalize(items: readonly Item[]): Item[] {
 
 const BLANK_SCRIPT: Script = [{ type: "action", text: "" }];
 
+/** A place in the text to put something in: `at` characters into text `key`, taking the place of what's selected as far as `to`. */
+interface Place {
+  key: number;
+  at: number;
+  to?: number;
+}
+
 function Remove({ label, run }: { label: string; run: () => void }) {
   return (
     <button type="button" class="block-remove" title={label} aria-label={label} onMouseDown={keep} onClick={run}>
@@ -331,14 +339,15 @@ export function BodyEditor({
   report.current = set;
   const root = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  /** The text last written in, and where its caret was: where what's put in goes. */
-  const where = useRef<{ key: number; at: number } | null>(null);
+  /** Where the keyboard was last, for what's put in once it's gone (see `placeOf`). */
+  const where = useRef<Place | null>(null);
   /** What's just been put in, to give the keyboard to as it's drawn. */
   const [fresh, setFresh] = useState<number | null>(null);
   /** What's put in that Backspace or Delete next to it picked out: pressed again, it's taken out. */
   const [armed, setArmed] = useState<number | null>(null);
   /** What's typed in each song still waiting for its link (it isn't its link until Enter or Add). */
   const typed = useRef(new Map<number, string>());
+  const onceDrawn = useOnceDrawn();
 
   /** What it says: a song waiting with a good link typed in it is that song, posted as it is. */
   const blocksOf = (list: readonly Item[]): Block[] =>
@@ -356,12 +365,16 @@ export function BodyEditor({
     report.current(blocksOf(next));
   };
 
-  /** The text with the keyboard, and where its caret is; or, if none has it, the one last written in. */
-  const caret = () => {
-    const el = document.activeElement;
-    if (el instanceof HTMLTextAreaElement && root.current?.contains(el) && el.dataset.key) return { key: Number(el.dataset.key), at: el.selectionStart };
-    return where.current;
+  /** Where something goes with the keyboard in `el`: where the caret is in text, or straight after something put in (some script being written, say). */
+  const placeOf = (el: EventTarget | null): Place | null => {
+    const part = el instanceof Element ? el.closest<HTMLElement>("[data-key]") : null;
+    const key = Number(part?.dataset.key);
+    if (!part || !root.current?.contains(part) || !current.current.some((x) => x.key === key)) return null;
+    if (part instanceof HTMLTextAreaElement) return { key, at: part.selectionStart };
+    const after = textNext(key, 1);
+    return after ? { key: after.key, at: 0 } : null;
   };
+  const caret = () => placeOf(document.activeElement) ?? where.current;
 
   /** Put blocks in where the caret is (or was), splitting the text there; at the end, if there's no caret. */
   const insert = (blocks: Block[], at = caret()) =>
@@ -375,9 +388,9 @@ export function BodyEditor({
         next = [...list.slice(0, end), list[end], ...added, tail];
       } else {
         const t = list[i].block.type === "text" ? (list[i].block as { text: string }).text : "";
-        const cut = Math.min(at!.at, t.length);
-        const before = { key: list[i].key, block: textBlock(t.slice(0, cut).replace(/\s+$/, "")) };
-        tail.block = textBlock(t.slice(cut).replace(/^\s+/, ""));
+        const { at: from, to = from } = at!;
+        const before = { key: list[i].key, block: textBlock(t.slice(0, from).replace(/\s+$/, "")) };
+        tail.block = textBlock(t.slice(to).replace(/^\s+/, ""));
         next = [...list.slice(0, i), before, ...added, tail, ...list.slice(i + 1)];
       }
       where.current = { key: tail.key, at: 0 };
@@ -410,6 +423,7 @@ export function BodyEditor({
    * it, and again takes it out, the text either side joined.
    */
   const textKeys = (key: number) => (e: KeyboardEvent) => {
+    if (composing(e)) return;
     const el = e.currentTarget as HTMLTextAreaElement;
     const list = current.current;
     const i = list.findIndex((x) => x.key === key);
@@ -444,7 +458,7 @@ export function BodyEditor({
       const into = a?.key ?? key;
       remove(embed.key);
       where.current = { key: into, at };
-      requestAnimationFrame(() => focusText(into, at));
+      onceDrawn(() => focusText(into, at));
     } else if (armed !== null && e.key !== "Shift") setArmed(null);
   };
   const setBlock = (key: number, block: Block) => change((list) => list.map((x) => (x.key === key ? { key, block } : x)));
@@ -454,12 +468,11 @@ export function BodyEditor({
     insert([{ type: "script", lines: (first && startScript?.()) || BLANK_SCRIPT }]);
   };
 
-  const addPictures = async (list: File[]) => {
-    const at = caret();
+  const addPictures = async (list: File[], at = caret()) => {
     for (const f of list) {
       try {
-        const b = await pictureFromFile(f);
-        insert([b], where.current ?? at);
+        insert([await pictureFromFile(f)], at);
+        at = where.current; // the next goes after it
       } catch {
         notice.value = `Couldn't put in “${f.name}”: it isn't a picture this browser can show.`;
       }
@@ -473,15 +486,16 @@ export function BodyEditor({
   const setSong = (key: number, url: string) => {
     setBlock(key, { type: "spotify", url });
     const next = textNext(key, 1);
-    if (next) requestAnimationFrame(() => focusText(next.key, 0, true));
+    if (next) onceDrawn(() => focusText(next.key, 0, true));
   };
 
-  /** The song waiting for its link taken out (Esc): back to the text before it, where the song was. */
-  const dropSong = (key: number) => {
-    const back = textNext(key, -1);
+  /** Something put in taken out (its ×, or Esc in a song's box). If the keyboard was in it, it's back in the text before it, where it was. */
+  const takeOut = (key: number) => {
+    const held = root.current!.querySelector(`.body-embed[data-key="${key}"]`)?.contains(document.activeElement);
+    const back = held ? textNext(key, -1) : undefined;
     const at = back?.block.type === "text" ? back.block.text.length : 0;
     remove(key);
-    if (back) requestAnimationFrame(() => focusText(back.key, at));
+    if (back) onceDrawn(() => focusText(back.key, at));
   };
 
   /** A link typed in a song waiting for one: if it's good, what's posted has the song. */
@@ -490,17 +504,16 @@ export function BodyEditor({
     report.current(blocksOf(current.current));
   };
 
-  /** Pasted into text: a picture, lines of script or a Spotify link each come in as what they are. */
+  /** Pasted into text: a picture, lines of script or a Spotify link each come in as what they are, in place of any text selected. */
   const onPaste = (key: number) => (e: ClipboardEvent) => {
     const data = e.clipboardData;
     const el = e.currentTarget as HTMLTextAreaElement;
     if (!data) return;
-    const at = { key, at: el.selectionStart };
+    const at = { key, at: el.selectionStart, to: el.selectionEnd };
     const pictures = pictureFiles(data.files);
     if (pictures.length) {
       e.preventDefault();
-      where.current = at;
-      void addPictures(pictures);
+      void addPictures(pictures, at);
       return;
     }
     const lines = readClip(data);
@@ -529,6 +542,7 @@ export function BodyEditor({
     <div
       class="body-editor"
       ref={root}
+      onBlurCapture={(e) => (where.current = placeOf(e.target) ?? where.current)}
       onMouseDown={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
@@ -567,34 +581,31 @@ export function BodyEditor({
               extraClass={gap ? "gap" : undefined}
               keys={textKeys(x.key)}
               onPaste={onPaste(x.key)}
-              onBlur={(e) => {
-                where.current = { key: x.key, at: (e.currentTarget as HTMLTextAreaElement).selectionStart };
-                setArmed(null);
-              }}
+              onBlur={() => setArmed(null)}
             />
           );
         }
         const pick = armed === x.key ? " armed" : "";
         if (b.type === "script") {
           return (
-            <div key={x.key} class={`body-embed${pick}`}>
+            <div key={x.key} data-key={x.key} class={`body-embed${pick}`}>
               <SnippetEditor lines={b.lines} set={(lines) => setBlock(x.key, { type: "script", lines })} focus={x.key === fresh} />
-              <Remove label="Take out this script" run={() => remove(x.key)} />
+              <Remove label="Take out this script" run={() => takeOut(x.key)} />
             </div>
           );
         }
         if (b.type === "spotify" && !b.url) {
           return (
-            <div key={x.key} class={`body-embed spotify-waiting${pick}`}>
-              <SpotifyAsk add={(url) => setSong(x.key, url)} close={() => dropSong(x.key)} typed={(text) => typeSong(x.key, text)} />
-              <Remove label="Take out this song" run={() => remove(x.key)} />
+            <div key={x.key} data-key={x.key} class={`body-embed spotify-waiting${pick}`}>
+              <SpotifyAsk add={(url) => setSong(x.key, url)} close={() => takeOut(x.key)} typed={(text) => typeSong(x.key, text)} />
+              <Remove label="Take out this song" run={() => takeOut(x.key)} />
             </div>
           );
         }
         return (
-          <div key={x.key} class={`body-embed${pick}`}>
+          <div key={x.key} data-key={x.key} class={`body-embed${pick}`}>
             {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame url={b.url} />}
-            <Remove label={b.type === "image" ? "Take out this picture" : "Take out this song"} run={() => remove(x.key)} />
+            <Remove label={b.type === "image" ? "Take out this picture" : "Take out this song"} run={() => takeOut(x.key)} />
           </div>
         );
       })}
@@ -647,8 +658,10 @@ export function PostOrCancel({ action, ready, post, cancel }: { action: string; 
 /**
  * What a comment, reply or note says, being written (or changed): `action`
  * (or Ctrl+Enter) posts it, once it says something; Cancel (or Esc) doesn't.
+ * `what` it's for keeps it half written (see `halfWritten`).
  */
 export function WriteBody({
+  what,
   initial = [],
   label,
   action,
@@ -656,6 +669,7 @@ export function WriteBody({
   cancel,
   startScript,
 }: {
+  what: string;
   initial?: readonly Block[];
   label: string;
   action: string;
@@ -663,15 +677,25 @@ export function WriteBody({
   cancel: () => void;
   startScript?: () => Script | null;
 }) {
-  const [body, setBody] = useState<Block[]>(initial.slice());
+  const [body, setBody] = useState<Block[]>((halfWritten.get(what) ?? initial).slice());
+  const write = (b: Block[]) => {
+    halfWritten.set(what, b);
+    setBody(b);
+  };
   const ready = !isEmptyBody(body);
   const run = () => {
-    if (ready) post(body);
+    if (!ready) return;
+    halfWritten.delete(what);
+    post(body);
+  };
+  const leave = () => {
+    halfWritten.delete(what);
+    cancel();
   };
   return (
-    <div class="comment-edit" onKeyDownCapture={postKeys(run, cancel)}>
-      <BodyEditor initial={initial} set={setBody} placeholder={label} label={label} focus startScript={startScript}>
-        <PostOrCancel action={action} ready={ready} post={run} cancel={cancel} />
+    <div class="comment-edit" onKeyDownCapture={postKeys(run, leave)}>
+      <BodyEditor initial={body} set={write} placeholder={label} label={label} focus startScript={startScript}>
+        <PostOrCancel action={action} ready={ready} post={run} cancel={leave} />
       </BodyEditor>
     </div>
   );
@@ -713,6 +737,7 @@ function SpotifyAsk({ add, close, typed }: { add: (url: string) => void; close: 
           add(l.url);
         }}
         onKeyDown={(e) => {
+          if (composing(e)) return;
           if (e.key === "Enter") {
             e.preventDefault();
             take(link);

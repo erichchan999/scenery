@@ -84,6 +84,17 @@ describe("Fountain (.fountain)", () => {
 
   it("writes markup characters as themselves", () => {
     expect(toFountain([L("action", "A *bold* claim_ \\o/")])).toBe("A \\*bold\\* claim\\_ \\\\o/\n");
+    expect(toFountain([L("scene", "int. m*a*s*h"), L("character", "b_b"), L("dialogue", "Hi."), L("transition", "cut *hard* to:")])).toBe("INT. M\\*A\\*S\\*H\n\nB\\_B\nHi.\n\nCUT \\*HARD\\* TO:\n");
+  });
+
+  it("keeps a slash off the stars beside it, which would have what's after them left out", () => {
+    const marked = (text: string, style: string) => toFountain([{ type: "action", text, style }]);
+    expect(marked("Red/green/blue.", "000011111000000")).toBe("Red**/green**/blue.\n");
+    expect(marked("And/or so.", "2222000000")).toBe("*And*/or so.\n");
+    expect(marked("And/or so.", "2222110000")).toBe("*And***/or** so.\n");
+    expect(marked("He said 1/2/", "000000000022")).toBe("He said 1*/2*/\n");
+    expect(marked("And/ or so.", "11111000000")).toBe("**And**/ or so.\n");
+    expect(marked("Red/green/blue.", "000044444000000")).toBe("Red/_green_/blue.\n"); // nothing in its way
   });
 
   it("writes in the automatic (CONT'D), which Fountain doesn't add", () => {
@@ -94,6 +105,8 @@ describe("Fountain (.fountain)", () => {
   it("marks a character name Fountain wouldn't know as one: no letters, or nothing said", () => {
     expect(toFountain([L("character", "23"), L("dialogue", "Hi.")])).toBe("@23\nHi.\n");
     expect(toFountain([L("character", "MAYA"), L("action", "She leaves.")])).toBe("@MAYA\n\nShe leaves.\n");
+    expect(toFountain([L("character", "ext. voice"), L("dialogue", "Hi.")])).toBe("@EXT. VOICE\nHi.\n");
+    expect(toFountain([L("character", "#2"), L("dialogue", "Hi.")])).toBe("@#2\nHi.\n");
   });
 
   it("keeps a second paragraph of dialogue in the speech with a line of two spaces", () => {

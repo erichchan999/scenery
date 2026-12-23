@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { UNTITLED, type Card, type CardId, type ColorName } from "../model";
 import { updateCard } from "../ops";
 import { armDrag, draggingIds } from "../drag";
-import { composing, historyKey } from "../dom";
+import { composing, historyKey, textAt } from "../dom";
 import {
   editChange,
   editing,
@@ -85,8 +85,8 @@ export function CardFace({ card, number }: { card: Card; number?: number }) {
 /** The card, with the caret where in its text was clicked (the end, if past it). */
 function editTargetAt(e: MouseEvent, id: string): EditTarget {
   const textEl = (e.currentTarget as HTMLElement).querySelector(".text");
-  const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
-  const caret = range && textEl && textEl.contains(range.startContainer) ? range.startOffset : undefined;
+  const at = textAt({ x: e.clientX, y: e.clientY });
+  const caret = at && textEl?.contains(at.node) ? at.offset : undefined;
   return { id, caret };
 }
 
@@ -143,7 +143,7 @@ function CardEditor({ id, card, target, number }: { id: CardId; card: Card; targ
         onKeyDown={(e) => {
           if (composing(e) || boardUndoKey(e, typed.current)) return;
           // Enter is a new line; Escape or Ctrl+Enter finishes.
-          if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
+          if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
             e.preventDefault();
             stopEditing();
           }

@@ -327,9 +327,10 @@ dialogue under it. Nothing above whatever starts a page.
   - in a transition, the usual ones (CUT TO:, DISSOLVE TO:, FADE OUT....)
     and any others already used.
 
-  ↑ ↓ choose; Enter or a click takes one and, where that finishes the line,
-  goes on to the next; Tab takes one and carries on typing. Esc hides them
-  until the line changes.
+  One typed in full already (MAYA, where there's a MAYA'S MOM too) comes
+  first, so Enter keeps to it. ↑ ↓ choose; Enter or a click takes one and,
+  where that finishes the line, goes on to the next; Tab takes one and
+  carries on typing. Esc hides them until the line changes.
 - Copy, cut and paste: lines copied in the script keep their elements when
   pasted into a script, this project's or another's. Other programs get
   plain text, set out as it reads on the page. Plain text from elsewhere:
@@ -339,8 +340,7 @@ dialogue under it. Nothing above whatever starts a page.
   goes with its line break: Ctrl+X then Ctrl+V at the start of another line
   moves it above that line, and Delete takes it out altogether. Typing over
   it replaces its text, and the line after stays as it was.
-- Ctrl+A selects the whole script. Dragging text around isn't part of it,
-  nor are bold, italics or underlining.
+- Ctrl+A selects the whole script. Dragging text around isn't part of it.
 - The browser's spell check underlines words in action, dialogue and
   parentheticals; not in scenes, names, transitions or shots.
 
@@ -381,9 +381,11 @@ dialogue under it. Nothing above whatever starts a page.
   - a speech that doesn't fit breaks at the end of a sentence, with
     **(MORE)** under the part on the page and the name again, with
     **(CONT'D)**, over the rest. These show on the page, as they print.
-- Empty lines don't take up room on the page.
-- The page count is the printed one: the editor and the printout use the
-  same layout.
+- Empty lines aren't printed. On screen each takes its room while it's
+  there to be typed in, so a script with some in it can run to more pages
+  there than it prints on.
+- The page count is otherwise the printed one: the editor and the printout
+  use the same layout.
 
 ### Where the format comes from
 There's no single official standard. Final Draft's defaults are the
@@ -506,11 +508,16 @@ marks the app's own choice.
     which shows once something is). Until it has a link it's nothing: posted
     like that, it's left out. A Spotify link pasted into the text comes in as
     a song too. It shows as Spotify's player.
-  As many as you like, in any order, with words between. The × at its corner
-  takes it out; so does Backspace at the start of the text after it (or Delete
-  at the end of the text before it), which picks it out the first time and
-  takes it out the second. ↑ and ↓ go from the text above one to the text
-  below it.
+  As many as you like, in any order, with words between. Pasted, one takes
+  the place of any words selected; put in while some script is being written,
+  it goes after that. The × at its corner takes it out; so does Backspace at
+  the start of the text after it (or Delete at the end of the text before it),
+  which picks it out the first time and takes it out the second. ↑ and ↓ go
+  from the text above one to the text below it.
+- What's half written, whether a comment, a reply or a change to one, is there
+  again after a look at the cards or at another draft, though it isn't saved
+  with the project. With a new one half written, starting another goes back to
+  it, and says to post it or cancel it first.
 - Each comment is a card in the margin right of the page, with the notes,
   level with the text it's on, which is marked in yellow. The one picked out
   (a click on it, or the caret in its text) or being written is always level
@@ -563,9 +570,9 @@ marks the app's own choice.
   **Ctrl+Alt+N** (or the note button beside the selection, the first of
   the two there, or Notes → Note); with nothing selected, it's on the whole
   element the caret is in. **Add note** or Ctrl+Enter posts it; Esc or
-  Cancel leaves it unwritten. An empty line can't have a note. What you're
-  writing just says **Note** until you start; a note's card has no title,
-  only the note's mark and its ⋯.
+  Cancel leaves it unwritten, and one half written is kept as a comment is.
+  An empty line can't have a note. What you're writing just says **Note**
+  until you start; a note's card has no title, only the note's mark and its ⋯.
 - Notes are violet cards in the margin right of the page, with the comments.
   The card picked out or being written, of either kind, is put level with what
   it's on first, then the notes, and the comments go where those leave room.
@@ -848,7 +855,8 @@ you're on, its title page always first (hidden on the Script tab or not):
   (CONT'D)s are written in, since Fountain doesn't add them. The title page
   goes at the top as Fountain's keys (Title, Credit, Author, Source, Draft
   date, Contact). Bold, italic and underline go as Fountain's `**`, `*` and
-  `_`; Final Draft keeps them as its own.
+  `_`, except in headings, names and transitions, which go as plain text;
+  Final Draft keeps them as its own.
 - **Word** (`.docx`): a Word document laid out as the printed script, each
   element a paragraph style of its own (Scene Heading, Action, Character,
   Parenthetical, Dialogue, Transition, Shot) in Courier New 12pt on US
@@ -905,7 +913,7 @@ you're on, its title page always first (hidden on the Script tab or not):
 - **Fountain** (`.fountain`, `.spmd`): the title page's keys, then each
   element as Fountain knows it, by its place and capitals or by its mark.
   Notes, the boneyard, sections and synopses are left out; bold, italics and
-  underlining come in as plain text.
+  underlining come in as they are.
 - **Word** (`.docx`): each paragraph comes in as a line, its element known
   by its style's name (Scene Heading, Action, Character, Parenthetical,
   Dialogue, Transition, Shot, as Word's screenplay templates, Scenery's own
@@ -1139,8 +1147,8 @@ For the script: importing PDFs (copy their text into a `.txt` file instead),
 older Word files (`.doc`) or other programs' own formats; scene numbers;
 revisions (coloured pages, locked page numbers, marks in the margin); dual
 dialogue; act breaks or sections in the script; an outline or mind map;
-statistics and reports; A4 paper; bold, italics and underlining; a spell
-check of its own (the browser's does the job).
+statistics and reports; A4 paper; a spell check of its own (the browser's
+does the job).
 
 For drafts, notes and comments: accounts, sign-in and names (everyone is
 Guest); working on the same copy at the same time (notes and comments
@@ -1163,8 +1171,9 @@ itself rather than the page:
   or the script, not the screen as it looks), Ctrl+0 (not "reset page
   zoom"), Ctrl+D (not "bookmark"), Ctrl+1 … Ctrl+7 in the script (not
   "go to the first tab"... of the browser), Alt+1 … Alt+7, Ctrl+\\.
-- Typing in the script with an input method that composes characters
-  (Japanese, Chinese, Korean), and with dead keys (é, ñ).
+- Typing in the script with a real input method that composes characters
+  (Japanese, Chinese, Korean), and with dead keys (é, ñ): the tests stand in
+  for one, in Chrome.
 - Ctrl+Alt+M and Ctrl+Alt+N reach the app, not the browser or Windows; on a
   keyboard with AltGr (which Windows treats as Ctrl+Alt), AltGr letters
   still type as usual in the script.

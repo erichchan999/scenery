@@ -10,6 +10,11 @@ test("pressing on the timeline's scrollbar scrolls instead of drawing a box", as
   const bar = await timeline.evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth);
   expect(bar).toBeGreaterThan(0);
   const pane = await box(page, ".pane.timeline");
+  // Chrome now and then doesn't take up a press on a scrollbar as soon as the page is there: let it draw it first.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+  });
   await page.mouse.move(pane.x + pane.width - bar / 2, pane.y + 40);
   await page.mouse.down();
   await page.mouse.move(pane.x + pane.width - bar / 2, pane.y + 140, { steps: 5 });

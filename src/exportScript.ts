@@ -9,9 +9,9 @@ import {
   UNDERLINE,
   atLeft,
   continuedLines,
-  hasLetters,
   isBlank,
   isCaps,
+  looksLikeSceneHeading,
   printed,
   runsOf,
   shown,
@@ -21,6 +21,7 @@ import {
   type Script,
 } from "./script";
 import { DEFAULT_CREDIT, hasTitlePage, type TitlePage } from "./model";
+import { isCue } from "./importScript";
 import { fieldLines, titlePageRows, titlePageText } from "./titlePage";
 
 /** The script's title page and the title on it (the project's); left out if there's nothing on it. */
@@ -112,18 +113,21 @@ export function toFdx(lines: Script, front?: Front): string {
 
 // ---------- Fountain ----------
 
-/** Starts as Fountain recognises a scene heading. */
-const SCENE_START = /^(?:int|ext|est|i\/e)[. ]/i;
-
 /** Title page keys: a first line like these would be read as the title page. */
 const TITLE_KEY = /^(?:title|credit|authors?|source|notes|draft date|date|contact(?: info)?|copyright|revision)\s*:/i;
+
+/** What a line starts with when it's marked as what it is (or as a note, or to be left out). */
+const MARK = /^[!@~=#>.\[\/]/;
+
+/** Capitals ending in TO:, as Fountain recognises a transition. */
+const isCut = (t: string) => isCaps(t) && /TO:$/.test(t);
 
 /** `*` and `_` mark emphasis in Fountain: written as themselves. */
 const escapeMarkup = (text: string) => text.replace(/([*_\\])/g, "\\$1");
 
 /** Text with its bold (**), italic (*) and underlined (_) runs marked as Fountain marks them, and everything else escaped. */
-function fountainMarked(t: MarkedText): string {
-  return runsOf(t.text, t.style)
+const markRuns = (text: string, style: string) =>
+  runsOf(text, style)
     .map((r) => {
       const core = r.text.trim();
       if (!r.mark || !core) return escapeMarkup(r.text);
@@ -134,8 +138,19 @@ function fountainMarked(t: MarkedText): string {
       return `${lead}${under}${stars}${escapeMarkup(core)}${stars}${under}${trail}`;
     })
     .join("");
-}
 
+/**
+ * The same, with no slash just before a star: that would start a boneyard,
+ * and what's marked would be left out. A slash that would be there goes with
+ * what's straight after it instead, or is plain if nothing is.
+ */
+function fountainMarked({ text, style }: MarkedText): string {
+  const out = markRuns(text, style);
+  if (!out.includes("/*")) return out;
+  const marks = [...style];
+  for (let i = marks.length - 1; i >= 0; i--) if (text[i] === "/") marks[i] = /\S/.test(text[i + 1] ?? "") ? marks[i + 1] : "0";
+  return markRuns(text, marks.join(""));
+}
 
 /**
  * Would Fountain read this line of action as something else? Then it's
@@ -143,13 +158,20 @@ function fountainMarked(t: MarkedText): string {
  * ending in TO:), or a character Fountain uses for markup at the start.
  */
 function needsActionMark(text: string, first: boolean) {
-  const t = text.trimStart();
-  return SCENE_START.test(t) || (isCaps(t) && /TO:$/.test(t.trimEnd())) || /^[!@~=#>.\[\/]/.test(t) || /^\s*$/.test(t) || (first && TITLE_KEY.test(t));
+  const t = text.trim();
+  return !t || looksLikeSceneHeading(t) || isCut(t) || MARK.test(t) || (first && TITLE_KEY.test(t));
 }
+
+/** Would Fountain know this name, with what's said under it, as one? Else it's marked with "@". */
+const readsAsName = (name: string, first: boolean) => isCue(name) && !looksLikeSceneHeading(name) && !MARK.test(name) && !(first && TITLE_KEY.test(name));
 
 /** The title page as Fountain's keys at the top of the file, with a blank line after them. */
 function fountainTitlePage({ title, page }: Front): string {
-  const entry = (key: string, lines: string[]) => (lines.length === 1 ? `${key}: ${lines[0]}` : `${key}:\n${lines.map((l) => `    ${l}`).join("\n")}`);
+  // (An empty line would end the title page.)
+  const entry = (key: string, text: string[]) => {
+    const lines = text.filter((l) => l.trim()).map(escapeMarkup);
+    return lines.length > 1 ? `${key}:\n${lines.map((l) => `    ${l}`).join("\n")}` : `${key}: ${lines[0] ?? ""}`;
+  };
   const out = [entry("Title", [title.trim()])];
   const authors = fieldLines(page.authors);
   if (authors.length) out.push(entry("Credit", [page.credit.trim() || DEFAULT_CREDIT]), entry(authors.length > 1 ? "Authors" : "Author", authors));
@@ -195,7 +217,7 @@ export function toFountain(lines: Script, front?: Front): string {
       case "scene": {
         end();
         const t = text.replace(/^\.+/, "");
-        blocks.push(SCENE_START.test(t) ? t : `.${t}`);
+        blocks.push(looksLikeSceneHeading(t) ? escapeMarkup(t) : `.${escapeMarkup(t)}`);
         break;
       }
       case "action":
@@ -211,15 +233,15 @@ export function toFountain(lines: Script, front?: Front): string {
           break;
         }
         end();
-        blocks.push(isCaps(text) && /TO:$/.test(text) ? text : `> ${text}`);
+        blocks.push(isCut(text) && !MARK.test(text) && !looksLikeSceneHeading(text) ? escapeMarkup(text) : `> ${escapeMarkup(text)}`);
         break;
       case "character": {
         end();
-        const name = continued.has(i) ? `${text} ${CONTINUED}` : text;
-        // Fountain knows a name by its capitals; one with no letters, or followed by no dialogue, is marked with "@".
+        const name = escapeMarkup(continued.has(i) ? `${text} ${CONTINUED}` : text);
+        // Fountain knows a name by its capitals, with what's said under it.
         const next = lines.slice(i + 1).find((l) => !isBlank(l));
         const speaks = next?.type === "dialogue" || next?.type === "parenthetical";
-        speech = [hasLetters(name.replace(/\(.*$/, "")) && speaks ? name : `@${name}`];
+        speech = [speaks && readsAsName(name, blocks.length === 0 && !titled) ? name : `@${name}`];
         lastInSpeech = "character";
         break;
       }

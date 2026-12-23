@@ -1,5 +1,6 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { composing } from "../dom";
 import { backToScript } from "../scriptHandle";
 import { CloseIcon } from "./icons";
 import { useEscape } from "./Menu";
@@ -22,7 +23,7 @@ export function useKeyboardIn(dialog: RefObject<HTMLElement | null>) {
     const inside = () => root.contains(document.activeElement);
     if (!inside()) root.focus({ preventScroll: true });
     const tab = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
+      if (e.key !== "Tab" || composing(e)) return;
       const stops = [...root.querySelectorAll<HTMLElement>(STOPS)].filter((el) => !el.matches(":disabled") && el.checkVisibility());
       const at = stops.indexOf(document.activeElement as HTMLElement);
       const leaving = e.shiftKey ? at <= 0 : at === stops.length - 1;
@@ -38,6 +39,21 @@ export function useKeyboardIn(dialog: RefObject<HTMLElement | null>) {
       else before.focus({ preventScroll: true });
     };
   }, []);
+}
+
+/**
+ * Something to do once what's just been changed is drawn (give a box the
+ * keyboard, say): at once, not a frame later, as a key pressed before then
+ * would go nowhere.
+ */
+export function useOnceDrawn(): (fn: () => void) => void {
+  const next = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const fn = next.current;
+    next.current = null;
+    fn?.();
+  });
+  return (fn) => (next.current = fn);
 }
 
 /**

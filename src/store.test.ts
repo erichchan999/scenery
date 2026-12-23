@@ -29,16 +29,19 @@ import {
   editScript,
   editing,
   groups,
+  halfWritten,
   importAsDraft,
   importDrafts,
   loadBoard,
   me,
   newDivider,
   newDraft,
+  newKey,
   newScratchCard,
   newTimelineCard,
   redo,
   renameBoard,
+  replaceBoard,
   renameDraft,
   scriptCaretRequest,
   scriptSel,
@@ -59,6 +62,7 @@ import {
   toggleLock,
   toggleSideBySide,
   undo,
+  type Composer,
 } from "./store";
 import { caretAt, type ScriptLine } from "./script";
 
@@ -270,6 +274,17 @@ describe("each tab's own undo", () => {
     editScript([line("x")], null, null, "type:0");
     undo();
     expect(currentDraft().script).toEqual([line("", "scene")]);
+  });
+
+  it("undoing a change to the cards from before another version was loaded puts them all back together", () => {
+    selectOnly("a");
+    colorSelection("red");
+    showTab("script");
+    replaceBoard({ ...fresh(), cards: { z: { text: "Z", color: null } }, timeline: [{ type: "card", id: "z" }] });
+    showTab("cards");
+    undo();
+    const { cards, timeline, scratch } = fresh();
+    expect(board.value).toMatchObject({ cards, timeline, scratch });
   });
 
   it("a rename goes in the history of the tab it's made on", () => {
@@ -518,6 +533,55 @@ describe("comments", () => {
     expect(composer.value).toMatchObject({ from: at(1, 10), to: at(1, 12) });
   });
 
+  it("one being written stays on its text when another version is loaded; it's put away if its draft is gone", () => {
+    composer.value = { id: 5, kind: "comment", from: at(1, 5), to: at(1, 7), element: false, note: null };
+    const b = board.value;
+    const d = currentDraft();
+    replaceBoard({ ...b, drafts: [{ ...d, script: [line("FADE IN:", "transition"), ...d.script] }] });
+    expect(composer.value).toMatchObject({ from: at(2, 5), to: at(2, 7) });
+    replaceBoard({ ...b, drafts: [{ ...d, id: "d_other" }] });
+    expect(composer.value).toBeNull();
+  });
+
+  it("one half written is there again when its draft's worked on again, still on its text; one with nothing in it yet isn't", () => {
+    const c: Composer = { id: 7, kind: "comment", from: at(1, 5), to: at(1, 7), element: false, note: null };
+    const d1 = draftId.value;
+    const other = newDraft();
+    showDraft(d1);
+    composer.value = c;
+    showDraft(other);
+    showDraft(d1);
+    expect(composer.value).toBeNull();
+
+    composer.value = c;
+    halfWritten.set(newKey(c), textBody("Pours?"));
+    showDraft(other);
+    expect(composer.value).toBeNull();
+    const b = board.value;
+    replaceBoard({ ...b, drafts: b.drafts.map((d) => (d.id === d1 ? { ...d, script: [line("FADE IN:", "transition"), ...d.script] } : d)) });
+    showDraft(d1);
+    expect(composer.value).toEqual({ ...c, from: at(2, 5), to: at(2, 7) });
+    // Dealt with there, it doesn't come back again.
+    composer.value = null;
+    showDraft(other);
+    showDraft(d1);
+    expect(composer.value).toBeNull();
+  });
+
+  it("from another version loaded since, go with its text as a change to the script from before it is undone", () => {
+    editScript([line("INT. DINER", "scene"), line("Cold rain on the windows."), line("MAYA", "character")], caretAt(1, 0), caretAt(1, 5));
+    const id = addComment({ from: at(1, 10), to: at(1, 12) }, textBody("Pours?"));
+    const theirs = board.value;
+    undo();
+    showTab("cards");
+    const d = theirs.drafts[0];
+    replaceBoard({ ...theirs, drafts: [{ ...d, script: [line("FADE IN:", "transition"), ...d.script], comments: d.comments.map((c) => ({ ...c, from: at(2, 10), to: at(2, 12) })) }] });
+    showTab("script");
+    undo();
+    expect(currentDraft().script[1].text).toBe("Rain on the windows.");
+    expect(comments()).toEqual([expect.objectContaining({ id, from: at(1, 5), to: at(1, 7) })]);
+  });
+
   it("stay on their words as a line is made a parenthetical and back", () => {
     editScript([line("MAYA", "character"), line("beat then smiles", "dialogue")], caretAt(0, 0), caretAt(1, 16));
     addComment({ from: at(1, 5), to: at(1, 9) }, textBody("Why?"));
@@ -667,6 +731,14 @@ describe("notes", () => {
     const n = addNote(at(1, 0), at(1, 20), true, textBody("Hopper."))!;
     composer.value = { id: 3, kind: "comment", from: at(1, 0), to: at(1, 0), element: false, note: n };
     deleteNote(n);
+    expect(composer.value).toBeNull();
+  });
+
+  it("taken back while a comment on it is being written: that comment's put away too", () => {
+    const n = addNote(at(1, 0), at(1, 20), true, textBody("Hopper."))!;
+    composer.value = { id: 6, kind: "comment", from: at(1, 0), to: at(1, 0), element: false, note: n };
+    undo();
+    expect(notes()).toEqual([]);
     expect(composer.value).toBeNull();
   });
 

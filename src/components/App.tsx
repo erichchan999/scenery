@@ -162,7 +162,7 @@ function cardsKey(e: KeyboardEvent) {
     }
   } else if (e.key === "Escape") {
     clearSelection();
-  } else if (e.key === "Enter" && selection.value.size === 1) {
+  } else if (e.key === "Enter" && selection.value.size === 1 && draggingIds.value.size === 0) {
     e.preventDefault();
     const [id] = selection.value;
     startEditing({ id });

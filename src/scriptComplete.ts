@@ -38,10 +38,17 @@ function headingParts(text: string): { place: string; time: string } | null {
 
 const unique = (items: string[]) => [...new Set(items.filter(Boolean))];
 
-/** Those of `items` that `typed` is the start of, except `typed` itself. */
-function matching(items: string[], typed: string): string[] {
+/**
+ * Those of `items` that `typed` is the start of, each with its `ending`. One
+ * typed in full already comes first, so that Enter keeps to it (MAYA, not
+ * MAYA'S MOM); with nothing to add to it, and none longer, it isn't offered.
+ */
+function matching(items: string[], typed: string, ending = ""): string[] {
   const t = typed.toUpperCase();
-  return items.filter((item) => item.startsWith(t) && item !== t && item.trimEnd() !== t.trimEnd());
+  const whole = items.find((item) => item.trimEnd() === t.trimEnd());
+  const longer = items.filter((item) => item !== whole && item.startsWith(t));
+  const found = whole !== undefined && (ending || longer.length) ? [whole, ...longer] : longer;
+  return found.map((item) => item + ending);
 }
 
 /**
@@ -88,14 +95,14 @@ export function completionFor(lines: Script, index: number, offset: number): Com
         const t = dash.index + dash[0].length;
         result = { from: start[0].length + t, items: matching(times, rest.slice(t)), ends: true };
       } else if (rest.trim()) {
-        const places = unique(used.map((p) => p?.place ?? "")).map((p) => `${p} - `);
-        result = { from: start[0].length, items: matching(places, rest), ends: false };
+        const places = unique(used.map((p) => p?.place ?? ""));
+        result = { from: start[0].length, items: matching(places, rest, " - "), ends: false };
       }
     }
   } else if (line.type === "character") {
     const paren = text.lastIndexOf("(");
     if (paren >= 0 && !text.slice(paren).includes(")")) {
-      result = { from: paren + 1, items: matching(EXTENSIONS, text.slice(paren + 1)).map((e) => `${e})`), ends: true };
+      result = { from: paren + 1, items: matching(EXTENSIONS, text.slice(paren + 1), ")"), ends: true };
     } else if (paren < 0 && text.trim()) {
       result = { from: 0, items: matching(namesFor(lines, index), text.trimStart()), ends: true };
     }

@@ -16,12 +16,22 @@ describe("scene headings", () => {
     expect(offered([L("scene", "in")])?.items).toEqual(["INT. ", "INT./EXT. "]);
   });
 
+  it("offers INT. itself once it's typed, before INT./EXT.", () => {
+    expect(offered([L("scene", "int.")])).toEqual({ from: 0, items: ["INT. ", "INT./EXT. "], ends: false });
+    expect(offered([L("scene", "INT./EXT.")])).toBeNull();
+  });
+
   it("offers places already used, then times of day after the dash", () => {
     const lines = [L("scene", "INT. DINER - NIGHT"), L("action", "x"), L("scene", "EXT. DOCKS - DAY"), L("scene", "int. d")];
     expect(offered(lines)).toEqual({ from: 5, items: ["DINER - ", "DOCKS - "], ends: false });
     const time = offered([L("scene", "INT. DINER - NIGHT"), L("scene", "INT. DINER - ")]);
     expect(time).toEqual({ from: 13, items: TIMES, ends: true });
     expect(offered([L("scene", "INT. DINER - m")])?.items).toEqual(["MORNING", "MOMENTS LATER"].sort((a, b) => TIMES.indexOf(a) - TIMES.indexOf(b)));
+  });
+
+  it("offers a place typed in full before longer ones that start with it", () => {
+    const lines = [L("scene", "INT. DINER KITCHEN - DAY"), L("scene", "INT. DINER - DAY"), L("scene", "INT. diner")];
+    expect(offered(lines)?.items).toEqual(["DINER - ", "DINER KITCHEN - "]);
   });
 
   it("includes times of day already used that aren't on its list", () => {
@@ -47,9 +57,17 @@ describe("characters", () => {
     expect(namesFor(lines, 0)).toEqual(["RUTH"]);
   });
 
+  it("offers a name typed in full before longer ones, for Enter to keep to it", () => {
+    const lines = [L("character", "MAYA'S MOM"), L("character", "MAYA SMITH"), L("character", "MAYA"), L("character", "JOE")];
+    expect(offered([...lines, L("character", "maya")])?.items).toEqual(["MAYA", "MAYA SMITH", "MAYA'S MOM"]);
+    expect(offered([...lines, L("character", "MAYA ")])?.items).toEqual(["MAYA", "MAYA SMITH"]);
+    expect(offered([...lines, L("character", "JOE")])).toBeNull();
+  });
+
   it("offers V.O. and O.S. after a bracket", () => {
     expect(offered([L("character", "MAYA (")])).toEqual({ from: 6, items: ["V.O.)", "O.S.)", "O.C.)"], ends: true });
     expect(offered([L("character", "MAYA (o")])?.items).toEqual(["O.S.)", "O.C.)"]);
+    expect(offered([L("character", "MAYA (V.O.")])?.items).toEqual(["V.O.)"]);
     expect(offered([L("character", "MAYA (V.O.)")])).toBeNull();
   });
 });

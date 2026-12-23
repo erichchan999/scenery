@@ -11,16 +11,23 @@ export interface Found {
   to: number;
 }
 
+/**
+ * Some text in lower case, the same length as it was, so the places in one
+ * are the places in the other: a character whose lower case is longer (İ)
+ * is kept as it is.
+ */
+function lower(t: string): string {
+  const l = t.toLowerCase();
+  return l.length === t.length ? l : Array.from(t, (c) => (c.toLowerCase().length === c.length ? c.toLowerCase() : c)).join("");
+}
+
 /** Every place the text is in the script, in order, capitals or not (inside a line: a line break isn't text). */
 export function findIn(lines: Script, query: string): Found[] {
-  const q = query.toLowerCase();
+  const q = lower(query);
   if (!q) return [];
   const out: Found[] = [];
   lines.forEach((l, line) => {
-    let t = l.text.toLowerCase();
-    // Lower case the same length as the text, so the places in one are the places in the other:
-    // a character whose lower case is longer (İ) is kept as it is.
-    if (t.length !== l.text.length) t = Array.from(l.text, (c) => (c.toLowerCase().length === c.length ? c.toLowerCase() : c)).join("");
+    const t = lower(l.text);
     for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) out.push({ line, from: at, to: at + q.length });
   });
   return out;

@@ -7,7 +7,7 @@
 import { batch } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, isLocked, setShown, showComments, showNotes, type Composer } from "../store";
+import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, halfWritten, isLocked, newKey, setShown, showComments, showNotes, type Composer } from "../store";
 import { isOpen, notesByPlace } from "../drafts";
 import { isOnNothing } from "../anchors";
 import { caretAt, type Pos } from "../script";
@@ -44,14 +44,14 @@ function NewNote({ pending }: { pending: Composer }) {
   return (
     <article class="note-card active writing" data-id={NEW} aria-label="New note">
       <NoteHead />
-      <WriteBody label="Note" action="Add note" post={post} cancel={cancel} />
+      <WriteBody what={newKey(pending)} label="Note" action="Add note" post={post} cancel={cancel} />
     </article>
   );
 }
 
 function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
   const locked = !!d.locked;
-  const [editing, setEditing] = useState<boolean | null>(null); // null: it hasn't been yet
+  const [editing, setEditing] = useState<boolean | null>(halfWritten.has(n.id) || null); // null: it hasn't been yet
   const writing = editing && !locked;
   const comments = d.comments.filter((c) => c.note === n.id);
   const open = comments.filter(isOpen).length;
@@ -98,6 +98,7 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
       </NoteHead>
       {writing ? (
         <WriteBody
+          what={n.id}
           initial={n.body}
           label="Note"
           action="Save"

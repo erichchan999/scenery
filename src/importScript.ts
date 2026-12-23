@@ -49,10 +49,13 @@ function tidyMarked({ text, style }: MarkedText): MarkedText {
   return t.endsWith(" ") ? { text: t.slice(0, -1), style: s.slice(0, -1) } : { text: t, style: s };
 }
 
+/** A name that ends in a full stop: "JOHN JR.", "MR. T.". */
+const SHORT_NAME = /(?:^|[\s.])(?:JR|SR|\p{Lu})\.$/u;
+
 /** A character's name, perhaps with an extension in brackets, (V.O.), (cont'd)... */
 export function isCue(t: string) {
   const name = t.replace(/\^$/, "").replace(/\(.*?\)/g, "").trim();
-  return isCaps(name) && !/[.!?:]$/.test(name) && name.length <= 40;
+  return isCaps(name) && (!/[.!?:]$/.test(name) || SHORT_NAME.test(name)) && name.length <= 40;
 }
 
 /** A Fountain heading's scene number, "INT. HOUSE #12#", taken off ("EXT. HIGHWAY 101" keeps its 101). */
@@ -82,10 +85,14 @@ function withoutWrittenContinueds(lines: ScriptLine[]): ScriptLine[] {
 
 // ---------- Fountain ----------
 
+/** What a backslash before it makes an ordinary character, and what each is while emphasis is looked for: one no text has. */
+const ESCAPED = "*_\\";
+const HIDDEN = "\ufdd0\ufdd1\ufdd2";
+
 /** Fountain's emphasis (*italic*, **bold**, ***both***, _underline_) as marks on the text; escaped characters as themselves. */
 function emphasis(raw: string): MarkedText {
-  let text = raw;
-  let marks: number[] = Array.from(raw, () => 0);
+  let text = raw.replace(/\\([*_\\])/g, (_, c: string) => HIDDEN[ESCAPED.indexOf(c)]);
+  let marks = new Array<number>(text.length).fill(0);
   const take = (re: RegExp, bits: (marker: string) => number) => {
     for (let m = re.exec(text); m; m = re.exec(text)) {
       const k = m[1].length;
@@ -96,16 +103,9 @@ function emphasis(raw: string): MarkedText {
       marks = [...marks.slice(0, m.index), ...marks.slice(from, to), ...marks.slice(to + k)];
     }
   };
-  take(/(?<!\\)(\*{1,3})(?=\S)(.+?)(?<=\S)(?<!\\)\1/, (s) => (s.length === 3 ? BOLD | ITALIC : s.length === 2 ? BOLD : ITALIC));
-  take(/(?<!\\)(_)(?=\S)(.+?)(?<=\S)(?<!\\)_/, () => UNDERLINE);
-  let out = "";
-  let style = "";
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\\" && /[*_\\]/.test(text[i + 1] ?? "")) i++;
-    out += text[i];
-    style += String(marks[i]);
-  }
-  return { text: out, style };
+  take(/(\*{1,3})(?=\S)(.+?)(?<=\S)\1/, (s) => (s.length === 3 ? BOLD | ITALIC : s.length === 2 ? BOLD : ITALIC));
+  take(/(_)(?=\S)(.+?)(?<=\S)_/, () => UNDERLINE);
+  return { text: text.replace(/[\ufdd0-\ufdd2]/g, (c) => ESCAPED[HIDDEN.indexOf(c)]), style: marks.join("") };
 }
 
 /** Push text marked up as Fountain marks it. */
@@ -115,12 +115,7 @@ const pushMarked = (lines: ScriptLine[], type: ElementType, raw: string, join = 
 };
 
 /** Fountain's emphasis taken off (where the element has none); escaped characters as themselves. */
-function plain(t: string) {
-  return t
-    .replace(/(?<!\\)(\*{1,3})(?=\S)(.+?)(?<=\S)(?<!\\)\1/g, "$2")
-    .replace(/(?<!\\)_(?=\S)(.+?)(?<=\S)(?<!\\)_/g, "$1")
-    .replace(/\\([*_\\])/g, "$1");
-}
+const plain = (t: string) => emphasis(t).text;
 
 const TITLE_KEYS = /^(title|credit|authors?|source|draft date|date|contact(?: info)?|copyright|notes|revision)\s*:(.*)$/i;
 
@@ -156,21 +151,29 @@ function fountainTitlePage(rows: string[]): { title: string; page: TitlePage; ne
   return { title, page, next: i };
 }
 
+/** The text without its notes, [[like this]], and what's in the boneyard: a character no text has holds the place of each. */
+const withoutAsides = (text: string) =>
+  text
+    .replace(/\[\[[\s\S]*?\]\]|\/\*[\s\S]*?\*\//g, "\ufdd3")
+    // Where they have a line to themselves, that goes too: what's said on either side of it is still one speech.
+    .replace(/^[ \t]*\ufdd3[ \t\ufdd3]*\n/gm, "")
+    .replace(/\ufdd3/g, "");
+
+/** Page breaks, sections and synopses. */
+const LEFT_OUT = /^(?:={3,}$|#|=(?!=))/;
+
 /**
  * A Fountain file (fountain.io/syntax): its title page, then the script.
  * Sections, synopses, notes and the boneyard are left out; centred text and
  * lyrics come in as action and dialogue.
  */
 export function parseFountain(text: string): Imported {
-  const cleaned = text
-    .replace(/^\ufeff/, "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\[\[[\s\S]*?\]\]/g, "");
-  const rows = cleaned.split("\n");
+  const rows = withoutAsides(text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n")).split("\n");
   const front = fountainTitlePage(rows);
   const lines: ScriptLine[] = [];
   const blank = (i: number) => i < 0 || i >= rows.length || rows[i].trim() === "";
+  /** Nothing there, or something left out: what's on either side of it is apart. (Straight under a name, though, it's said.) */
+  const gap = (i: number) => blank(i) || LEFT_OUT.test(rows[i].trim());
 
   let speech = false;
   /** The dialogue goes on in a new paragraph (after a line of two spaces). */
@@ -187,8 +190,7 @@ export function parseFountain(text: string): Imported {
       speech = false;
       continue;
     }
-    const after = blank(i - 1);
-    const beforeBlank = blank(i + 1);
+    const after = gap(i - 1);
 
     if (speech) {
       const s = emphasis(t);
@@ -202,14 +204,14 @@ export function parseFountain(text: string): Imported {
     }
 
     // Marked by its first character.
-    if (/^===+$/.test(t) || t.startsWith("#") || (t.startsWith("=") && !t.startsWith("=="))) continue; // page breaks, sections, synopses
+    if (LEFT_OUT.test(t)) continue;
     if (t.startsWith("!")) {
       pushMarked(lines, "action", t.slice(1), !after);
       continue;
     }
     if (t.startsWith("@")) {
       push(lines, "character", plain(t.slice(1)).replace(/\s*\^$/, ""));
-      speech = !beforeBlank;
+      speech = !blank(i + 1);
       continue;
     }
     if (/^\.[^.]/.test(t)) {
@@ -234,11 +236,11 @@ export function parseFountain(text: string): Imported {
       push(lines, "scene", unnumbered(plain(t)));
       continue;
     }
-    if (after && beforeBlank && isCaps(t) && /TO:$/.test(t)) {
+    if (after && gap(i + 1) && isCaps(t) && /TO:$/.test(t)) {
       push(lines, "transition", plain(t));
       continue;
     }
-    if (after && !beforeBlank && isCue(t) && !looksLikeSceneHeading(t)) {
+    if (after && !blank(i + 1) && isCue(t) && !looksLikeSceneHeading(t)) {
       push(lines, "character", plain(t).replace(/\s*\^$/, ""));
       speech = true;
       newParagraph = false;
@@ -311,7 +313,7 @@ function textOf(p: XNode): string {
   return markedTextOf(p).text;
 }
 
-/** A paragraph's text and how it's marked: each <Text> run's Style ("Bold+Underline"). */
+/** A paragraph's text and how it's marked: each <Text> run's Style ("Bold+Underline"), in capitals if that says so ("AllCaps"). */
 function markedTextOf(p: XNode): MarkedText {
   let text = "";
   let style = "";
@@ -322,8 +324,9 @@ function markedTextOf(p: XNode): MarkedText {
         const t = c.children.filter((x): x is string => typeof x === "string").join("");
         const s = (c.attrs.Style ?? "").toLowerCase().split("+");
         const mark = (s.includes("bold") ? BOLD : 0) | (s.includes("italic") ? ITALIC : 0) | (s.includes("underline") ? UNDERLINE : 0);
-        text += t;
-        style += String(mark).repeat(t.length);
+        const said = s.includes("allcaps") ? t.toUpperCase() : t;
+        text += said;
+        style += String(mark).repeat(said.length);
       } else if (c.name !== "Paragraph") walk(c);
     }
   };
@@ -526,11 +529,13 @@ export function parseLaidOut(text: string): Imported {
       openParen = false;
       continue;
     }
-    if (paperOnly(raw)) {
+    const at = textIndent(raw) - left;
+    // A number straight under what's said or done, set in as that is, goes on with it ("...in room / 42."): it's not the page's.
+    const goesOn = /^\d/.test(t) && !gap && (speech ? at >= 6 && at < 16 : at < 6 && lines[lines.length - 1]?.type === "action");
+    if (paperOnly(raw) && !goesOn) {
       if (/^\(MORE\)$/i.test(t)) more = speakerName([...lines].reverse().find((l) => l.type === "character")?.text ?? "");
       continue;
     }
-    const at = textIndent(raw) - left;
     const join = !gap;
     gap = false;
     if (more !== null && at >= 16 && isCue(t) && speakerName(t) === more) {
@@ -573,9 +578,12 @@ function laidOutTitlePage(rows: string[], left: number): { title: string; page: 
   let open = false;
   for (const r of rows.slice(0, start)) {
     const t = r.trim();
-    if (paperOnly(r) && t) continue;
     const at = textIndent(r) - left;
-    open = grouped(groups, open, at >= 38 ? "right" : at >= 6 ? "center" : "left", t ? tidy(t) : null);
+    const align: Group["align"] = at >= 38 ? "right" : at >= 6 ? "center" : "left";
+    // A number may be the title (1917), or go on with the lines above it (an address's): else it's the page's.
+    const titles = align === "center" && !groups.some((g) => g.align === "center");
+    if (t && paperOnly(r) && !(/^\d/.test(t) && (open || titles))) continue;
+    open = grouped(groups, open, align, t ? tidy(t) : null);
   }
   return { ...pageFromGroups(groups), next: start };
 }

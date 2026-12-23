@@ -19,8 +19,10 @@ import {
   deleteReply,
   editComment,
   editReply,
+  halfWritten,
   isLocked,
   me,
+  newKey,
   scriptSel,
   setCommentStatus,
   setShown,
@@ -110,13 +112,13 @@ function NewCard({ pending }: { pending: Composer }) {
     <article class="comment-card active writing" data-id={NEW} aria-label="New comment">
       <Byline by={me()} at="" />
       {pending.note !== null && <OnNote d={d} note={pending.note} />}
-      <WriteBody label="Comment" action="Comment" post={post} cancel={cancel} startScript={linesUnder(pending)} />
+      <WriteBody what={newKey(pending)} label="Comment" action="Comment" post={post} cancel={cancel} startScript={linesUnder(pending)} />
     </article>
   );
 }
 
 function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
-  const [editing, setEditing] = useState<boolean | null>(null); // null: it hasn't been yet
+  const [editing, setEditing] = useState<boolean | null>(halfWritten.has(r.id) || null); // null: it hasn't been yet
   return (
     <li class="comment-reply">
       <Byline by={r.by} at={r.at}>
@@ -129,6 +131,7 @@ function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
       </Byline>
       {editing ? (
         <WriteBody
+          what={r.id}
           initial={r.body}
           label="Reply"
           action="Save"
@@ -145,16 +148,14 @@ function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
   );
 }
 
-/** Replies half written, by the comment they're to. Their box goes when another card's picked out: what's in it is there again when it's back. */
-const halfWritten = new Map<string, Block[]>();
-
-/** Under the card picked out: a reply to it. One line to begin with; what's along its foot shows once it's being written. */
+/** Under the card picked out: a reply to it. One line to begin with; what's along its foot shows once it's being written. Half written, it's there again when the card's picked out again. */
 function ReplyBox({ id }: { id: string }) {
+  const what = `to ${id}`;
   const [round, setRound] = useState(0);
-  const [body, setBody] = useState(halfWritten.get(id) ?? []);
+  const [body, setBody] = useState(halfWritten.get(what) ?? []);
   const [typing, setTyping] = useState(false);
   const write = (b: Block[]) => {
-    halfWritten.set(id, b);
+    halfWritten.set(what, b);
     setBody(b);
   };
   const startAfresh = () => {
@@ -190,7 +191,7 @@ function ReplyBox({ id }: { id: string }) {
 }
 
 function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }) {
-  const [editing, setEditing] = useState<boolean | null>(null); // null: it hasn't been yet
+  const [editing, setEditing] = useState<boolean | null>(halfWritten.has(c.id) || null); // null: it hasn't been yet
   const open = isOpen(c);
   /** Picked out: with the note it's on, if it's on one. */
   const pick = (e: MouseEvent) => {
@@ -225,6 +226,7 @@ function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }
       {c.note !== null && <OnNote d={d} note={c.note} />}
       {editing ? (
         <WriteBody
+          what={c.id}
           initial={c.body}
           label="Comment"
           action="Save"

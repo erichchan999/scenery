@@ -198,6 +198,21 @@ test.describe("comments", () => {
     await expect(card(page).locator(".comment-gone")).toHaveText("The text it was on is gone: “Ruth”");
   });
 
+  test("stay on their words when a key that does nothing (Backspace at the very start) comes before a change further on", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 2, 0, 4, "How hard?");
+    await line(page, 0).click();
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Backspace");
+    await line(page, 6).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("x");
+    await expect.poll(async () => (await fileOf(page)).drafts[0].script[7].text).toBe("x");
+    expect((await fileOf(page)).drafts[0].comments[0]).toMatchObject({ from: [2, 0], to: [2, 4] });
+    await expect(card(page)).not.toContainText("is gone");
+  });
+
   test("can have some script in it: Script puts in the lines it's on, to write as you'd have them, elements and all; posted, it reads as script and copies into the script", async ({ app: page }) => {
     await openScript(page);
     await select(page, 5, 0, 4);
@@ -213,7 +228,12 @@ test.describe("comments", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Control+3");
     // The toolbar's elements are the snippet's, while it's being written.
-    await expect(page.getByRole("toolbar", { name: "Elements" }).getByRole("button", { name: "Character" })).toHaveAttribute("aria-pressed", "true");
+    const element = page.getByRole("toolbar", { name: "Elements" }).getByRole("button", { pressed: true });
+    await expect(element).toHaveAccessibleName("Character");
+    await page.keyboard.press("Control+z");
+    await expect(element).toHaveAccessibleName("Action");
+    await page.keyboard.press("Control+Shift+z");
+    await expect(element).toHaveAccessibleName("Character");
     await page.keyboard.type("Frank");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Again?");
@@ -329,6 +349,136 @@ test.describe("comments", () => {
     await page.keyboard.type(SONG);
     await writing.getByRole("button", { name: "Comment", exact: true }).click();
     await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]?.body).toEqual([{ type: "spotify", url: SONG }]);
+  });
+
+  test("what's put in goes where the caret is: over words selected, after script being written, several pictures in order; taken out, the keyboard's back in the text", async ({ app: page }) => {
+    await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Player</title>" }));
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    const said = writing.getByRole("textbox", { name: "Comment" });
+    await expect(said).toBeFocused();
+    /** What's in it, top to bottom: words, [pictures], {script} and a song (♪). */
+    const inIt = () =>
+      writing.locator(".body-editor").evaluate((ed) =>
+        [...ed.querySelectorAll("textarea, img, .snippet, iframe")].map((el) =>
+          el instanceof HTMLTextAreaElement ? el.value : el instanceof HTMLImageElement ? `[${el.alt}]` : el.matches(".snippet") ? `{${el.textContent}}` : "♪",
+        ),
+      );
+    await page.keyboard.type("Play this one now");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+    for (let i = 0; i < 8; i++) await page.keyboard.press("Shift+ArrowLeft"); // "this one"
+    await page.evaluate((song) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", song);
+      document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, SONG);
+    await expect.poll(inIt).toEqual(["Play", "♪", "now"]);
+
+    await writing.getByRole("textbox").last().click();
+    await page.keyboard.press("End");
+    await writing.getByRole("button", { name: "Script", exact: true }).click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Sleet.");
+    const picture = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await writing.locator('input[type="file"]').setInputFiles([picture("one.png"), picture("two.png")]);
+    await expect.poll(async () => (await inIt()).filter(Boolean)).toEqual(["Play", "♪", "now", "{Sleet.}", "[one]", "[two]"]);
+
+    await writing.locator(".snippet .ln").click();
+    // At once: a key pressed before the next frame isn't lost.
+    const straightAfter = await writing.getByRole("button", { name: "Take out this script" }).evaluate(async (button) => {
+      (button as HTMLElement).click();
+      await null;
+      return document.activeElement!.tagName;
+    });
+    expect(straightAfter).toBe("TEXTAREA");
+    await page.keyboard.type("!");
+    await expect.poll(async () => (await inIt()).filter(Boolean)).toEqual(["Play", "♪", "now!", "[one]", "[two]"]);
+  });
+
+  test("where the browser can't make a WebP picture (Safari), what's clear in one that's shrunk is white, not black", async ({ app: page }) => {
+    const wide = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1700;
+      canvas.height = 10;
+      const png = canvas.toDataURL("image/png");
+      const make = HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL = function (type, quality) {
+        return make.call(this, type === "image/webp" ? "image/png" : type, quality);
+      };
+      return png.split(",")[1];
+    });
+    await openScript(page);
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await writing.locator('input[type="file"]').setInputFiles({ name: "clear.png", mimeType: "image/png", buffer: Buffer.from(wide, "base64") });
+    await expect(writing.locator("img")).toHaveAttribute("src", /^data:image\/jpeg/);
+    const colour = await writing.locator("img").evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return [...ctx.getImageData(5, 5, 1, 1).data];
+    });
+    expect(colour).toEqual([255, 255, 255, 255]);
+  });
+
+  test("one half written is there to go on with after a look at the cards or at another draft; starting another goes back to it", async ({ app: page }) => {
+    await openScript(page);
+    await page.locator(".draft-name").click();
+    await page.getByRole("menuitem", { name: "New draft", exact: true }).click();
+    await select(page, 2, 0, 4);
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("How hard?");
+    await writing.getByRole("button", { name: "Script", exact: true }).click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Sleet.");
+    const asLeft = async () => {
+      await expect(writing.getByRole("textbox", { name: "Comment" }).first()).toHaveValue("How hard?");
+      await expect(writing.locator(".snippet .ln")).toHaveText(["Sleet."]);
+      await expect.poll(async () => (await highlights(page))["scenery-comment-active"]).toBe(1);
+    };
+
+    await page.getByRole("tab", { name: "Cards" }).click();
+    await expect(writing).toHaveCount(0);
+    await page.getByRole("tab", { name: "Script" }).click();
+    await asLeft();
+    await page.getByRole("button", { name: "Previous draft" }).click();
+    await expect(writing).toHaveCount(0);
+    await page.getByRole("button", { name: "Next draft" }).click();
+    await asLeft();
+
+    await line(page, 9).click();
+    await page.keyboard.press("Control+Alt+n");
+    await expect(page.locator(".banner")).toContainText("Post the comment you're writing first, or cancel it.");
+    await asLeft();
+    await expect(writing.getByRole("textbox", { name: "Comment" }).last()).toBeFocused();
+    await page.keyboard.press("Control+Enter");
+    await expect(said(card(page))).toHaveText("How hard?");
+
+    // Posted, there's nothing to go back to: the next one starts empty.
+    await line(page, 9).click();
+    await page.keyboard.press("Control+Alt+m");
+    await expect(writing.getByRole("textbox", { name: "Comment" })).toHaveValue("");
+  });
+
+  test("a change half made to one is there again after a look at the cards", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 2, 0, 4, "How hard?");
+    await card(page).getByRole("button", { name: "More for this comment" }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Very?");
+    await page.getByRole("tab", { name: "Cards" }).click();
+    await page.getByRole("tab", { name: "Script" }).click();
+    const changed = card(page).locator(":scope > .comment-edit textarea");
+    await expect(changed).toHaveValue("How hard? Very?");
+    await changed.click();
+    await page.keyboard.press("Control+Enter");
+    await expect(said(card(page))).toHaveText("How hard? Very?");
   });
 
   test("a reply half written is there again when its card's picked out again, or after a look at the cards; posted, the box is empty", async ({ app: page }) => {
@@ -1129,9 +1279,15 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await page.keyboard.type("taxi");
     const counted = page.locator(".find-count");
     await expect(counted).toHaveText(`1 of ${count}`);
-    await expect
-      .poll(() => page.evaluate(() => [CSS.highlights.get("scenery-find")?.size ?? 0, CSS.highlights.get("scenery-find-current")?.size ?? 0]))
-      .toEqual([count - 1, 1]);
+    const marked = () => page.evaluate(() => [CSS.highlights.get("scenery-find")?.size ?? 0, CSS.highlights.get("scenery-find-current")?.size ?? 0]);
+    await expect.poll(marked).toEqual([count - 1, 1]);
+    // Left open while the cards are looked at, it has them marked on coming back.
+    await page.getByRole("tab", { name: "Cards" }).click();
+    await expect.poll(marked).toEqual([0, 0]);
+    await openScript(page);
+    await expect(counted).toHaveText(`1 of ${count}`);
+    await expect.poll(marked).toEqual([count - 1, 1]);
+    await find.click();
     await page.keyboard.press("Enter");
     await expect(counted).toHaveText(`2 of ${count}`);
     await page.keyboard.press("Shift+Enter");
@@ -1148,6 +1304,34 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await expect(find).toHaveValue("TAXI");
     await find.fill("zebra crossing");
     await expect(counted).toHaveText("Not found");
+
+    // Left open, it isn't there in the next project.
+    await page.getByRole("button", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: "New project" }).click();
+    await expect(page.locator(".board-title-input")).toBeFocused();
+    await expect(editor(page)).toBeVisible();
+    await expect(find).toHaveCount(0);
+  });
+
+  test("the script changed so there are fewer to find, the last is the one looked at, and what Esc selects", async ({ app: page }) => {
+    const last = sampleScript().map((l) => /taxi/i.test(l.text)).lastIndexOf(true);
+    const count = sampleScript().reduce((n, l) => n + l.text.toLowerCase().split("taxi").length - 1, 0);
+    await openScript(page);
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" Taxi");
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("taxi");
+    await page.keyboard.press("Shift+Enter"); // round to the last, just typed
+    const counted = page.locator(".find-count");
+    await expect(counted).toHaveText(`${count + 1} of ${count + 1}`);
+    await line(page, last).click();
+    await page.keyboard.press("Control+z");
+    await expect(counted).toHaveText(`${count} of ${count}`);
+    await page.getByRole("searchbox", { name: "Find" }).click();
+    await page.keyboard.press("Escape");
+    await expect(line(page, last)).toHaveClass(/current/);
+    expect(await page.evaluate(() => getSelection()!.toString())).toMatch(/^taxi$/i);
   });
 
   test("locked, a draft can only be commented on until it's unlocked; the lock is saved with the project", async ({ app: page }) => {
@@ -1169,6 +1353,14 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await page.keyboard.press("Enter");
     await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
     await expect(page.locator(".banner")).toContainText("This draft is locked.");
+
+    // An accent's key (or any input method) can't be stopped: what it types goes again, the caret where it was.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.insertText", { text: "é" });
+    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
+    await expect(line(page, 1)).toHaveClass(/current/);
+    expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe("INT. TAXI - NIGHT".length);
 
     // No notes: only comments.
     await select(page, 2, 0, 4);

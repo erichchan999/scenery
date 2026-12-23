@@ -8,10 +8,12 @@ import {
   inParens,
   joinWithNext,
   joinWithPrevious,
+  lineAt,
   linesOf,
   linesToText,
   looksLikeSceneHeading,
   ordered,
+  plainText,
   readScript,
   replace,
   setElement,
@@ -188,6 +190,13 @@ describe("selections", () => {
     expect(linesOf({ anchor: at(1, 0), focus: at(1, 0) })).toEqual([1, 1]);
   });
 
+  it("counts as in the caret's line, if it has text of that", () => {
+    expect(lineAt({ anchor: at(1, 0), focus: at(1, 0) })).toBe(1);
+    expect(lineAt({ anchor: at(1, 0), focus: at(2, 0) })).toBe(1);
+    expect(lineAt({ anchor: at(1, 0), focus: at(2, 3) })).toBe(2);
+    expect(lineAt({ anchor: at(2, 3), focus: at(0, 1) })).toBe(0);
+  });
+
   it("slices out what's selected, lines and all", () => {
     const lines = [L("character", "MAYA"), L("dialogue", "Hello there.")];
     expect(slice(lines, at(0, 2), at(1, 5))).toEqual([L("character", "YA"), L("dialogue", "Hello")]);
@@ -211,6 +220,12 @@ describe("setElement: Tab, the toolbar, the picker", () => {
     expect(back.lines).toEqual([L("dialogue", "beat")]);
     expect(back.shift.get(0)).toBe(-1);
     expect(setElement([L("action", "")], 0, 0, "parenthetical").lines).toEqual([L("parenthetical", "()")]);
+  });
+
+  it("takes off only brackets that are round all of it", () => {
+    const back = (text: string) => setElement([L("parenthetical", text)], 0, 0, "dialogue").lines[0].text;
+    expect(back("(beat) and (then)")).toBe("(beat) and (then)");
+    expect(back("(quietly (to herself))")).toBe("quietly (to herself)");
   });
 
   it("Tab goes round the elements in the toolbar's order", () => {
@@ -265,6 +280,10 @@ describe("reading and writing", () => {
 
   it("plain text becomes lines of one element, without blank lines or tabs", () => {
     expect(textToLines("One.\r\n\r\n\tTwo.  \n", "dialogue")).toEqual([L("dialogue", "One."), L("dialogue", "    Two.")]);
+  });
+
+  it("text from elsewhere goes in with ordinary spaces, for its tabs and its non-breaking ones", () => {
+    expect(plainText("a\tb\u00a0c ")).toBe("a    b c ");
   });
 
   it("lines become text as they'd read: capitals, brackets, blank lines between elements but not inside a speech", () => {

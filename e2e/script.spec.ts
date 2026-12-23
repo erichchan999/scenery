@@ -35,6 +35,21 @@ async function blankScript(page: Page) {
 
 const L = (type: ElementType, text: string): ScriptLine => ({ type, text });
 
+/** Paste text copied from another program. */
+const paste = (page: Page, text: string) =>
+  page.evaluate((text) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    document.querySelector(".script-text")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+
+/** Type as an input method does: what's being composed, a step at a time, then what's settled on. */
+async function compose(page: Page, steps: string[], settled: string) {
+  const cdp = await page.context().newCDPSession(page);
+  for (const text of steps) await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp.send("Input.insertText", { text: settled });
+}
+
 test.describe("the tabs", () => {
   test("Cards and Script: each shows its own, and nothing of the other", async ({ app: page }) => {
     await expect(cardsTab(page)).toHaveAttribute("aria-selected", "true");
@@ -194,9 +209,14 @@ test.describe("writing", () => {
     expect((await lines(page))[1]).toEqual(["dialogue", ""]);
 
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+A"); // a capital does as well
+    await expect(picker).toHaveCount(0);
+    expect((await lines(page))[1]).toEqual(["action", ""]);
+
+    await page.keyboard.press("Enter");
     await page.keyboard.type("x"); // not an element's letter: it types
     await expect(picker).toHaveCount(0);
-    expect((await lines(page))[1]).toEqual(["dialogue", "x"]);
+    expect((await lines(page))[1]).toEqual(["action", "x"]);
   });
 
   test("Shift+Enter: another line of the same element; Backspace at a line's start joins it to the one before", async ({ app: page }) => {
@@ -228,6 +248,60 @@ test.describe("writing", () => {
     await expect(editor(page)).toBeFocused();
     await page.keyboard.type("!"); // the caret stayed where it was
     expect(await lines(page)).toEqual([["action", "beat!"]]);
+  });
+
+  test("a line selected with a triple-click is the one the toolbar shows and Tab changes, not the one after it", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+2");
+    await page.keyboard.type("Rain.");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.press("Alt+5");
+    await page.keyboard.type("Hello.");
+    await line(page, 0).click({ clickCount: 3 });
+    await expect(page.getByRole("button", { name: "Action" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Tab"); // action → character
+    expect(await lines(page)).toEqual([
+      ["character", "Rain."],
+      ["dialogue", "Hello."],
+    ]);
+  });
+
+  test("a line come or gone above the caret: the toolbar shows the line it's in, and it's there after a look at the cards", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("INT. BANK");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Rain.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Alt+3");
+    await page.keyboard.type("MAYA");
+    const element = page.getByRole("toolbar", { name: "Elements" }).getByRole("button", { pressed: true });
+    await expect(element).toHaveAccessibleName("Character");
+
+    // The empty line above goes.
+    await line(page, 2).click();
+    await page.keyboard.press("Home");
+    await expect(element).toHaveAccessibleName("Action");
+    await page.keyboard.press("Backspace");
+    expect(await lines(page)).toEqual([
+      ["scene", "INT. BANK"],
+      ["action", "Rain."],
+      ["character", "MAYA"],
+    ]);
+    await expect(line(page, 1)).toHaveClass(/current/);
+    await expect(element).toHaveAccessibleName("Action");
+
+    // And one goes in above.
+    await page.keyboard.press("Enter");
+    await cardsTab(page).click();
+    await openScript(page);
+    await page.keyboard.type("Hard ");
+    expect(await lines(page)).toEqual([
+      ["scene", "INT. BANK"],
+      ["action", ""],
+      ["action", "Hard Rain."],
+      ["character", "MAYA"],
+    ]);
   });
 
   test("( on an empty line of dialogue starts a parenthetical; ) steps over its closing bracket", async ({ app: page }) => {
@@ -285,6 +359,143 @@ test.describe("writing", () => {
     ]);
   });
 
+  test("a name typed in full is kept to by Enter and Tab, where a longer one starts with it too", async ({ app: page }) => {
+    await blankScript(page);
+    for (const name of ["MAYA", "MAYA'S MOM"]) {
+      await page.keyboard.press("Alt+3");
+      await page.keyboard.type(name);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Hi.");
+      await page.keyboard.press("Enter");
+    }
+    await page.keyboard.press("Alt+3");
+    await page.keyboard.type("maya");
+    await expect(page.locator(".completions li")).toHaveText(["MAYA", "MAYA'S MOM"]);
+    await page.keyboard.press("Enter");
+    expect((await lines(page)).slice(4)).toEqual([
+      ["character", "MAYA"],
+      ["dialogue", ""],
+    ]);
+
+    // Taken with Tab, it isn't offered again: another Tab changes the element, as ever.
+    await page.keyboard.press("Alt+3");
+    await page.keyboard.type("maya");
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".completions")).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    expect((await lines(page))[5]).toEqual(["parenthetical", "(MAYA)"]);
+  });
+
+  test("bold text is written as any other is: names are suggested, and INT. makes a scene heading", async ({ app: page }) => {
+    await openScript(page);
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Alt+3");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.type("r");
+    await expect(page.locator(".completions li")).toHaveText(["RUTH"]);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Alt+2");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.type("int. dock");
+    expect((await lines(page)).slice(-2)).toEqual([
+      ["character", "RUTH"],
+      ["scene", "int. dock"],
+    ]);
+    await expect(line(page, sampleScript().length + 1).locator(".mark-b")).toHaveText("int. dock");
+  });
+
+  test("text composed with an input method: Ctrl+Z takes it back, the caret where it was; after Ctrl+B it's bold, and what's typed after it", async ({ app: page }) => {
+    await openScript(page);
+    await line(page, 1).click();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+    await compose(page, ["k", "か", "かわ"], "川");
+    await expect(line(page, 1)).toHaveText("INT. 川TAXI - NIGHT");
+    await page.keyboard.press("Control+z");
+    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
+    await page.keyboard.type("X");
+    await expect(line(page, 1)).toHaveText("INT. XTAXI - NIGHT");
+
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Alt+2");
+    await page.keyboard.type("Caf");
+    await page.keyboard.press("Control+b");
+    await compose(page, ["´"], "é");
+    await page.keyboard.type("s");
+    expect((await lines(page)).at(-1)).toEqual(["action", "Cafés"]);
+    await expect(line(page, sampleScript().length).locator(".mark-b")).toHaveText("és");
+  });
+
+  test("composed over what's selected, it takes its place as typing would: over lines, marked as what it starts with, and Ctrl+Z puts it all back", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+2");
+    await page.keyboard.type("Rain ");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.type("falls");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.type(" hard.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Thunder ");
+    await page.keyboard.press("Control+i");
+    await page.keyboard.type("rolls.");
+    const [first, second] = [line(page, 0), line(page, 1)];
+    await expect(second.locator(".mark-i")).toHaveText("rolls.");
+
+    // From the end of a line on into the next: what's left of that keeps its italics.
+    await first.click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+Home");
+    for (let i = 0; i < 8; i++) await page.keyboard.press("Shift+ArrowRight");
+    expect(await page.evaluate(() => getSelection()!.toString().replace(/\s+/g, " "))).toBe(" Thunder ");
+    await compose(page, ["´"], "É");
+    expect(await lines(page)).toEqual([["action", "Rain falls hard.Érolls."]]);
+    await expect(first.locator(".mark-i")).toHaveText("rolls.");
+    await page.keyboard.press("Control+z");
+    expect(await lines(page)).toEqual([
+      ["action", "Rain falls hard."],
+      ["action", "Thunder rolls."],
+    ]);
+    expect(await page.evaluate(() => getSelection()!.toString().replace(/\s+/g, " "))).toBe(" Thunder ");
+
+    // Over some bold text: bold.
+    await first.locator(".mark-b").dblclick();
+    await compose(page, ["k", "か", "かわ"], "川");
+    await expect(first).toHaveText("Rain 川 hard.");
+    await expect(first.locator(".mark-b")).toHaveText("川");
+  });
+
+  test("an accent's key closes the element picker, as any other key does: the letter after it is typed", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.type("INT. BANK");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".element-picker")).toBeVisible();
+    await compose(page, ["´"], "É");
+    await expect(page.locator(".element-picker")).toHaveCount(0);
+    await page.keyboard.type("steban waits.");
+    expect(await lines(page)).toEqual([
+      ["scene", "INT. BANK"],
+      ["action", "Ésteban waits."],
+    ]);
+  });
+
+  test("what a browser says it's doing with text being composed is left to it, Safari's own ways of saying so too", async ({ app: page }) => {
+    await openScript(page);
+    const stopped = await editor(page).evaluate((el) =>
+      ["insertCompositionText", "insertFromComposition", "deleteCompositionText", "deleteByComposition", "insertFromDrop"].filter((inputType) => {
+        const e = new InputEvent("beforeinput", { data: "é", bubbles: true, cancelable: true });
+        Object.defineProperty(e, "inputType", { value: inputType }); // Chrome takes away those it doesn't know
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      }),
+    );
+    expect(stopped).toEqual(["insertFromDrop"]);
+  });
+
   test("(CONT'D) after the name of a character who speaks again, with no one else in between", async ({ app: page }) => {
     await blankScript(page);
     await page.keyboard.type("INT. A");
@@ -320,15 +531,22 @@ test.describe("writing", () => {
     ]);
 
     await page.keyboard.press("Enter");
-    await page.evaluate(() => {
-      const data = new DataTransfer();
-      data.setData("text/plain", "First line.\n\nSecond line.\n");
-      document.querySelector(".script-text")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-    });
+    await paste(page, "First line.\n\nSecond line.\n");
     expect((await lines(page)).slice(-2)).toEqual([
       ["dialogue", "First line."],
       ["dialogue", "Second line."],
     ]);
+  });
+
+  test("part of a line pasted goes in as it is, the spaces at its ends too", async ({ app: page }) => {
+    await blankScript(page);
+    await page.keyboard.press("Alt+2");
+    await paste(page, "Rain ");
+    await page.keyboard.type("falls.");
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+    await paste(page, " still");
+    expect(await lines(page)).toEqual([["action", "Rain still falls."]]);
   });
 
   test("a whole line, selected with Shift+↓: Ctrl+X takes it out, Ctrl+V puts it above another line, typing replaces its text", async ({ app: page }) => {
@@ -857,7 +1075,13 @@ test.describe("title page", () => {
     await expect(preview.locator(".title-middle > div")).toHaveText(["THE LAST FARE", "", "Written by", "", "Ruth Okafor"]);
     await expect(preview.locator(".lit")).toHaveText(["Ruth Okafor"]);
 
-    await dialog.getByRole("button", { name: "+ Today's date" }).click();
+    // The keyboard goes to its box at once: a key pressed before the next frame isn't lost.
+    const straightAfter = await dialog.getByLabel("Draft").evaluate(async (box) => {
+      box.closest(".modal")!.querySelector<HTMLElement>(".title-today")!.click();
+      await null;
+      return document.activeElement === box;
+    });
+    expect(straightAfter).toBe(true);
     const today = await page.evaluate(() => new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }));
     await expect(dialog.getByLabel("Draft")).toHaveValue(today);
     await expect(dialog.getByLabel("Draft")).toBeFocused();
@@ -882,6 +1106,23 @@ test.describe("title page", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
     await expect(page.locator("#print-root .title-page .title-middle > div")).toHaveText(["THE LAST FARE", "", "Written by", "", "Ruth Okafor"]);
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  });
+
+  test("saved just as it was, it's nothing to take back, however its file has it written", async ({ app: page }) => {
+    const titlePage = { ...emptyTitlePage(), credit: "Written by", authors: "Ruth Okafor\n" };
+    await writeFile(page, "Titled.scenery", serialize({ ...sampleBoard(), drafts: [{ ...firstDraft(sampleScript()), titlePage }] }, { ...DEFAULT_VIEW, tab: "script" }));
+    await controls(page, { open: "Titled.scenery" });
+    await page.keyboard.press("Control+o");
+    await expect(page.locator(".file-status")).toHaveText("Titled.scenery");
+    const dialog = page.getByRole("dialog", { name: "Title page" });
+    await page.locator(".screen-title-page").click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
+    await page.locator(".screen-title-page").click();
+    await dialog.getByLabel("Draft").fill("Second draft");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "true");
   });
 
   test("Esc or Cancel leaves it as it was", async ({ app: page }) => {

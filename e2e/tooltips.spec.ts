@@ -45,11 +45,13 @@ test("a card says all that's on it only when some of it's cut off", async ({ app
   await expect(tooltip(page)).toHaveCount(0);
 
   await text.dblclick();
-  await page.keyboard.type("One line after another, on and on. ".repeat(12));
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(` ${"One line after another, on and on. ".repeat(12)}(Enter Ruth)`);
   await page.keyboard.press("Escape");
   await page.mouse.move(5, 5);
   await text.hover();
-  await expect(tooltip(page)).toContainText("on and on");
+  await expect(tooltip(page)).toContainText("on and on. (Enter Ruth)");
+  await expect(tooltip(page).locator("kbd")).toHaveCount(0); // what's written there, not a key to press
 });
 
 test("a divider's name too long for its line is cut off there, and said in full when it's pointed at", async ({ app: page }) => {

@@ -19,6 +19,7 @@ import { backToScript } from "../scriptHandle";
 import type { Draft } from "../model";
 import { Caret, ChevronDownIcon, ChevronUpIcon, CloseIcon, CompareIcon, UnfoldIcon } from "./icons";
 import { CopyScript } from "./Body";
+import { Marked } from "./Marked";
 import { useEscape } from "./Menu";
 import { useKeyboardIn } from "./Modal";
 
@@ -134,7 +135,7 @@ function SceneView({ r, index, base, unfolded }: { r: SceneRow; index: number; b
               return (
                 <div key={side} class={`compare-cell ${side}${mark}`} data-side={side}>
                   <div class="ln" data-type={l.type} data-i={base[side] + k} data-at-left={left[side].has(k) ? "" : undefined}>
-                    {l.text}
+                    <Marked text={l.text} style={l.style} />
                   </div>
                 </div>
               );

@@ -135,13 +135,31 @@ test.describe("in the timeline", () => {
     await expect(card(page, "c2")).toBeHidden();
     const gap = (await page.locator(".timeline .slot").nth(1).boundingBox())!;
     expect(gap.width).toBeGreaterThan(100);
+    await page.keyboard.press("Enter"); // held, it can't be written on
     await page.keyboard.press("Escape");
     await expect(card(page, "c2")).toBeVisible();
     await page.mouse.up();
     await expect(page.locator(".drag-layer")).toHaveCount(0);
+    await expect(page.locator(".card textarea")).toHaveCount(0);
     expect(await order(page)).toEqual(start);
     await expect(card(page, "c2")).toHaveClass(/selected/); // Esc cancelled the drag, not the selection
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
+  });
+
+  test("a scene deleted in the middle of its drag is gone from the hand too, and nothing's dropped", async ({ app: page }) => {
+    const before = await order(page);
+    const from = await center(card(page, "c2"));
+    await press(page, from);
+    await page.mouse.move(from.x + 60, from.y + 10, { steps: 4 });
+    await expect(page.locator(".drag-layer .ghost")).toHaveCount(1);
+    await page.keyboard.press("Delete");
+    await expect(card(page, "c2")).toHaveCount(0);
+    await page.mouse.move(from.x + 400, from.y + 10, { steps: 4 });
+    await expect(page.locator(".drag-layer")).toHaveCount(0);
+    await page.mouse.up();
+    expect(await order(page)).toEqual(before.filter((id) => id !== "c2"));
+    await page.keyboard.press("Control+z");
+    expect(await order(page)).toEqual(before);
   });
 
   test("still holding Shift, dragging one of the selected scenes moves them all", async ({ app: page }) => {

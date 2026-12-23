@@ -33,6 +33,11 @@ describe("wrap", () => {
     expect(wrap("abcdefghij", 4).map((r) => r.text)).toEqual(["abcd", "efgh", "ij"]);
   });
 
+  it("never breaks an emoji in two", () => {
+    expect(wrap("😀😀😀", 3).map((r) => r.text)).toEqual(["😀", "😀", "😀"]);
+    expect(wrap("😀😀😀", 4).map((r) => r.text)).toEqual(["😀😀", "😀"]);
+  });
+
   it("an empty text is one empty line", () => {
     expect(wrap("", 10)).toEqual([{ text: "", at: 0 }]);
   });
@@ -88,6 +93,26 @@ describe("paginate", () => {
     expect(pages).toHaveLength(2);
     expect(texts(pages[0]).at(-1)).toBe("Line 26.");
     expect(texts(pages[1])).toEqual(["INT. ROOM", "", "Something."]);
+  });
+
+  it("nor a heading whose action or speech won't break, nor one over another heading", () => {
+    const long = `${"word ".repeat(60).trim()}.`; // one sentence of 5 lines, or of 9 in dialogue
+    const under = [[L("action", long)], [L("character", "MAYA"), L("dialogue", long)], [L("shot", "CLOSE ON"), L("action", "Go. Now.")]];
+    for (const after of under) {
+      for (let n = 18; n <= 27; n++) {
+        const lines = [...actions(n), L("scene", "INT. ROOM"), ...after];
+        const pages = paginate(lines);
+        for (const p of pages) expect(["scene", "shot"], `after ${n} lines`).not.toContain(kinds(p).at(-1));
+        // Every line's still there, in order.
+        expect([...new Set(pages.flatMap((p) => p.rows.map((r) => r.line)))]).toEqual(lines.map((_, i) => i));
+      }
+    }
+  });
+
+  it("a heading over something longer than a page doesn't get a page to itself", () => {
+    const pages = paginate([...actions(5), L("scene", "INT. ROOM"), L("action", "word ".repeat(800).trim())]);
+    expect(kinds(pages[0]).at(-1)).toBe("scene");
+    expect(pages[1].start).toEqual({ line: 6, at: 0 });
   });
 
   it("breaks action at the end of a sentence, at least two lines on each page", () => {

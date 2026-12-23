@@ -8,7 +8,7 @@
 
 import { createContext, type ComponentChildren, type JSX, type RefObject } from "preact";
 import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { keep } from "../dom";
+import { composing, keep } from "../dom";
 import { Caret, CheckIcon, MoreIcon } from "./icons";
 
 /**
@@ -23,7 +23,7 @@ export function useEscape(open: boolean, close: () => void) {
   useLayoutEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || composing(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       latest.current();

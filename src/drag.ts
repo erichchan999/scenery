@@ -3,13 +3,14 @@
 //
 // While dragging, the originals stay where they are (dimmed) and a preview
 // follows the pointer. Nothing changes on the board until the drop, which
-// is a single undo step. Esc cancels.
+// is a single undo step. Esc cancels, and so does anything that takes what's
+// dragged off the board (Delete, Ctrl+X, Ctrl+Z).
 
 import { signal } from "@preact/signals";
 import { SCRATCH_CARD, TIMELINE_CARD, type Point } from "./model";
 import { toWorld, type Rect } from "./geometry";
 import { isOver } from "./dom";
-import { moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
+import { idTaken, moveToScratch, moveToTimeline, orderedDragIds, scratchDropLayout } from "./ops";
 import { timelineInsertion } from "./dropTarget";
 import { board, camera, change, selection, timelineZoom } from "./store";
 
@@ -161,6 +162,10 @@ function update(s: Session) {
   const b = board.value;
   const ids = s.ids!;
   const p = s.pointer;
+  if (!ids.every((id) => idTaken(b, id))) {
+    s.drop = null;
+    return cancel();
+  }
   const hasCards = ids.some((id) => id in b.cards);
   const viewport = document.querySelector(".scratch .viewport");
   const timeline = document.querySelector<HTMLElement>(".pane.timeline");

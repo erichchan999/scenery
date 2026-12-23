@@ -58,7 +58,8 @@ export function wrap(text: string, width: number): WrappedRow[] {
       const afterDash = DASH.test(rest[j - 1]) && j >= 2 && rest[j - 2] !== " " && !DASH.test(rest[j - 2]) && /[^\s\d\-‐‒–—]/.test(rest[j]);
       if ((afterSpace || afterDash) && ink <= width) cut = j;
     }
-    if (cut <= 0) cut = width;
+    // (Between characters, not in the middle of one: an emoji is two in the text.)
+    if (cut <= 0) cut = width > 1 && /[\ud800-\udbff]/.test(rest[width - 1]) ? width - 1 : width;
     rows.push({ text: rest.slice(0, cut).trimEnd(), at });
     at += cut;
   }
@@ -104,6 +105,8 @@ interface Part {
 }
 
 const whole = (block: Block): Part => ({ block, offset: 0, rows: block.rows });
+
+const isHeading = (b: Block | undefined) => b?.type === "scene" || b?.type === "shot";
 
 /** The block's rows as printed lines; `offset`: where in its text the part they're wrapped from starts. */
 const asPrinted = (b: Block, rows: WrappedRow[], offset = 0, kind: RowKind = b.place): PrintRow[] =>
@@ -179,22 +182,6 @@ export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: b
   }
   const putPart = (p: Part, before = p.block.before, rows = p.rows) =>
     put(p.block, asPrinted(p.block, rows, p.offset), { line: p.block.line, at: typedAt(p.block, p.offset) }, before);
-
-  /** Rows the next thing needs on this page to start here. */
-  function startOf(index: number): number {
-    const b = blocks[index];
-    if (!b) return 0;
-    if (b.type === "character") {
-      let rows = b.rows.length;
-      for (let j = index + 1; j < blocks.length && (blocks[j].type === "dialogue" || blocks[j].type === "parenthetical"); j++) {
-        rows += blocks[j].rows.length;
-      }
-      // The name and a couple of lines of what's said (or all of it, if that's less), and (MORE).
-      return b.before + Math.min(rows, b.rows.length + 3);
-    }
-    if (b.type === "action") return b.before + (b.rows.length <= 3 ? b.rows.length : 2);
-    return b.before + b.rows.length;
-  }
 
   /** Action (or anything else that can run on): here if it fits, else broken at a sentence, else on the next page. */
   function placeFlowing(b: Block, canBreak: boolean) {
@@ -303,22 +290,53 @@ export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: b
     }
   }
 
-  for (let i = 0; i < blocks.length; ) {
+  /** Put down block `i` (a character's name with all that's said under it). Which is next. */
+  function place(i: number): number {
     const b = blocks[i];
-    if (b.type === "character") {
-      let j = i + 1;
-      while (j < blocks.length && (blocks[j].type === "dialogue" || blocks[j].type === "parenthetical")) j++;
-      placeSpeech(b, blocks.slice(i + 1, j));
-      i = j;
-    } else if (b.type === "scene" || b.type === "shot") {
-      // A heading goes over to the next page rather than end this one.
-      if (!fresh() && gap(b) + b.rows.length + startOf(i + 1) > room()) newPage();
-      placeFlowing(b, false);
-      i++;
-    } else {
+    if (b.type !== "character") {
       placeFlowing(b, b.type === "action" || b.type === "dialogue");
-      i++;
+      return i + 1;
     }
+    let j = i + 1;
+    while (j < blocks.length && (blocks[j].type === "dialogue" || blocks[j].type === "parenthetical")) j++;
+    placeSpeech(b, blocks.slice(i + 1, j));
+    return j;
+  }
+
+  /**
+   * Whether heading `i` can go on this page with what it's over: any headings
+   * straight after it, and the start of what's under them. They're put down
+   * to see, and taken off again.
+   */
+  function headsHere(i: number): boolean {
+    let last = i + 1;
+    while (isHeading(blocks[last])) last++;
+    // More than a few in a row have nothing under them (an outline): each only goes with the next.
+    if (last - i > 3) last = i + 1;
+    const here = page;
+    const was = { pages: pages.length, rows: page.rows.length, start: page.start };
+    let fits = true;
+    for (let j = i; fits && j <= last && j < blocks.length; ) {
+      const rows = here.rows.length;
+      j = place(j);
+      fits = here.rows.length > rows;
+    }
+    pages.length = was.pages;
+    page = here;
+    page.rows.length = was.rows;
+    page.start = was.start;
+    return fits;
+  }
+
+  for (let i = 0; i < blocks.length; i = place(i)) {
+    if (!isHeading(blocks[i]) || fresh() || headsHere(i)) continue;
+    // A heading goes over to the next page with what follows, rather than end this one...
+    const here = page;
+    newPage();
+    if (headsHere(i)) continue;
+    // ...unless that wouldn't start under it there either (it's longer than a page): it'd have one to itself.
+    pages.pop();
+    page = here;
   }
   return pages[0].rows.length ? pages : [];
 }

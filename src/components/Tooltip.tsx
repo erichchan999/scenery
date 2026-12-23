@@ -21,6 +21,8 @@ const GAP = 8;
 
 interface Tip {
   text: string;
+  /** It says what's written there already: any brackets in it are its own, not keys. */
+  written: boolean;
   /** What it's about, in the window: it goes under that, or beside it in a menu or an upright toolbar, not to cover the next thing in it. */
   about: DOMRect;
   beside: boolean;
@@ -30,17 +32,20 @@ interface Tip {
 
 const tip = signal<Tip | null>(null);
 
-/** "Duplicate (Ctrl+D)" is what it says, "Duplicate", and its keys, Ctrl and D. */
+/** Keys in brackets at the end: one there's a name for, or any with Ctrl, Alt or Shift. */
+const KEYS = /^([\s\S]*\S)\s*\((Enter|Esc|Delete key|\?|(?:(?:Ctrl|Alt|Shift)\+)+(?:Enter|wheel|\S))\)$/;
+
+/** "Duplicate (Ctrl+D)" is what it says, "Duplicate", and its keys, Ctrl and D. Any other brackets ("(the file stays)", a draft's own) are part of what it says. */
 export function withKeys(title: string): { text: string; keys: string[] } {
-  const m = /^([\s\S]*\S)\s*\(((?:Ctrl|Alt|Shift|Delete|Enter|Esc|Tab|\?)[^()]*)\)$/.exec(title);
+  const m = KEYS.exec(title);
   return m ? { text: m[1], keys: m[2].replace(/ key$/, "").split("+") } : { text: title, keys: [] };
 }
 
-/** Whether it says no more than can be read there already: a card's text, say, when none of it's cut off. */
-function readable(el: HTMLElement, text: string): boolean {
-  const said = [el, ...el.querySelectorAll<HTMLElement>("*")].filter((e) => e.textContent === text);
-  return said.length > 0 && said.every((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1);
-}
+/** Where on it what it says is written already: on a card, say, its text. */
+const writtenOn = (el: HTMLElement, text: string) => [el, ...el.querySelectorAll<HTMLElement>("*")].filter((e) => e.textContent === text);
+
+/** Whether all of what's written there can be read: none of it's cut off. */
+const whole = (el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
 
 /** Watches the pointer and the keyboard for as long as the page is open. */
 function watch(): () => void {
@@ -83,10 +88,12 @@ function watch(): () => void {
     }
     const text = title ?? on.getAttribute("title");
     // Its menu's open: that says more, and is where this would go.
-    if (!text || pressed || on.getAttribute("aria-expanded") === "true" || readable(on, text)) return;
+    if (!text || pressed || on.getAttribute("aria-expanded") === "true") return;
+    const written = writtenOn(on, text);
+    if (written.length > 0 && written.every(whole)) return; // no more than can be read there already
     const r = on.getBoundingClientRect();
     const about = byPointer && r.height > BIG ? new DOMRect(r.x, y - GAP, r.width, 4 * GAP) : r;
-    tip.value = { text, about, beside: !!on.closest('.menu, [role="toolbar"][aria-orientation="vertical"]'), x: byPointer && r.width > BIG ? x : r.left + r.width / 2 };
+    tip.value = { text, written: written.length > 0, about, beside: !!on.closest('.menu, [role="toolbar"][aria-orientation="vertical"]'), x: byPointer && r.width > BIG ? x : r.left + r.width / 2 };
   };
   const come = (el: HTMLElement, byPointer: boolean) => {
     leave();
@@ -154,7 +161,7 @@ export function Tooltip() {
     style.top = `${within(at.y, h, innerHeight)}px`;
   }, [t]);
   if (!t) return null;
-  const { text, keys } = withKeys(t.text);
+  const { text, keys } = t.written ? { text: t.text, keys: [] } : withKeys(t.text);
   return (
     <div ref={el} class="tooltip" role="tooltip">
       <span>{text}</span>

@@ -355,7 +355,7 @@ function DividerView({ id, label }: { id: string; label: string }) {
       class={`divider${selected ? " selected" : ""}${dragged ? " dragged" : ""}`}
       data-divider-id={id}
       {...press}
-      onDblClick={() => !target && startEditing({ id })}
+      onDblClick={(e) => !e.shiftKey && !target && startEditing({ id })}
     >
       {target ? (
         <input

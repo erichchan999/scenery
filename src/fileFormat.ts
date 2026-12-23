@@ -242,8 +242,8 @@ export function readCard(c: Record<string, unknown>): Card {
 
 /**
  * An id that's also the name of something every object has ("constructor",
- * "__proto__"...) would be mistaken for it when looking cards up. Such ids
- * get a "~" added, the same way everywhere, so references still match.
+ * "__proto__"...) would be mistaken for it when looking cards or people up.
+ * Such ids get a "~" added, the same way everywhere, so references still match.
  */
 const safeId = (id: string): string => (id in Object.prototype ? safeId(`${id}~`) : id);
 
@@ -272,7 +272,7 @@ function readReplies(data: unknown): Reply[] {
   const seen = new Set<string>();
   return list(data)
     .filter(isObject)
-    .map((r, i) => ({ id: uniqueId(r.id, seen, `r${i + 1}`), by: str(r.by), at: str(r.at), body: readBody(r.body) }));
+    .map((r, i) => ({ id: uniqueId(r.id, seen, `r${i + 1}`), by: safeId(str(r.by)), at: str(r.at), body: readBody(r.body) }));
 }
 
 /** The ends of something on the script, in order and kept inside it. */
@@ -309,7 +309,7 @@ function readComments(data: unknown, lines: Script, notes: readonly Note[]): Com
     const range = readRange(c, lines);
     return {
       id: uniqueId(c.id, seen, `k${i + 1}`),
-      by: str(c.by),
+      by: safeId(str(c.by)),
       at: str(c.at),
       note,
       ...(typeof c.note === "string" && note === null ? { from: range.from, to: range.from } : range),
@@ -345,7 +345,10 @@ function readDrafts(data: unknown): Draft[] {
 function readPeople(data: unknown, drafts: readonly Draft[]): Record<string, Person> {
   const wrote = new Set(drafts.flatMap((d) => d.comments.flatMap((c) => [c.by, ...c.replies.map((r) => r.by)])));
   const people: Record<string, Person> = {};
-  if (isObject(data)) for (const [id, p] of Object.entries(data)) if (isObject(p) && wrote.has(id)) people[safeId(id)] = { name: str(p.name) };
+  for (const [raw, p] of Object.entries(isObject(data) ? data : {})) {
+    const id = safeId(raw);
+    if (isObject(p) && wrote.has(id)) people[id] = { name: str(p.name) };
+  }
   return people;
 }
 

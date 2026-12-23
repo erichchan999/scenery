@@ -8,7 +8,7 @@
 // page's are, with an asterisk in the margin. Nothing is compared word by
 // word. See SCOPE.md, "Comparing drafts".
 
-import type { Script, ScriptLine } from "./script";
+import { printed, type Script, type ScriptLine } from "./script";
 import { steps } from "./textDiff";
 
 /** A scene of a draft (or what comes before its first scene heading). */
@@ -63,8 +63,13 @@ export interface SceneRow {
   lines: LineRow[];
 }
 
-const lineKey = (l: ScriptLine) => `${l.type}\u0001${l.text.trim().replace(/\s+/g, " ")}`;
-const sameLine = (a: ScriptLine, b: ScriptLine) => lineKey(a) === lineKey(b);
+/** A line as it reads: its element, and its words as they print (capitals, brackets, and how they're marked), however they're spaced. */
+function lineKey(l: ScriptLine): string {
+  const { text, style } = printed(l);
+  const words = [...text.matchAll(/\S+/g)].map((m) => `${m[0]} ${style.slice(m.index, m.index + m[0].length)}`);
+  return `${l.type}\u0001${words.join(" ")}`;
+}
+
 const sectionKey = (s: Section) => `${s.number === 0 ? "" : "scene"}\u0002${s.heading.trim().replace(/\s+/g, " ").toLowerCase()}\u0002${s.lines.map(lineKey).join("\u0002")}`;
 
 /** The words of a scene, each with how many times it's there. */
@@ -110,7 +115,7 @@ function increasing(xs: readonly number[]): Set<number> {
 
 /** A scene's lines in two drafts, lined up: lines that stay; lines changed, side by side; lines only in one. */
 export function lineRows(a: readonly ScriptLine[], b: readonly ScriptLine[]): LineRow[] {
-  const s = steps(a, b, sameLine, 250_000) ?? [...a.map(() => "del" as const), ...b.map(() => "ins" as const)];
+  const s = steps(a.map(lineKey), b.map(lineKey), (x, y) => x === y, 250_000) ?? [...a.map(() => "del" as const), ...b.map(() => "ins" as const)];
   const rows: LineRow[] = [];
   let i = 0;
   let j = 0;

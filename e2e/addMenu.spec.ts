@@ -177,6 +177,23 @@ test("pressing the menu's own space leaves the search box focused, so Esc still 
   await expect(page.locator('[data-card-id="s1"]')).toHaveClass(/selected/);
 });
 
+test("Tab straight after Esc opens it again", async ({ app: page }) => {
+  const spot = await emptyScratchSpot(page);
+  await page.mouse.move(spot.x, spot.y);
+  await page.keyboard.press("Tab");
+  await expect(search(page)).toBeFocused();
+  // The one key before the page has been painted since the other, as on a slow computer.
+  await page.evaluate(async () => {
+    const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("Escape");
+    for (let i = 0; i < 100 && document.querySelector(".add-menu"); i++) await null;
+    press("Tab");
+  });
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.type("c");
+  await expect(page.getByRole("option")).toHaveText(["Card"]);
+});
+
 test("over the timeline, Divider adds one where the pointer is, its name ready to type", async ({ app: page }) => {
   // The gap between scenes 2 and 3.
   const c2 = await box(page, '[data-card-id="c2"]');

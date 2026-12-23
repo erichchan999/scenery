@@ -106,6 +106,65 @@ describe("Fountain", () => {
     expect(r.lines).toEqual([L("action", "FADE IN:"), L("scene", "INT. A - DAY"), L("action", "Hi.")]);
   });
 
+  it("keeps emphasis where it is after an emoji, and before a backslash", () => {
+    expect(parseFountain("Hi 😀 **you** there").lines).toEqual([{ type: "action", text: "Hi 😀 you there", style: "000000111000000" }]);
+    expect(parseFountain("**C:\\\\** is full").lines).toEqual([{ type: "action", text: "C:\\ is full", style: "11100000000" }]);
+  });
+
+  it("knows a name that ends in a full stop, but not a caption that does", () => {
+    const r = parseFountain("JOHN JR.\nHello.\n\nMR. T.\nFool.\n\nBOOM.\nThe door goes.");
+    expect(r.lines).toEqual([L("character", "JOHN JR."), L("dialogue", "Hello."), L("character", "MR. T."), L("dialogue", "Fool."), L("action", "BOOM. The door goes.")]);
+  });
+
+  it("keeps a speech together round a note, and paragraphs either side of a section apart", () => {
+    const r = parseFountain("MAYA\n[[Too much?]]\nHello.\n/* Or:\n\nHi. */\nIt's me.\n\nShe waits.\n\n# Act Two\nNight falls. [[Dusk?]]\n\nCUT TO:\n===\nMAYA\nHere.");
+    expect(r.lines).toEqual([
+      L("character", "MAYA"),
+      L("dialogue", "Hello. It's me."),
+      L("action", "She waits."),
+      L("action", "Night falls."),
+      L("transition", "CUT TO:"),
+      L("character", "MAYA"),
+      L("dialogue", "Here."),
+    ]);
+  });
+
+  it("leaves out notes and the boneyard, and nothing that's between two of them", () => {
+    const r = parseFountain("[[One]] He walks in.\n\nShe waits. [[Two]]\n\n/* Three */ Night falls. /* Four */\n\n[[Five]] [[Six]]\nDawn.\n");
+    expect(r.lines).toEqual([L("action", "He walks in."), L("action", "She waits."), L("action", "Night falls."), L("action", "Dawn.")]);
+  });
+
+  it("gets back what it exports with Fountain's own marks in it, or that Fountain would take for something else", () => {
+    const lines = [
+      L("character", "AUTHOR: BOB"),
+      L("dialogue", "*Hi*."),
+      L("scene", "INT. M*A*S*H TENT - _DAY_"),
+      L("scene", "THE #1 DINER"),
+      L("character", "*NSYNC* FAN"),
+      L("dialogue", "Two."),
+      L("character", "#2 GUARD"),
+      L("dialogue", "#1 fan!"),
+      L("dialogue", "= mc squared."),
+      L("character", "JOHN JR."),
+      L("dialogue", "What?"),
+      L("character", "WHO?"),
+      L("dialogue", "You."),
+      L("character", "EXT. VOICE"),
+      L("dialogue", "Me?"),
+      L("action", "INT/EXT. isn't a heading here."),
+      { ...L("action", "She flips the red/green/blue switch."), style: "000000000000000001111110000000000000" },
+      L("transition", "CUT *HARD* TO:"),
+      L("transition", "#3 CUTS TO:"),
+      L("transition", "INT. CUTS TO:"),
+    ];
+    expect(parseFountain(toFountain(lines)).lines).toEqual(lines);
+    const page = { ...emptyTitlePage(), credit: "A _film_ by", authors: "B*b", contact: "The Agency\n\nLondon" };
+    const r = parseFountain(toFountain(lines, { title: "M*A*S*H", page }));
+    expect(r.title).toBe("M*A*S*H");
+    expect(r.titlePage).toEqual({ ...page, contact: "The Agency\nLondon" });
+    expect(r.lines).toEqual(lines);
+  });
+
   it("gets back the script it exports, title page and all", () => {
     const front = { title: "The Last Fare", page: { ...emptyTitlePage(), authors: "Ruth Okafor", contact: "ruth@example.com" } };
     const r = parseFountain(toFountain(sampleScript(), front));
@@ -172,6 +231,11 @@ describe("Final Draft", () => {
       L("shot", "Close on the cups"),
       L("transition", "CUT TO:"),
     ]);
+  });
+
+  it("reads text a run's style puts in capitals in capitals", () => {
+    const r = parseFdx('<FinalDraft><Content><Paragraph Type="Action"><Text>A </Text><Text Style="Bold+AllCaps">bang</Text><Text>.</Text></Paragraph></Content></FinalDraft>');
+    expect(r.lines).toEqual([{ type: "action", text: "A BANG.", style: "0011110" }]);
   });
 
   it("reads its title page by where each line is", () => {
@@ -269,6 +333,25 @@ describe("text laid out as a screenplay", () => {
     const r = parseLaidOut(text);
     expect(r.title).toBe("THE LAST FARE");
     expect(r.titlePage).toEqual({ ...emptyTitlePage(), authors: "Ruth Okafor", contact: "Ruth Okafor\nruth@example.com" });
+  });
+
+  it("tells a page's number from one that's said, or that a line was wrapped at", () => {
+    const rows = [pad(59, "2."), "", "She stops at the door of room", "42.", "", pad(22, "JOE"), pad(10, "42."), "", pad(22, "MAYA"), pad(10, "So the answer all along was"), pad(10, "42."), pad(27, "3."), "", "She goes in."];
+    expect(parseLaidOut(rows.join("\n")).lines).toEqual([
+      L("action", "She stops at the door of room 42."),
+      L("character", "JOE"),
+      L("dialogue", "42."),
+      L("character", "MAYA"),
+      L("dialogue", "So the answer all along was 42."),
+      L("action", "She goes in."),
+    ]);
+  });
+
+  it("reads a title that's a number, and an address that ends in one", () => {
+    const rows = [pad(29, "1917"), "", pad(27, "Written by"), "", pad(27, "Ruth Okafor"), "", "1 Main Street", "90210", "", pad(59, "1."), "", "INT. A - DAY"];
+    const r = parseLaidOut(rows.join("\n"));
+    expect(r.title).toBe("1917");
+    expect(r.titlePage).toEqual({ ...emptyTitlePage(), authors: "Ruth Okafor", contact: "1 Main Street\n90210" });
   });
 
   it("gets back the script from its printed pages, as copied out of a PDF", () => {

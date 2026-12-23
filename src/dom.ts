@@ -49,6 +49,14 @@ export const gliding = (): ScrollBehavior => (matchMedia("(prefers-reduced-motio
 /** Keep the keyboard (and the selection) where it is when a button's pressed: its onMouseDown. */
 export const keep = (e: MouseEvent) => e.preventDefault();
 
+/** The text at a point in the window: the node it's in, and how far into it. Browsers have one way of asking or the other. */
+export function textAt(p: Point): { node: Node; offset: number } | null {
+  const c = document.caretPositionFromPoint?.(p.x, p.y);
+  if (c) return { node: c.offsetNode, offset: c.offset };
+  const r = document.caretRangeFromPoint?.(p.x, p.y);
+  return r ? { node: r.startContainer, offset: r.startOffset } : null;
+}
+
 /** Whether a point in the window is over an element. */
 export function isOver(el: Element | null, p: Point | null) {
   if (!el || !p) return false;

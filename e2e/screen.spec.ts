@@ -102,6 +102,13 @@ test("dragging the split bar resizes the panes; double-click resets", async ({ a
 
   await page.locator(".splitbar").dblclick();
   expect(Math.abs((await box(page, ".timeline")).height - before.height)).toBeLessThan(2);
+
+  // Not with the right button.
+  await page.mouse.move(bar.x + 200, bar.y + bar.height / 2);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(bar.x + 200, bar.y + 120, { steps: 6 });
+  await page.mouse.up({ button: "right" });
+  expect(Math.abs((await box(page, ".timeline")).height - before.height)).toBeLessThan(2);
 });
 
 test("split bar stops before either pane disappears", async ({ app: page }) => {

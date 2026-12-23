@@ -1,12 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { titlePageOpen } from "../dialogs";
-import { Modal } from "./Modal";
+import { Modal, useOnceDrawn } from "./Modal";
 import { board, changeDraft, currentDraft } from "../store";
 import { DEFAULT_CREDIT, TITLE_PAGE_FIELDS, UNTITLED, type TitlePage } from "../model";
 import { TITLE_ROW, titlePageText, type MiddlePart, type TitlePageText } from "../titlePage";
 import { dateToday } from "../words";
 
 const close = () => (titlePageOpen.value = false);
+
+/** A title page as it's kept: nothing trailing off the end of its boxes, and the usual credit as none (it's what none prints). */
+function tidied(page: TitlePage): TitlePage {
+  const t: TitlePage = { ...page };
+  for (const k of TITLE_PAGE_FIELDS) t[k] = t[k].replace(/\s+$/, "");
+  if (!t.credit.trim() || t.credit.trim() === DEFAULT_CREDIT) t.credit = "";
+  return t;
+}
 
 /** A part of the title page a box is for: the title, or one of the page's own. */
 type Part = "title" | keyof TitlePage;
@@ -54,17 +62,15 @@ export function TitlePageDialog() {
   const first = useRef<HTMLInputElement>(null);
   const draftBox = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => first.current?.focus(), []);
+  const onceDrawn = useOnceDrawn();
 
   const set = (k: keyof TitlePage, v: string) => setPage((p) => ({ ...p, [k]: v }));
 
   const save = () => {
     const t = title.trim() || UNTITLED;
-    const next: TitlePage = { ...page };
-    for (const k of TITLE_PAGE_FIELDS) next[k] = next[k].replace(/\s+$/, "");
-    // The usual credit is kept as none: it's what none prints.
-    if (!next.credit.trim() || next.credit.trim() === DEFAULT_CREDIT) next.credit = "";
+    const next = tidied(page);
     const old = board.value;
-    const oldPage = currentDraft(old).titlePage;
+    const oldPage = tidied(currentDraft(old).titlePage);
     const samePage = TITLE_PAGE_FIELDS.every((k) => next[k] === oldPage[k]);
     if (t !== old.title || !samePage)
       changeDraft(
@@ -87,9 +93,8 @@ export function TitlePageDialog() {
   const addToday = () => {
     const d = page.draft.replace(/\s+$/, "");
     set("draft", d ? `${d}\n${today}` : today);
-    requestAnimationFrame(() => {
-      const box = draftBox.current;
-      if (!box) return;
+    onceDrawn(() => {
+      const box = draftBox.current!;
       box.focus();
       box.setSelectionRange(box.value.length, box.value.length);
     });

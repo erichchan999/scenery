@@ -7,7 +7,7 @@
 // "Notes" and "Comments".
 
 import { batch } from "@preact/signals";
-import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isLocked, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
+import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isHalfWritten, isLocked, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
 import { isOnNothing, rangeAt } from "../anchors";
 import { isOpen } from "../drafts";
 import { clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
@@ -46,6 +46,17 @@ function selectionNow(): Sel {
 /** How many comments and notes have been started: each one's number. */
 let started = 0;
 
+/** With one half written, another isn't started, which would lose it: the keyboard goes back to it. True if there was one. */
+function goOnWriting(): boolean {
+  const c = composer.peek();
+  if (!c || !isHalfWritten(c)) return false;
+  const card = document.querySelector<HTMLElement>(`.side-margin > [data-id="${NEW}"]`);
+  if (card) bringInSight(card);
+  [...(card?.querySelectorAll("textarea") ?? [])].at(-1)?.focus({ preventScroll: true });
+  notice.value = `Post the ${c.kind} you're writing first, or cancel it.`;
+  return true;
+}
+
 function compose(c: Omit<Composer, "id">) {
   batch(() => {
     if (c.kind === "comment" && !showComments.peek()) setShown({ comments: true });
@@ -63,6 +74,7 @@ function compose(c: Omit<Composer, "id">) {
  * nothing selected, on the whole element the caret's in).
  */
 export function startComposing(kind: Composer["kind"]) {
+  if (goOnWriting()) return;
   // A locked draft can be commented on, but takes no more notes.
   if (kind === "note" && isLocked()) {
     notice.value = LOCKED;
@@ -81,7 +93,7 @@ export function startComposing(kind: Composer["kind"]) {
 /** Start writing a comment on a note. */
 export function startCommentOn(note: string) {
   const n = currentDraft().notes.find((x) => x.id === note);
-  if (n) compose({ kind: "comment", from: n.from, to: n.from, element: false, note });
+  if (n && !goOnWriting()) compose({ kind: "comment", from: n.from, to: n.from, element: false, note });
 }
 
 /** The keyboard back on a card's ⋯, once what was started from there is done. */

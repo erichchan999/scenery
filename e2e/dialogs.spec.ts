@@ -31,6 +31,35 @@ test("nothing typed with the help sheet open reaches the script behind it; close
   expect(await editor(page).innerText()).toBe(`${before}!`);
 });
 
+test("Esc for an input method (it takes back what's being composed) doesn't close the dialog, the find panel or the comment it's typed in", async ({ app: page }) => {
+  const composingEsc = () =>
+    page.evaluate(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 229, isComposing: true, bubbles: true, cancelable: true })));
+  await openScript(page);
+  await fromDrafts(page, "Title page…");
+  const dialog = page.getByRole("dialog", { name: "Title page" });
+  await expect(dialog.getByLabel("Title")).toBeFocused();
+  await composingEsc();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.keyboard.press("Control+f");
+  const find = page.getByRole("searchbox", { name: "Find" });
+  await expect(find).toBeFocused();
+  await composingEsc();
+  await expect(find).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(find).toHaveCount(0);
+
+  await page.keyboard.press("Control+Alt+m");
+  const writing = page.getByRole("article", { name: "New comment" });
+  await expect(writing.getByRole("textbox", { name: "Comment" })).toBeFocused();
+  await composingEsc();
+  await expect(writing).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(writing).toHaveCount(0);
+});
+
 test("Tab goes round what's in a dialog, both ways, and Cancel gives the keyboard back to the script", async ({ app: page }) => {
   await openScript(page);
   await fromDrafts(page, "Title page…");

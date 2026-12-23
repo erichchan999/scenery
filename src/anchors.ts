@@ -87,10 +87,14 @@ interface Change {
 
 /**
  * The part of the text that differs between two versions of a script; null
- * if only elements changed. `near` is where the edit was made, if that's
- * known: a letter typed next to the same letter could otherwise be either.
+ * if only elements changed. `sel` is what was selected before the edit, if
+ * that's known: a letter typed next to the same letter could otherwise be
+ * either. It's gone by if it explains all that changed, as text typed over
+ * it, or deleted (with nothing selected, on either side of the caret); the
+ * caret may be nowhere near what did (a word's spelling put right from its
+ * menu).
  */
-export function changeBetween(old: Script, next: Script, near?: number): Change | null {
+export function changeBetween(old: Script, next: Script, sel?: Sel | null): Change | null {
   const n = Math.min(old.length, next.length);
   let top = 0;
   while (top < n && old[top].text === next[top].text) top++;
@@ -106,11 +110,25 @@ export function changeBetween(old: Script, next: Script, near?: number): Change 
   for (let i = 0; i < top; i++) start += old[i].text.length + 1;
   start = Math.min(start, shortest);
   while (start < shortest && a[start] === b[start]) start++;
-  if (near !== undefined && near >= 0 && near < start) start = near;
-  let end = 0;
-  for (let i = 0; i < bottom; i++) end += old[old.length - 1 - i].text.length + 1;
-  end = Math.min(end, shortest - start);
-  while (end < shortest - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  let same = 0;
+  for (let i = 0; i < bottom; i++) same += old[old.length - 1 - i].text.length + 1;
+  /** How many characters they end with alike, up to `most`. */
+  const endAlike = (most: number) => {
+    let n = Math.min(same, most);
+    while (n < most && a[a.length - 1 - n] === b[b.length - 1 - n]) n++;
+    return n;
+  };
+  if (sel) {
+    const [from, to] = ordered(sel).map((p) => flatOffset(old, p));
+    const more = b.length - a.length;
+    // (A line break at its end is left there when it's typed over: see replace.)
+    const gone = from < to ? [[from, a[to - 1] === "\n" ? to - 1 : to], [from, to]] : [[from, from], [from + more, from], [from, from - more]];
+    for (const [s, e] of gone) {
+      const after = a.length - e;
+      if (s >= 0 && s <= start && s <= e && s <= e + more && endAlike(after) === after) return { start: s, oldEnd: e, newEnd: e + more };
+    }
+  }
+  const end = endAlike(shortest - start);
   return { start, oldEnd: a.length - end, newEnd: b.length - end };
 }
 
@@ -143,7 +161,7 @@ export function bracketed(old: Script, next: Script): Bracketed | null {
 }
 
 /** What changed between two versions of a script (see bracketed and changeBetween); null if only elements did. */
-export const editBetween = (old: Script, next: Script, near?: number): Edit | null => bracketed(old, next) ?? changeBetween(old, next, near);
+export const editBetween = (old: Script, next: Script, sel?: Sel | null): Edit | null => bracketed(old, next) ?? changeBetween(old, next, sel);
 
 /**
  * Where a place goes with a change. Inside what was replaced, a comment's
@@ -181,11 +199,11 @@ function bracketedPos(p: Pos, e: Bracketed, next: Script): Pos {
 /**
  * Comments and notes, moved with the text from `old` to `next` (see
  * mapOffset). The same array if none moved. `change`, if it's known;
- * otherwise it's found by comparing the two (`near`: where the edit was made).
+ * otherwise it's found by comparing the two.
  */
-export function mapAnchors<T extends Anchored>(items: readonly T[], old: Script, next: Script, near?: number, change?: Edit | null): readonly T[] {
+export function mapAnchors<T extends Anchored>(items: readonly T[], old: Script, next: Script, change?: Edit | null): readonly T[] {
   if (items.length === 0 || old === next) return items;
-  const c = change === undefined ? editBetween(old, next, near) : change;
+  const c = change === undefined ? editBetween(old, next) : change;
   if (!c) return items;
   const oldStarts = lineStarts(old);
   const newStarts = lineStarts(next);

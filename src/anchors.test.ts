@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bracketed, changeBetween, elementAt, flatOffset, flatPos, mapAnchors, rangeAt, textBetween, wholeElement, type Anchored } from "./anchors";
-import type { Pos, ScriptLine } from "./script";
+import { bracketed, changeBetween, editBetween, elementAt, flatOffset, flatPos, mapAnchors, rangeAt, textBetween, wholeElement, type Anchored } from "./anchors";
+import { caretAt, type Pos, type ScriptLine, type Sel } from "./script";
 
 const line = (text: string, type: ScriptLine["type"] = "action"): ScriptLine => ({ type, text });
 const at = (l: number, offset: number): Pos => ({ line: l, offset });
@@ -12,9 +12,9 @@ const script = [line("INT. BANK - NIGHT", "scene"), line("The vault door stands 
 const onDoor = comment(at(1, 4), at(1, 14));
 /** `script` with line 1 as `text`. */
 const withLine1 = (text: string) => script.map((l, i) => (i === 1 ? line(text) : l));
-/** Where the comment is after the script changes to `next`; the text it's on. */
-function moved(next: ScriptLine[], c = onDoor, near?: number) {
-  const [m] = mapAnchors([c], script, next, near);
+/** Where the comment is after the script changes to `next` (with `sel` selected before it); the text it's on. */
+function moved(next: ScriptLine[], c = onDoor, sel?: Sel) {
+  const [m] = mapAnchors([c], script, next, editBetween(script, next, sel));
   return { from: m.from, to: m.to, text: textBetween(next, m.from, m.to) };
 }
 
@@ -60,8 +60,29 @@ describe("comments move with the text round them", () => {
     const a = [line("soon")];
     const b = [line("sooon")];
     const onOo = comment(at(0, 1), at(0, 3));
-    expect(textBetween(b, ...ends(mapAnchors([onOo], a, b, 3)[0]))).toBe("oo");
-    expect(textBetween(b, ...ends(mapAnchors([onOo], a, b, 2)[0]))).toBe("ooo");
+    expect(textBetween(b, ...ends(mapAnchors([onOo], a, b, editBetween(a, b, caretAt(0, 3)))[0]))).toBe("oo");
+    expect(textBetween(b, ...ends(mapAnchors([onOo], a, b, editBetween(a, b, caretAt(0, 2)))[0]))).toBe("ooo");
+  });
+
+  it("so too when one of two the same is deleted, or something's typed over what starts with it", () => {
+    const twice = withLine1("The vvault door stands open.");
+    const back = (sel: Sel) => {
+      const [m] = mapAnchors([comment(at(1, 5), at(1, 15))], twice, script, editBetween(twice, script, sel));
+      return textBetween(script, m.from, m.to);
+    };
+    expect(back(caretAt(1, 5))).toBe("vault door"); // Backspace
+    expect(back(caretAt(1, 4))).toBe("vault door"); // Delete
+    // "to " typed over, with a "t": the "o" there now is the one after it.
+    const a = [line("Up to one door.")];
+    const b = [line("Up tone door.")];
+    const [m] = mapAnchors([comment(at(0, 6), at(0, 14))], a, b, editBetween(a, b, { anchor: at(0, 3), focus: at(0, 6) }));
+    expect(textBetween(b, m.from, m.to)).toBe("one door");
+  });
+
+  it("stay on their text when the caret wasn't where the edit was (a word's spelling put right from its menu, say)", () => {
+    expect(moved(withLine1("The vault door stood open."), onDoor, caretAt(0, 0))).toMatchObject({ from: at(1, 4), to: at(1, 14), text: "vault door" });
+    expect(moved([...script.slice(0, 3), line("(beat)", "parenthetical"), script[3]], onDoor, caretAt(0, 0))).toMatchObject({ text: "vault door" });
+    expect(moved(script.filter((_, i) => i !== 2), onDoor, caretAt(0, 3))).toMatchObject({ text: "vault door" });
   });
 
   it("leave the list as it was if nothing moved", () => {
@@ -114,7 +135,8 @@ describe("a note on a whole element", () => {
   it("goes with its element as lines come and go round it, Enter at its start too", () => {
     let [m] = mapAnchors([note], script, [script[0], line("Rain."), ...script.slice(1)]);
     expect([m.from, m.to]).toEqual([at(2, 0), at(2, 27)]);
-    [m] = mapAnchors([note], script, [script[0], line(""), ...script.slice(1)], 18);
+    const enter = [script[0], line(""), ...script.slice(1)];
+    [m] = mapAnchors([note], script, enter, editBetween(script, enter, caretAt(1, 0)));
     expect([m.from, m.to]).toEqual([at(2, 0), at(2, 27)]);
     [m] = mapAnchors([note], script, script.filter((_, i) => i !== 0));
     expect([m.from, m.to]).toEqual([at(0, 0), at(0, 27)]);

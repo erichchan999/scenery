@@ -29,6 +29,12 @@ describe("two drafts compared, scene by scene", () => {
     expect(rows[1].lines.map((x) => x.kind)).toEqual(["same", "changed", "same", "same", "added"]);
   });
 
+  it("a scene that reads the same is the same, however it was typed: its capitals, brackets and spaces", () => {
+    const typed = scene("int. diner  - night", l("action", "Rain on the windows. "), l("character", "maya"), l("parenthetical", "beat"), l("dialogue", "Coffee. Black."));
+    const read = scene("INT. DINER - NIGHT", l("action", "Rain on the windows."), l("character", "MAYA"), l("parenthetical", "(beat)"), l("dialogue", "Coffee. Black."));
+    expect(compareDrafts(typed, read).map((r) => r.kind)).toEqual(["same"]);
+  });
+
   it("a scene only in the newer draft is new; one only in the older was cut, and stays where it was", () => {
     const rows = compareDrafts([...diner, ...street, ...bank], [...diner, ...roof, ...bank]);
     expect(rows.map((r) => [r.kind, r.old?.heading ?? null, r.new?.heading ?? null])).toEqual([
@@ -80,6 +86,12 @@ describe("a scene's elements lined up", () => {
       { kind: "added", old: null, new: 2 },
       { kind: "same", old: 2, new: 3 },
     ]);
+  });
+
+  it("a line with something in it made bold, italic or underlined is changed, though its words aren't", () => {
+    const marked = { ...l("action", "One more."), style: "000444400" };
+    expect(lineRows([l("action", "One more.")], [marked])).toEqual([{ kind: "changed", old: 0, new: 0 }]);
+    expect(lineRows([marked], [marked])).toEqual([{ kind: "same", old: 0, new: 0 }]);
   });
 
   it("an element changed to another is changed, though its words aren't", () => {

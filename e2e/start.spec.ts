@@ -34,8 +34,11 @@ test("with projects it's a banner over them, the words in line with the list; th
   await page.reload();
   await expect(tile(page)).toBeVisible();
   const sceneryTop = async () => (await box(page, ".scenery")).y;
+  const start = page.locator(".start");
+  const scroll = await start.evaluateHandle((el) => ({ over: new Promise((done) => el.addEventListener("scrollend", done, { once: true })) }));
   await page.keyboard.press("End");
-  await expect.poll(() => page.locator(".start").evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(1);
+  await expect.poll(() => start.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(1);
+  await scroll.evaluate((s) => s.over.then(() => {})); // Chrome can lose a Home pressed as it's still finishing
   expect(await sceneryTop()).toBeLessThan(0);
   await page.keyboard.press("Home");
   await expect.poll(sceneryTop).toBe(0);
@@ -45,6 +48,17 @@ test("with projects it's a banner over them, the words in line with the list; th
     await page.setViewportSize({ width, height: 800 });
     await page.getByRole("switch", { name: "Dark mode" }).click({ trial: true });
   }
+});
+
+test("New project pressed twice in a hurry makes one project", async ({ served: page }) => {
+  await button(page, "New project").evaluate((b: HTMLButtonElement) => {
+    b.click();
+    b.click();
+  });
+  await expect(page.locator(".board-title-input")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await toStart(page);
+  await expect(tile(page)).toHaveCount(1);
 });
 
 test("a project's tile has its cards, a new row from each divider, and the first lines of its script", async ({ served: page }) => {

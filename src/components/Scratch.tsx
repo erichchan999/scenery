@@ -145,7 +145,7 @@ export function Scratch() {
   };
 
   const onDblClick = (e: MouseEvent) => {
-    if ((e.target as Element).closest(".card")) return;
+    if (e.shiftKey || (e.target as Element).closest(".card")) return;
     newScratchCard(scratchSpotAt({ x: e.clientX, y: e.clientY }));
   };
 

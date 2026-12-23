@@ -123,7 +123,8 @@ function Menu({ at, target }: { at: Point; target: Target }) {
   // it would add to any more. So does the board changing under it, as when
   // another board is opened.
   const opened = useRef(board.value);
-  useEffect(() => {
+  // Cleaned up as it closes, not after the next paint: opened again by then, the new one would be closed.
+  useLayoutEffect(() => {
     const away = (e: Event) => {
       if (!ref.current?.contains(e.target as Node)) closeAddMenu();
     };

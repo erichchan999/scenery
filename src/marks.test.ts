@@ -49,6 +49,7 @@ describe("bold, italic and underline", () => {
     const marked = [lineOf("action", "She runs. Fast", "00001111000000"), lineOf("character", "maya"), lineOf("parenthetical", "quietly", "4444444")];
     const rows = paginate(marked)[0].rows;
     expect(rows[0]).toEqual({ kind: "action", text: "She runs. Fast", line: 0, style: "00001111000000" });
+    expect(paginate([lineOf("scene", "groß haus", "000001111")])[0].rows[0]).toMatchObject({ text: "GROSS HAUS", style: "0000001111" });
     expect(rows.find((r) => r.kind === "parenthetical")).toEqual({ kind: "parenthetical", text: "(quietly)", line: 2, style: "044444440" });
     expect(toFdx(marked)).toContain('<Text>She </Text>\n      <Text Style="Bold">runs</Text>\n      <Text>. Fast</Text>');
     expect(toFdx(marked)).toContain('<Text Style="Underline">quietly</Text>');

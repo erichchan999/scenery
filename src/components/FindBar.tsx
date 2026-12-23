@@ -4,25 +4,34 @@
 // on to the next, Shift+Enter back, and Esc closes the panel with that one
 // selected. See SCOPE.md, "Finding text".
 
-import { signal } from "@preact/signals";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { board, currentDraft, scriptSel } from "../store";
+import { effect, signal } from "@preact/signals";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { board, currentDraft, opened, scriptSel } from "../store";
 import { isCollapsed, ordered, type Pos } from "../script";
 import { findIn, firstFrom, type Found } from "../find";
 import { lastSel, scriptEditor } from "../scriptHandle";
 import { afterLayout, refreshMargins } from "./margins";
-import { highlight } from "../dom";
+import { composing, highlight } from "../dom";
 import type { ScriptEditor } from "../scriptEditor";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, SearchIcon } from "./icons";
 
 const findOpen = signal(false);
 const findQuery = signal("");
-/** Which of the places found is being looked at. */
+/** Which of the places found is being looked at (see `lookedAt`). */
 const findAt = signal(0);
 /** Where the caret was when looking started: the first place found after it is the first looked at. */
 let findFrom: Pos | null = null;
 /** Asked to have the keyboard (Ctrl+F again, with the panel already open). */
 const focusRequest = signal(0);
+
+/** The place being looked at, by its number: the last, if there are fewer now than there were (the script's changed, or it's another draft's); -1 if there are none. */
+const lookedAt = (found: readonly Found[], at: number) => Math.min(at, found.length - 1);
+
+// Left open in a project, it isn't in the next one opened.
+effect(() => {
+  void opened.value;
+  findOpen.value = false;
+});
 
 /** Open the panel (or, open, go to it), looking for the text selected in a line if there is some. */
 export function openFind() {
@@ -42,7 +51,7 @@ export function openFind() {
 /** Close the panel: the place being looked at is selected in the script (or the caret goes back where it was). */
 function closeFind() {
   const found = findIn(currentDraft().script, findQuery.peek());
-  const f = found[findAt.peek()];
+  const f = found[lookedAt(found, findAt.peek())];
   findOpen.value = false;
   refreshMargins();
   const ed = scriptEditor;
@@ -54,7 +63,7 @@ function closeFind() {
 /** Mark every place found, the one being looked at more strongly. */
 function markFound(ed: ScriptEditor) {
   const found = findOpen.peek() ? findIn(ed.lines, findQuery.peek()) : [];
-  const at = Math.min(findAt.peek(), found.length - 1);
+  const at = lookedAt(found, findAt.peek());
   const others: Range[] = [];
   const current: Range[] = [];
   found.forEach((f, i) => {
@@ -87,9 +96,18 @@ export function FindBar() {
   const query = findQuery.value;
   const script = currentDraft(board.value).script;
   const found = findIn(script, query);
-  const at = found.length ? Math.min(findAt.value, found.length - 1) : -1;
+  const at = lookedAt(found, findAt.value);
 
-  useEffect(() => afterLayout(markFound), []);
+  // Here before anything's marked, so left open while the cards are looked at, it has its places marked
+  // on coming back; and gone with the page, not after the next paint, when that's back already.
+  useLayoutEffect(() => {
+    const stop = afterLayout(markFound);
+    return () => {
+      stop();
+      highlight("scenery-find");
+      highlight("scenery-find-current");
+    };
+  }, []);
   // Marked afresh whenever what's found, or which is looked at, changes.
   useLayoutEffect(() => {
     refreshMargins();
@@ -101,13 +119,6 @@ export function FindBar() {
     input.current?.select();
     reveal(found[at], true);
   }, [open, asked]);
-  useEffect(
-    () => () => {
-      highlight("scenery-find");
-      highlight("scenery-find-current");
-    },
-    [],
-  );
 
   if (!open) return null;
 
@@ -138,6 +149,7 @@ export function FindBar() {
             reveal(findIn(currentDraft().script, q)[i]);
           }}
           onKeyDown={(e) => {
+            if (composing(e)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               go(e.shiftKey ? -1 : 1);

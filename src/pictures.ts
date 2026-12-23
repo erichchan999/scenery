@@ -46,10 +46,16 @@ export async function pictureFromFile(file: File): Promise<Block> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  canvas.getContext("2d")!.drawImage(img, 0, 0, width, height);
-  // WebP where the browser can make it (it keeps transparency); JPEG elsewhere.
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(img, 0, 0, width, height);
+  // WebP where the browser can make it (it keeps transparency); JPEG elsewhere, on white (what's clear would come out black).
   let src = canvas.toDataURL("image/webp", 0.85);
-  if (!src.startsWith("data:image/webp")) src = canvas.toDataURL("image/jpeg", 0.85);
+  if (!src.startsWith("data:image/webp")) {
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, width, height);
+    src = canvas.toDataURL("image/jpeg", 0.85);
+  }
   return { type: "image", src, alt, width, height };
 }
 

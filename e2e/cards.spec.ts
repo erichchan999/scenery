@@ -132,6 +132,18 @@ test.describe("creating", () => {
     await page.locator(".timeline .pane-label").dblclick();
     await expect(page.locator(".timeline .card")).toHaveCount(12);
   });
+
+  test("double-clicking with Shift held, which draws a box round cards, adds nothing", async ({ app: page }) => {
+    const n = await page.locator(".card").count();
+    for (const spot of [await emptyScratchSpot(page), await timelineEndSpot(page)]) {
+      await page.mouse.move(spot.x, spot.y);
+      await page.keyboard.down("Shift");
+      await page.mouse.dblclick(spot.x, spot.y);
+      await page.keyboard.up("Shift");
+      await expect(editingCard(page)).toHaveCount(0);
+      await expect(page.locator(".card")).toHaveCount(n);
+    }
+  });
 });
 
 test.describe("editing", () => {
@@ -178,6 +190,15 @@ test.describe("editing", () => {
     await expect(page.locator(".timeline .card")).toHaveCount(12);
     await page.keyboard.press("Escape");
     await expect(card(page, "c1").locator(".text")).toHaveText(C1.slice(0, -1));
+
+    // Ctrl+Enter is done with it too, as Cmd+Enter is on a Mac.
+    for (const key of ["Control+Enter", "Meta+Enter"]) {
+      await page.keyboard.press("Enter");
+      await expect(editingCard(page)).toHaveCount(1);
+      await page.keyboard.press(key);
+      await expect(editingCard(page)).toHaveCount(0);
+      await expect(card(page, "c1").locator(".text")).toHaveText(C1.slice(0, -1));
+    }
   });
 
   test("clicking another card finishes the edit", async ({ app: page }) => {

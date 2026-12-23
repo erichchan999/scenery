@@ -210,7 +210,15 @@ export function printed(line: ScriptLine): MarkedText {
     return { text: inParens(line.text), style: (t.startsWith("(") ? "" : "0") + m.slice(lead, lead + t.length) + (t.endsWith(")") ? "" : "0") };
   }
   const text = shown(line);
-  return { text, style: fitted(m, text.length) };
+  if (text.length === m.length) return { text, style: m };
+  // Some letters have more than one for a capital (ß has SS): each is marked as the letter was.
+  let style = "";
+  let at = 0;
+  for (const c of line.text) {
+    style += m[at].repeat(c.toUpperCase().length);
+    at += c.length;
+  }
+  return { text, style: fitted(style, text.length) };
 }
 
 /** Marked text without the spaces at its start (`start`) and end. */
@@ -225,6 +233,17 @@ export const isEmptyScript = (lines: Script) => lines.every(isBlank);
 
 /** A new project's script: one empty scene heading, ready to type. */
 export const emptyScript = (): ScriptLine[] => [{ type: "scene", text: "" }];
+
+/** All in one pair of brackets: "(beat)", but not "(beat) and (then)". */
+function isBracketed(text: string): boolean {
+  if (!/^\(.*\)$/s.test(text)) return false;
+  let depth = 0;
+  for (let i = 0; i < text.length - 1; i++) {
+    depth += text[i] === "(" ? 1 : text[i] === ")" ? -1 : 0;
+    if (depth === 0) return false;
+  }
+  return true;
+}
 
 /** A parenthetical's text in its brackets, adding any it was typed without. */
 export function inParens(text: string): string {
@@ -301,6 +320,12 @@ export function ordered(s: Sel): [Pos, Pos] {
 export function linesOf(s: Sel): [number, number] {
   const [start, end] = ordered(s);
   return [start.line, end.offset === 0 && end.line > start.line ? end.line - 1 : end.line];
+}
+
+/** The line of a selection whose element counts as its own: the one its caret's in, if it covers any of that (see linesOf). */
+export function lineAt(s: Sel): number {
+  const [from, to] = linesOf(s);
+  return Math.max(from, Math.min(to, s.focus.line));
 }
 
 /** A position kept inside the script. */
@@ -467,7 +492,7 @@ export function setElement(lines: Script, from: number, to: number, type: Elemen
       text = `(${text})`;
       marks = `0${marks}0`;
       shift.set(i, 1);
-    } else if (line.type === "parenthetical" && /^\(.*\)$/s.test(text)) {
+    } else if (line.type === "parenthetical" && isBracketed(text)) {
       text = text.slice(1, -1);
       marks = marks.slice(1, -1);
       shift.set(i, -1);
@@ -508,15 +533,15 @@ export function readScript(data: unknown): ScriptLine[] {
   return lines.length ? lines : emptyScript();
 }
 
-/**
- * Plain text as lines of one element, one per line of text, leaving out
- * blank lines. Tabs become spaces: Tab changes the element instead.
- */
+/** Text from elsewhere, to go in a line. Tabs become spaces: Tab changes the element instead. */
+export const plainText = (text: string) => text.replace(/\t/g, "    ").replace(/\u00a0/g, " ");
+
+/** Plain text as lines of one element, one per line of text, leaving out blank lines. */
 export function textToLines(text: string, type: ElementType): ScriptLine[] {
   return text
     .replace(/\r\n?/g, "\n")
     .split("\n")
-    .map((t) => t.replace(/\t/g, "    ").trimEnd())
+    .map((t) => plainText(t).trimEnd())
     .filter((t) => t.trim())
     .map((t) => ({ type, text: t }));
 }

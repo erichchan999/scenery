@@ -1,7 +1,7 @@
 import { batch, effect, signal } from "@preact/signals";
 import { UNTITLED, type Block, type Board, type CardId, type ColorName, type Comment, type CommentStatus, type Draft, type Note, type Point, type Tab, type TitlePage } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, type Camera } from "./geometry";
-import { caretAt, ordered, type Pos, type Sel, type Script } from "./script";
+import { caretAt, type Pos, type Sel, type Script } from "./script";
 import { ONE_GROUP, readGroups, toggleSplit, type Groups } from "./tabs";
 import {
   addDivider,
@@ -32,8 +32,8 @@ import {
   updateReply,
   withPerson,
 } from "./drafts";
-import { editBetween, flatOffset, mapAnchors, textBetween, type Edit } from "./anchors";
-import { cleanBody, sameBody } from "./blocks";
+import { editBetween, mapAnchors, textBetween, type Anchored, type Edit } from "./anchors";
+import { cleanBody, isEmptyBody, sameBody } from "./blocks";
 import { applyImport } from "./importDraft";
 import { recall, recallJSON, remember } from "./prefs";
 
@@ -214,7 +214,8 @@ function record(step: Step, where: Tab = tab.value) {
   typing = null;
 }
 
-const PARTS = ["title", "cards", "timeline", "scratch"] as const;
+/** What's on the board, put back together: one without the others could have a card's place but not the card. */
+const CARDS = ["cards", "timeline", "scratch"] as const;
 
 /**
  * A list of things with ids (drafts, comments) as it is now, with what
@@ -252,9 +253,12 @@ function applyList<T extends { id: string }>(current: readonly T[], from: readon
 function applyDraft(current: Draft, from: Draft, to: Draft): Draft {
   let d = current;
   for (const k of ["name", "script", "titlePage", "locked"] as const) if (from[k] !== to[k] && d[k] !== to[k]) d = { ...d, [k]: to[k] };
-  const notes = applyList(d.notes, from.notes, to.notes, (_now, _from, t) => t);
+  // Another version's script was loaded since: what's only on that goes with its text.
+  const { script } = d;
+  const along = <T extends Anchored>(items: readonly T[]) => (current.script === from.script ? items : mapAnchors(items, current.script, script));
+  const notes = applyList(along(d.notes), from.notes, to.notes, (_now, _from, t) => t);
   if (notes !== d.notes) d = { ...d, notes };
-  const comments = applyList(d.comments, from.comments, to.comments, (_now, _from, t) => t);
+  const comments = applyList(along(d.comments), from.comments, to.comments, (_now, _from, t) => t);
   if (comments !== d.comments) d = { ...d, comments };
   return d;
 }
@@ -271,7 +275,8 @@ function applyIds(current: readonly string[], from: readonly string[], to: reado
 /** `current` with whatever changed from `from` to `to` set as in `to`. */
 function apply(current: Board, from: Board, to: Board): Board {
   let next = current;
-  for (const k of PARTS) if (from[k] !== to[k] && next[k] !== to[k]) next = { ...next, [k]: to[k] };
+  if (from.title !== to.title && next.title !== to.title) next = { ...next, title: to.title };
+  if (CARDS.some((k) => from[k] !== to[k]) && CARDS.some((k) => next[k] !== to[k])) next = { ...next, cards: to.cards, timeline: to.timeline, scratch: to.scratch };
   // A draft deleted since (deleting one isn't a step to undo) isn't brought back.
   const gone = (id: string) => next.deleted.includes(id) && !from.deleted.includes(id) && draftIndex(next, id) < 0;
   const wanted = to.drafts.some((d) => gone(d.id)) ? to.drafts.filter((d) => !gone(d.id)) : to.drafts;
@@ -366,6 +371,7 @@ export function loadBoard(b: Board) {
   cardsHistory.redo = [];
   draftHistories.clear();
   draftSels.clear();
+  leftWriting.clear();
   batch(() => {
     opened.value++;
     board.value = b;
@@ -381,8 +387,12 @@ export function loadBoard(b: Board) {
 
 /** Swap in another version of the board (the file's, after an outside change) as one undoable step. */
 export function replaceBoard(b: Board) {
-  change(() => b, tab.value);
-  pruneSelection();
+  batch(() => {
+    const was = currentDraft();
+    change(() => b, tab.value);
+    followScript(was);
+    pruneSelection();
+  });
 }
 
 export function renameBoard(title: string) {
@@ -412,12 +422,11 @@ export function editScript(lines: Script, selBefore: Sel | null, selAfter: Sel |
   const previous = board.value;
   const d = currentDraft(previous);
   if (lines === d.script || d.locked) return;
-  const near = selBefore ? flatOffset(d.script, ordered(selBefore)[0]) : undefined;
-  const c = editBetween(d.script, lines, near);
+  const c = editBetween(d.script, lines, selBefore);
   const next = updateDraft(previous, d.id, (x) =>
-    ({ ...x, script: lines, notes: mapAnchors(x.notes, x.script, lines, near, c), comments: mapAnchors(x.comments, x.script, lines, near, c) }),
+    ({ ...x, script: lines, notes: mapAnchors(x.notes, x.script, lines, c), comments: mapAnchors(x.comments, x.script, lines, c) }),
   );
-  moveComposer(d.script, lines, near, c);
+  moveComposer(d.script, lines, c);
   const time = Date.now();
   const h = historyOf("script");
   board.value = next;
@@ -469,19 +478,29 @@ export function toggleLock() {
 /** Where the caret was left in each draft, to put it back there. */
 const draftSels = new Map<string, Sel | null>();
 
-/** Work on another draft: its own undo history, and the caret where it was left in it. */
+/** The comment or note left half written on a draft, to go on with when it's worked on again; and the draft as it was then. */
+const leftWriting = new Map<string, { composer: Composer; draft: Draft }>();
+
+/** Work on another draft: its own undo history, the caret where it was left in it, and what was half written on it. */
 export function showDraft(id: string) {
   const from = draftId.peek();
   if (draftIndex(board.value, id) < 0 || id === from) return;
   batch(() => {
     stopEditing();
     // Its caret, to put back (unless it's a draft that's gone).
-    if (draftIndex(board.value, from) >= 0) draftSels.set(from, scriptSel.value);
+    if (draftIndex(board.value, from) >= 0) {
+      draftSels.set(from, scriptSel.value);
+      const c = composer.value;
+      if (c && isHalfWritten(c)) leftWriting.set(from, { composer: c, draft: currentDraft() });
+    }
     typing = null;
     draftId.value = id;
+    const left = leftWriting.get(id);
+    leftWriting.delete(id);
+    composer.value = left?.composer ?? null;
+    if (left) followScript(left.draft);
     activeComment.value = null;
-    activeNote.value = null;
-    composer.value = null;
+    activeNote.value = composer.value?.note ?? null;
     const sel = draftSels.get(id) ?? caretAt(0, 0);
     scriptSel.value = sel;
     requestCaret(sel);
@@ -539,6 +558,7 @@ export function deleteDraft(id: string) {
     board.value = removeDraft(board.value, id);
     draftHistories.delete(id);
     draftSels.delete(id);
+    leftWriting.delete(id);
     syncHistory();
   });
 }
@@ -565,18 +585,37 @@ export interface Composer {
 }
 export const composer = signal<Composer | null>(null);
 
+/**
+ * What's half written, by what it's for: a new comment or note (its
+ * `newKey`), a change to one or to a reply (its id), or a reply. Its box goes
+ * with a look at the cards, say, or at another draft; back, it has this in it
+ * again. Until the page is closed.
+ */
+export const halfWritten = new Map<string, Block[]>();
+export const newKey = (c: Composer) => `new ${c.id}`;
+
+/** Something's been written in it so far. */
+export const isHalfWritten = (c: Composer) => !isEmptyBody(halfWritten.get(newKey(c)) ?? []);
+
 /** A comment or note still being written stays on the same text as the script changes under it. */
-function moveComposer(old: Script, next: Script, near?: number, change?: Edit | null) {
+function moveComposer(old: Script, next: Script, change?: Edit | null) {
   const c = composer.peek();
   if (!c) return;
-  const [moved] = mapAnchors([c], old, next, near, change);
+  const [moved] = mapAnchors([c], old, next, change);
   if (moved !== c) composer.value = moved;
 }
 
-/** After an undo or redo: what's still being written on the draft being worked on (`was`, before it) stays on the same text. */
+/**
+ * After an undo or redo, or another version loaded: what's still being
+ * written on the draft being worked on (`was`, before it) stays on the same
+ * text; or goes, if there's nothing for it to be on now.
+ */
 function followScript(was: Draft) {
+  const c = composer.peek();
+  if (!c) return;
   const now = board.value.drafts.find((d) => d.id === was.id);
-  if (now && now.script !== was.script) moveComposer(was.script, now.script);
+  if (!now || (c.kind === "note" && now.locked) || (c.note !== null && !now.notes.some((n) => n.id === c.note))) composer.value = null;
+  else moveComposer(was.script, now.script);
 }
 
 /**

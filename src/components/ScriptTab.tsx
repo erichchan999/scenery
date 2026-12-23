@@ -1,7 +1,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { LOCKED, board, currentDraft, draftId, editScript, groups, isLocked, redo, scriptCaretRequest, scriptSel, scriptZoom, setTitlePageShown, showTitlePage, tab, undo } from "../store";
-import { ELEMENT, ELEMENTS, PAGE, isEmptyScript, type ElementType } from "../script";
+import { ELEMENT, ELEMENTS, PAGE, isEmptyScript, lineAt, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { lastSel, scriptEditor, setScriptEditor } from "../scriptHandle";
 import { commentKey, keep } from "../dom";
@@ -230,14 +230,20 @@ export function ScriptTab() {
 
   // Made the side being worked in, or the tabs moved about while it is (its tab dragged, Ctrl+\):
   // the keyboard comes here, the caret where it was. A click in the script puts the caret where
-  // it's clicked straight after.
+  // it's clicked straight after. Gone from to the cards, nothing's left selected here (words of the
+  // script's, or of a comment's): Ctrl+C, Ctrl+X and Ctrl+V would still go to that, not to the cards.
   const active = tab.value === "script";
   const arrangement = groups.value;
   const mounted = useRef(false);
   useLayoutEffect(() => {
     if (!mounted.current) return void (mounted.current = true);
     const ed = scriptEditor;
-    if (active && ed && document.activeElement !== ed.root && !onTabs()) ed.select(lastSel(), false);
+    if (active) {
+      if (ed && document.activeElement !== ed.root && !onTabs()) ed.select(lastSel(), false);
+      return;
+    }
+    const s = window.getSelection();
+    if (s?.anchorNode && scroller.current!.contains(s.anchorNode)) s.removeAllRanges();
   }, [active, arrangement]);
 
   // Side by side, a page wider than its half shrinks to fit it, and follows the divider, never
@@ -433,7 +439,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
   const sel = scriptSel.value;
   const line = sel ? Math.min(sel.focus.line, lines.length - 1) : 0;
   // Some script in a comment or note being written: its line's element.
-  const current = snippetAt.value?.type ?? lines[line]?.type;
+  const current = snippetAt.value?.type ?? lines[sel ? Math.min(lineAt(sel), line) : line]?.type;
   const page = pages.length ? pageAt(pages, line, sel?.focus.offset) + 1 : 1;
   // A locked draft's elements can't be changed (some script in a comment being written still can).
   const locked = isLocked(board.value) && !snippetAt.value;

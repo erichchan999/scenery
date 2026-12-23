@@ -24,6 +24,7 @@ export function SplitBar({ container }: { container: RefObject<HTMLElement | nul
       tabIndex={0}
       title="Drag to resize · double-click to reset"
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
         e.preventDefault();
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         dragging.current = e.pointerId;

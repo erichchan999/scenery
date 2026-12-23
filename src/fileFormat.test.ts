@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BoardFileError, DEFAULT_VIEW, emptyBoard, fileNameFromTitle, parseBoardFile, serialize, titleFromFileName } from "./fileFormat";
 import { sampleBoard } from "./sample";
-import { firstDraft } from "./drafts";
+import { firstDraft, personName } from "./drafts";
 import { emptyTitlePage, type Board, type Comment, type Draft, type Note } from "./model";
 import { textBlock, textBody } from "./blocks";
 import type { ScriptLine } from "./script";
@@ -100,6 +100,19 @@ describe("parseBoardFile repairs small problems without losing cards", () => {
     expect(Object.keys(board.cards).sort()).toEqual(["__proto__~", "constructor~"]);
     expect(board.cards["__proto__~"].text).toBe("P");
     expect(board.scratch).toEqual({ "constructor~": { x: 1, y: 2 } });
+  });
+
+  it("nor who wrote a comment or a reply, if their id is one", () => {
+    const by = (id: string, patch = {}) => ({ id: "k", by: id, body: [{ type: "text", text: "Hm" }], ...patch });
+    const { board } = parseBoardFile(
+      file({
+        drafts: [{ id: "d1", script: [{ type: "action", text: "One." }], comments: [by("constructor", { replies: [by("__proto__")] })] }],
+        people: { constructor: { name: "Ruth" }, ["__proto__"]: { name: "Len" } },
+      }),
+    );
+    const [comment] = board.drafts[0].comments;
+    expect(personName(board, comment.by)).toBe("Ruth");
+    expect(personName(board, comment.replies[0].by)).toBe("Len");
   });
 
   it("names an untitled board", () => {

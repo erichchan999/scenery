@@ -18,8 +18,9 @@ describe("finding text in the script", () => {
     expect(findIn(script, "bus")).toEqual([]);
   });
 
-  it("finds in a line whose lower case is longer (İ), in the right places", () => {
+  it("finds in a line whose lower case is longer (İ), in the right places, and that itself", () => {
     expect(findIn([L("İstanbul taxi")], "taxi")).toEqual([{ line: 0, from: 9, to: 13 }]);
+    expect(findIn([L("To İSTANBUL")], "İstanbul")).toEqual([{ line: 0, from: 3, to: 11 }]);
   });
 
   it("places found don't overlap", () => {

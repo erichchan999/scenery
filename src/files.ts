@@ -730,7 +730,9 @@ async function adopt(k: Kept, b: Board, view: SavedView) {
  */
 async function openKept(k: Kept, { board: b, view }: BoardFile) {
   const f = k.file;
+  const open = kept;
   const granted = f ? await askToEdit(f) : true;
+  if (kept !== open) return; // another was opened while the browser asked
   await adopt(k, b, view);
   if (!f) return;
   if (!granted) needsPermission(f.name);
@@ -813,8 +815,21 @@ export async function openCopy(f: File) {
   void askToKeepStorage();
 }
 
+/** A new board being made: a second click meanwhile (a double-click's) doesn't make another. */
+let making = false;
+
 /** Start a new board, "Untitled" (or "Untitled 2"...), kept here, with its title ready to retype. It gets a file when you first save it. */
 export async function newBoard() {
+  if (making) return;
+  making = true;
+  try {
+    await makeBoard();
+  } finally {
+    making = false;
+  }
+}
+
+async function makeBoard() {
   if (!(await boardLeft()) || !(await readyToLeave())) return;
   let k: Kept;
   let b: Board;
@@ -845,7 +860,8 @@ export async function openBoard() {
 
 /**
  * Open one of the boards kept here. For a board with a file, this click is
- * also what the browser needs to ask for permission to edit the file.
+ * also what the browser needs to ask for permission to edit the file. A
+ * second click (a double-click's), once it's open, does nothing.
  */
 export async function openFromList(b: Pick<KeptInfo, "id" | "name">) {
   if (!(await boardLeft())) return;
@@ -856,6 +872,7 @@ export async function openFromList(b: Pick<KeptInfo, "id" | "name">) {
     notice.value = `Couldn't open ${b.name}: ${cantKeep(e)}`;
     return;
   }
+  if (kept) return;
   if (!k) {
     notice.value = `${b.name} is no longer kept in this browser.`;
     await refreshList();

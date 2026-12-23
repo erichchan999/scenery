@@ -317,6 +317,23 @@ test("keys go to the side clicked last", async ({ app: page }) => {
   await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT");
 });
 
+test("words left selected in the script don't take Ctrl+C, Ctrl+X or Ctrl+V from a card clicked", async ({ app: page }) => {
+  await sideBySide(page);
+  const text = sampleScript()[2].text;
+  await line(page, 2).dblclick();
+  await card(page, "c1").click();
+  await page.keyboard.press("Control+c");
+  await line(page, 2).dblclick();
+  await card(page, "c2").click();
+  await page.keyboard.press("Control+v");
+  await expect(page.locator(".timeline .card")).toHaveCount(13);
+  await line(page, 2).dblclick();
+  await card(page, "c3").click();
+  await page.keyboard.press("Control+x");
+  await expect(card(page, "c3")).toHaveCount(0);
+  await expect(line(page, 2)).toHaveText(text);
+});
+
 test("the divider shares out the width, and hides a side dragged to the edge", async ({ app: page }) => {
   await sideBySide(page);
   const view = await box(page, ".view");
