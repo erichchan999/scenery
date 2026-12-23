@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Write a screenplay, and lay out its scenes on cards: script editor, scratch area and timeline, saved to a file.",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build",

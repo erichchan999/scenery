@@ -114,3 +114,8 @@ addresses. Nothing runs on a server, and projects are never sent anywhere.
 
 The website and the page opened from disk are different addresses to the
 browser, so each has its own list of projects.
+
+## Licence
+
+[MIT](LICENSE). The fonts and icons built into the page keep their own licences,
+listed in [public/licenses.txt](public/licenses.txt).
