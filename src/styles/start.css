@@ -26,12 +26,17 @@
 .band:nth-child(2) { fill: var(--sky-mid); }
 .band:nth-child(3) { fill: color-mix(in oklab, var(--sky-mid), var(--sky-low)); }
 .band:nth-child(4) { fill: var(--sky-low); }
-.flat { filter: drop-shadow(0 -0.03em 0.1em var(--hill-shade)); transition: filter var(--dusk); }
+/* A flat's as big as the window, with what it slides sideways to spare. */
+.flat { position: absolute; inset: 0 -2em; overflow: hidden; pointer-events: none; }
 .mountains { --paint: var(--hill-1); --next: var(--hill-2); }
 .hills { --paint: var(--hill-2); --next: var(--hill-3); }
 .rise { --paint: var(--hill-3); --next: var(--hill-4); }
 .nearest { --paint: var(--hill-4); }
 .flat path { fill: var(--paint); }
+/* Its shade is some lines round it, each wider than the last, a little up from it; faint, but only once they're
+   together: each on its own that faint, it'd be off in colour. */
+.cast { opacity: var(--hill-shade-depth); transform: translateY(-3px); transition: opacity var(--dusk); }
+.cast path { fill: none; stroke: var(--hill-shade); stroke-opacity: 0.092; stroke-linejoin: round; transition: stroke var(--dusk); }
 .flat .edge { fill: color-mix(in oklab, var(--paint) 68%, var(--edge-light)); transform: translate(1.1px, -0.7px); }
 .flat .shade { fill: color-mix(in oklab, var(--paint) 80%, var(--next)); }
 .flat .road { fill: color-mix(in oklab, var(--paint) 70%, var(--hill-1)); }
@@ -79,7 +84,7 @@
 .start-card { position: relative; height: 100%; min-height: 380px; --tall: max(11.4vh, 1.7vw); --unit: min(var(--tall), 12.6vw); --lift: var(--tall); --horizon: 57%; }
 .start-card .scenery { font-size: var(--unit); --sun-at: 4.46em, -1.34em; --moon-at: 4.52em, -2.46em; }
 .start-card .sky { font-size: var(--tall); }
-.start-card .nearest { margin-top: -0.18em; }
+.start-card .nearest svg { margin-top: -0.18em; }
 .start-card h1 { position: absolute; top: var(--horizon); left: 0; right: 0; margin-top: -0.79em; font-size: 2em; font-weight: 720; letter-spacing: -0.045em; text-align: center; }
 .start-card .start-words { position: absolute; inset: calc(var(--horizon) + 1.9 * var(--unit)) 0 0; display: grid; justify-items: center; gap: 18px; height: fit-content; margin: auto; padding: 0 20px; text-align: center; color: var(--on-hill); }
 .start-card .start-lede { font-size: clamp(17px, 0.16 * var(--unit) + 2px, 24px); }
@@ -105,8 +110,8 @@
    as the drawing goes. */
 .start-banner { position: relative; height: clamp(316px, 37.8vh, 340px); }
 .start-banner .scenery { font-size: max(62px, 1.75vw); --horizon: calc(100% - 122px); --aside: min(260px, 44.6vw - 382px, 30em - 50vw); --sun-at: 4.46em, -1.34em; --moon-at: 4.5em, -2.24em; }
-.start-banner .rise { margin-top: -0.11em; }
-.start-banner .nearest { margin-top: -0.44em; }
+.start-banner .rise svg { margin-top: -0.11em; }
+.start-banner .nearest svg { margin-top: -0.44em; }
 .start-banner .start-words, .start-boards { position: relative; width: min(1160px, 100% - 64px); margin: 0 auto; }
 .start-banner .start-words { padding-top: 44px; }
 .start-banner .btn:not(.primary) { color: var(--on-sky); background: var(--sky-button); border-color: color-mix(in srgb, var(--on-sky) 26%, transparent); }

@@ -155,7 +155,8 @@
   --hill-2: #25326c;
   --hill-3: #19234f;
   --hill-4: #0f1636;         /* nearest */
-  --hill-shade: rgb(3 6 20 / 0.34); /* each flat's on the one behind it */
+  --hill-shade: #030614;     /* each flat's on the one behind it */
+  --hill-shade-depth: 0.34;
   --edge-light: #f6ecd6;     /* what light there is on their cut edges */
   --house: #3f51a0;
   --window: #ffd27a;         /* a lamp lit in it */

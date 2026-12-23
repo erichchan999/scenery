@@ -134,7 +134,8 @@
   --hill-2: #7493f1;
   --hill-3: #4469e4;
   --hill-4: #1e3796;
-  --hill-shade: rgb(24 44 120 / 0.2);
+  --hill-shade: #182c78;
+  --hill-shade-depth: 0.2;
   --edge-light: #ffffff;
   --house: #f2ded6;
   --window: #4469e4;

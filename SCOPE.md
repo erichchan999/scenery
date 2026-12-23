@@ -1220,6 +1220,9 @@ itself rather than the page:
 - The beat sheet on your own printer and paper.
 - An installed app's title bar takes the theme's colour when you switch between night and day.
 - On the real website: Install works and the app opens offline.
+- The start screen opening on an iPhone: the hills slide up whole, with no
+  dark square in the middle. (Safari draws what moves its own way, which the
+  tests, in Chrome, can only guard against.)
 - Middle-drag with your mouse moves the scratch area, without Windows'
   middle-click scrolling taking over.
 - In Firefox (the tests run in Chrome with its file access taken away, not

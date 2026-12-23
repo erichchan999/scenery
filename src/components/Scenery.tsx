@@ -14,6 +14,7 @@ import {
   HILLS,
   HILLS_SHADE,
   HOUSE,
+  HOUSE_OUTLINE,
   MOUNTAINS,
   MOUNTAIN_SHADE,
   NEAREST,
@@ -29,11 +30,50 @@ import {
 let standing = false;
 
 /** One thing hung in the scene. Its drawing reaches far outside its box: that's only 1em across, where its middle is. */
-const Piece = ({ class: cls, children }: { class: string; children: ComponentChildren }) => (
+const Piece = ({ class: cls, children }: { class?: string; children: ComponentChildren }) => (
   <svg class={cls} viewBox="0 0 100 100" aria-hidden="true">
     {children}
   </svg>
 );
+
+/** How far out each step of a flat's shade goes, closest together where a soft shade changes fastest: from its ridge,
+    and from what stands on that, which is too thin to throw as much. */
+const RIDGE_SHADE = [0.5, 1.5, 2.6, 3.9, 5.2, 6.8, 8.6, 10.9, 14.1, 19.9];
+const STANDING_SHADE = [1, 3.5, 7, 12];
+const Shade = ({ of, steps }: { of: string; steps: readonly number[] }) => (
+  <>
+    {steps.map((out) => (
+      <path key={out} d={of} stroke-width={2 * out} />
+    ))}
+  </>
+);
+
+/** A flat, and round its `ridge` and all that's `standing` on it the shade it throws on what's behind. That's drawn,
+    not a filter: Safari cuts anything with a drop-shadow off at its box while it slides, and on an iPhone all there
+    was of the hills was a small dark square (WebKit bug 313665). */
+const Flat = ({ class: cls, ridge, standing, children }: { class: string; ridge: string; standing?: string; children: ComponentChildren }) => (
+  <div class={`flat ${cls}`}>
+    <Piece>
+      <g class="cast">
+        <Shade of={ridge} steps={RIDGE_SHADE} />
+        {standing && <Shade of={standing} steps={STANDING_SHADE} />}
+      </g>
+      {children}
+    </Piece>
+  </div>
+);
+
+/** The outline `d` (its first point given, the rest each from the last, all in pairs) put somewhere, at a size. */
+const placed = (d: string, x: number, y: number, across: number, down = across) => {
+  let n = 0;
+  return d.replace(/-?(?:\d+\.?\d*|\.\d+)/g, (v) => {
+    const i = n++;
+    return ` ${(+v * (i % 2 ? down : across) + (i > 1 ? 0 : i ? y : x)).toFixed(2)}`;
+  });
+};
+const firs = (at: readonly Fir[]) => at.map(([kind, x, y, height]) => placed(FIRS[kind], x, y, height / 100, Math.abs(height) / 100)).join("");
+const ON_THE_RISE = firs(FIRS_ON_THE_RISE) + placed(HOUSE_OUTLINE, HOUSE[0], HOUSE[1], 1.15);
+const ON_THE_NEAREST = firs(FIRS_LEFT) + firs(FIRS_RIGHT);
 
 /** A flat's face, and under it the light on its cut edge. What stands behind that edge is drawn before it. */
 const Face = ({ d }: { d: string }) => (
@@ -90,28 +130,28 @@ export function Scenery({ children }: { children?: ComponentChildren }) {
         <circle r="40" />
         <path class="craters" d="M-23-12a10 9 0 1 0 20 0 10 9 0 1 0-20 0M6 9a7 6.5 0 1 0 14 0 7 6.5 0 1 0-14 0M-13 19a4.5 4 0 1 0 9 0 4.5 4 0 1 0-9 0" />
       </Piece>
-      <Piece class="flat mountains">
+      <Flat class="mountains" ridge={MOUNTAINS}>
         <Face d={MOUNTAINS} />
         <path class="shade" d={MOUNTAIN_SHADE} />
-      </Piece>
+      </Flat>
       {children}
-      <Piece class="flat hills">
+      <Flat class="hills" ridge={HILLS} standing={WOODS}>
         <path d={WOODS} />
         <Face d={HILLS} />
         <path class="shade" d={HILLS_SHADE} />
-      </Piece>
-      <Piece class="flat rise">
+      </Flat>
+      <Flat class="rise" ridge={RISE} standing={ON_THE_RISE}>
         <Firs at={FIRS_ON_THE_RISE} />
         <House />
         <Face d={RISE} />
         <path class="shade" d={RISE_SHADE} />
         <path class="road" d={ROAD} />
-      </Piece>
-      <Piece class="flat nearest">
+      </Flat>
+      <Flat class="nearest" ridge={NEAREST} standing={ON_THE_NEAREST}>
         <Firs at={FIRS_LEFT} />
         <Firs at={FIRS_RIGHT} />
         <Face d={NEAREST} />
-      </Piece>
+      </Flat>
     </div>
   );
 }

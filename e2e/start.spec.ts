@@ -177,10 +177,49 @@ test("it all comes up from the window's foot, the sun out of sight behind the hi
     await page.reload();
     await expect(page.locator(".scenery")).toHaveClass("scenery setting");
     const top = (what: string) => page.locator(what).evaluate((e) => e.getBoundingClientRect().top);
-    const hills = await top(".flat.mountains");
+    const hills = await top(".flat.mountains svg");
     expect(hills / height, `the hills at ${width} × ${height}`).toBeGreaterThan(0.85);
     expect(await top(".scenery .sun circle:not(.halo)"), `the sun at ${width} × ${height}`).toBeGreaterThan(hills);
   }
+});
+
+test("what slides into place has no filter, and the hills none of them cut short: Safari cuts off at its box what has one", async ({ served: page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const cdp = await page.context().newCDPSession(page);
+  const speed = (playbackRate: number) => cdp.send("Animation.setPlaybackRate", { playbackRate });
+  await cdp.send("Animation.enable");
+  const check = async (sizes: number[][]) => {
+    await speed(0);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      const scenery = page.locator(".scenery");
+      await expect(scenery).toHaveClass("scenery setting");
+      const wrong = await scenery.evaluate((scenery) => {
+        const all = scenery.getAnimations({ subtree: true });
+        const slides = all.map((a) => (a.effect as KeyframeEffect).target!);
+        const wrong = slides.flatMap((e) => [e, ...e.querySelectorAll("*")]).filter((e) => getComputedStyle(e).filter !== "none").map((e) => `a filter on ${e.outerHTML.slice(0, 40)}`);
+        const flats = [...scenery.querySelectorAll(".flat")];
+        if (flats.length !== 4 || !flats.every((f) => slides.includes(f))) wrong.push("not four flats sliding");
+        const window = scenery.getBoundingClientRect();
+        for (const at of [0, 200, 400, 900]) {
+          for (const a of all) a.currentTime = at;
+          for (const f of flats) {
+            const box = f.getBoundingClientRect();
+            const top = Math.min(...[...f.querySelectorAll("path")].map((p) => p.getBoundingClientRect().top));
+            if (box.left > window.left || box.right < window.right || box.bottom < window.bottom || box.top > top) wrong.push(`${f.className} cut short at ${at}ms`);
+          }
+        }
+        return wrong;
+      });
+      expect(wrong, `${width} × ${height}`).toEqual([]);
+    }
+    await speed(1);
+  };
+  await check([[1440, 900], [390, 844], [844, 390], [2560, 1440]]);
+  await button(page, "New project").click();
+  await toStart(page);
+  await check([[1440, 900], [390, 844], [3840, 1000]]);
 });
 
 test("by day the sun is up over the hills, by night the moon", async ({ served: page }) => {
@@ -188,7 +227,7 @@ test("by day the sun is up over the hills, by night the moon", async ({ served: 
   const height = (what: string) =>
     page.evaluate((what) => {
       const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top;
-      return y(".flat.mountains") - y(what);
+      return y(".flat.mountains svg") - y(what);
     }, `.${what} circle:not(.halo)`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await height("moon")).toBeGreaterThan(0);
