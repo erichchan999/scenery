@@ -1,16 +1,17 @@
 // The Script tab's margin, right of the page: notes and comments, each card
-// level with what it's on (the notes first: the comments go where they
-// leave room). What they're on is marked on the text, and a note has a
-// dotted line from it to its card. This is what they share: starting a
-// comment or a note, picking out the one the caret's in, the marks, and
-// laying the cards out. See SCOPE.md, "Notes" and "Comments".
+// level with what it's on (the one picked out before all others; then the
+// notes; then the comments, where those leave room). What they're on is
+// marked on the text, and a note has a dotted line from it to its card.
+// This is what they share: starting a comment or a note, picking out the
+// one the caret's in, the marks, and laying the cards out. See SCOPE.md,
+// "Notes" and "Comments".
 
 import { batch } from "@preact/signals";
 import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isLocked, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
 import { isOnNothing, rangeAt } from "../anchors";
 import { isOpen } from "../drafts";
 import { clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
-import { highlight } from "../dom";
+import { gliding, highlight } from "../dom";
 import { lastSel, scriptEditor } from "../scriptHandle";
 import { notice } from "../files";
 import type { ScriptEditor } from "../scriptEditor";
@@ -83,6 +84,9 @@ export function startCommentOn(note: string) {
   if (n) compose({ kind: "comment", from: n.from, to: n.from, element: false, note });
 }
 
+/** The keyboard back on a card's ⋯, once what was started from there is done. */
+export const backToCard = (id: string) => document.querySelector<HTMLElement>(`.side-margin > [data-id="${id}"] .more > button`)?.focus({ preventScroll: true });
+
 /** The caret's moved in the script: the comment and the note it's in are picked out (or none, if it's in none). */
 export function pickAt(p: Pos) {
   if (composer.peek()) return;
@@ -116,55 +120,63 @@ export function pickAt(p: Pos) {
 
 // ---------- Marks on the text ----------
 
-const MARKS = ["scenery-comment", "scenery-resolved", "scenery-comment-active", "scenery-note", "scenery-note-active"] as const;
-const mark = (name: (typeof MARKS)[number], ranges: Range[]) => highlight(name, ranges);
+/**
+ * What's on the text, and the marks each can have: as it is, picked out, and
+ * with the pointer on its card. From the bottom up, where one's over another:
+ * those last two are solid, so marks never pile up over the same words till
+ * they're hard to read.
+ */
+const KINDS = ["note", "resolved", "comment"] as const;
+type Kind = (typeof KINDS)[number];
+type Mark = Kind | `${Kind}-active` | `${Kind}-pointed`;
+const MARKS: Mark[] = [...KINDS, ...KINDS.map((k) => `${k}-active` as const), ...KINDS.map((k) => `${k}-pointed` as const)];
 
 /** No marks on the text (the Script tab's gone). */
 export function clearMarks() {
-  for (const name of MARKS) highlight(name);
+  for (const m of MARKS) highlight(`scenery-${m}`);
 }
+
+/** The card the pointer's on: what it's on shows up more, as does a note's line, so it's plain which is whose. */
+export const pointedCard = () => document.querySelector<HTMLElement>(".side-margin > :hover")?.dataset.id ?? null;
 
 /**
  * Mark what comments and notes are on: open comments, resolved ones (while
- * they're shown), the one picked out more strongly; notes on some text (one
- * on a whole element has its line to it instead), the one picked out more
- * strongly. Marks are kept by the browser, apart from the text, so marking
- * it never gets in the way of typing in it.
+ * they're shown), and notes on some text (one on a whole element has its
+ * line to it instead); the one picked out more strongly. Marks are kept by
+ * the browser, apart from the text, so marking it never gets in the way of
+ * typing in it.
  */
 function markText(ed: ScriptEditor) {
   const d = currentDraft(board.peek());
   const pending = composer.peek();
-  const active = activeComment.peek();
-  const picked = activeNote.peek();
-  const open: Range[] = [];
-  const resolved: Range[] = [];
-  const strong: Range[] = [];
-  const notes: Range[] = [];
-  const noteStrong: Range[] = [];
+  const pointed = pointedCard();
+  const ranges = new Map<Mark, Range[]>(MARKS.map((m) => [m, []]));
+  const mark = (m: Mark, on: { from: Pos; to: Pos }) => {
+    const r = ed.rangeOf(on.from, on.to);
+    if (r) ranges.get(m)!.push(r);
+  };
   if (showComments.peek()) {
+    const active = activeComment.peek();
     const all = showResolved.peek();
     for (const c of d.comments) {
-      if (c.note !== null || isOnNothing(c) || !(isOpen(c) || all || c.id === active)) continue;
-      const r = ed.rangeOf(c.from, c.to);
-      if (r) (c.id === active ? strong : isOpen(c) ? open : resolved).push(r);
+      if (c.note !== null || isOnNothing(c) || !(isOpen(c) || all)) continue;
+      const kind = isOpen(c) ? "comment" : "resolved";
+      mark(c.id === active ? `${kind}-active` : kind, c);
+      if (c.id === pointed && c.id !== active) mark(`${kind}-pointed`, c);
     }
   }
   if (showNotes.peek()) {
+    const active = activeNote.peek();
     for (const n of d.notes) {
-      if (isOnNothing(n) || (n.element && n.id !== picked)) continue;
-      const r = ed.rangeOf(n.from, n.to);
-      if (r) (n.id === picked ? noteStrong : notes).push(r);
+      if (isOnNothing(n)) continue;
+      if (n.id === active) mark("note-active", n);
+      else if (!n.element) mark("note", n);
+      if (n.id === pointed && n.id !== active) mark("note-pointed", n);
     }
   }
-  if (pending && pending.note === null) {
-    const r = ed.rangeOf(pending.from, pending.to);
-    if (r) (pending.kind === "note" ? noteStrong : strong).push(r);
-  }
-  mark("scenery-comment", open);
-  mark("scenery-resolved", resolved);
-  mark("scenery-comment-active", strong);
-  mark("scenery-note", notes);
-  mark("scenery-note-active", noteStrong);
+  if (pending && pending.note === null) mark(`${pending.kind}-active`, pending);
+  // Each over those before it in the list, and all of them under the marks of what Ctrl+F finds (0).
+  MARKS.forEach((m, i) => highlight(`scenery-${m}`, ranges.get(m), i - MARKS.length));
 }
 
 // ---------- Laying the cards out ----------
@@ -196,6 +208,39 @@ export function refreshMargins() {
   for (const fn of layouts.after) fn(ed);
 }
 
+/** Clear of the window's edge, in pixels: what's scrolled to. */
+const EDGE = 24;
+
+/**
+ * Scroll to a card, or part of one, if it isn't all in sight where it's
+ * going (what it's on may be a good way up or down): its foot, but its head
+ * before that.
+ */
+export function bringInSight(el: HTMLElement) {
+  requestAnimationFrame(() => {
+    const scroller = el.closest(".script-scroll");
+    const card = el.closest<HTMLElement>(".side-margin > *");
+    if (!scroller || !card) return;
+    // Where it's going, not where it is: cards slide to their places.
+    const sliding = (parseFloat(card.style.top) || 0) - card.offsetTop;
+    const top = el.getBoundingClientRect().top + sliding - scroller.getBoundingClientRect().top;
+    const by = Math.min(top - EDGE, Math.max(0, top + el.offsetHeight + EDGE - scroller.clientHeight));
+    if (by) scroller.scrollBy({ top: by, behavior: gliding() });
+  });
+}
+
+/**
+ * What's being written in a card (all of it, or an answer in it) stays in
+ * sight as it's started and as it grows, down to the buttons at its foot.
+ * (Taller than the window, it's left to the browser, which keeps the caret
+ * in sight.)
+ */
+export function keepWritingInSight() {
+  const box = document.activeElement?.closest(".body-editor")?.closest<HTMLElement>(".comment-reply, .reply-box, .side-margin > *");
+  const scroller = box?.closest(".script-scroll");
+  if (box && scroller && box.offsetHeight + 2 * EDGE <= scroller.clientHeight) bringInSight(box);
+}
+
 /** A card in a margin, and how far down the window it wants to be (null: nowhere in particular). */
 export interface Placed {
   card: HTMLElement;
@@ -213,14 +258,18 @@ export interface Span {
  * Each card level with what it's on, as near as it can be without covering
  * another, or any of the cards already in place (`taken`). The one picked
  * out (or being written) is as level with it as those let it be; the cards
- * before it go up out of its way, those after it down. Where each went.
+ * before it go up out of its way, those after it down (or, with no room for
+ * them all above it, the others go down round it). Where each went.
  */
 export function layOutCards(el: HTMLElement, placed: Placed[], focus: string | null, taken: readonly Span[] = []): (Span & { id: string })[] {
   const origin = el.getBoundingClientRect().top;
-  const items = placed.map((p) => ({ ...p, want: p.y === null ? 0 : Math.max(0, Math.round(p.y - origin)), height: p.card.offsetHeight }));
+  const items = placed.map((p) => {
+    const want = p.y === null ? 0 : Math.max(0, Math.round(p.y - origin));
+    return { ...p, want, top: want, height: p.card.offsetHeight };
+  });
   items.sort((a, b) => a.want - b.want); // stable: cards on one line stay in the order of their text
-  const tops = items.map((i) => i.want);
-  const hit = (y: number, h: number) => taken.find((t) => y < t.bottom + GAP && y + h + GAP > t.top);
+  const inTheWay = [...taken];
+  const hit = (y: number, h: number) => inTheWay.find((t) => y < t.bottom + GAP && y + h + GAP > t.top);
   /** The first place at or below `y` with room for it. */
   const below = (y: number, h: number) => {
     for (let t = hit(y, h); t; t = hit(y, h)) y = t.bottom + GAP;
@@ -231,25 +280,29 @@ export function layOutCards(el: HTMLElement, placed: Placed[], focus: string | n
     for (let t = hit(y, h); t; t = hit(y, h)) y = t.top - GAP - h;
     return y;
   };
-  const down = (from: number, y: number) => {
-    for (let k = from; k < items.length; k++) {
-      tops[k] = below(Math.max(items[k].want, y), items[k].height);
-      y = tops[k] + items[k].height + GAP;
+  const down = (list: typeof items, y = 0) => {
+    for (const i of list) {
+      i.top = below(Math.max(i.want, y), i.height);
+      y = i.top + i.height + GAP;
     }
   };
-  const at = focus === null ? -1 : items.findIndex((i) => i.id === focus);
-  if (at < 0) down(0, 0);
+  const picked = items.find((i) => i.id === focus);
+  if (!picked) down(items);
   else {
-    down(at, items[at].want);
-    let limit = tops[at] - GAP;
-    for (let k = at - 1; k >= 0; k--) {
-      tops[k] = above(Math.min(items[k].want, limit - items[k].height), items[k].height);
-      limit = tops[k] - GAP;
+    const at = items.indexOf(picked);
+    down(items.slice(at));
+    let limit = picked.top - GAP;
+    for (const i of items.slice(0, at).reverse()) {
+      i.top = above(Math.min(i.want, limit - i.height), i.height);
+      limit = i.top - GAP;
     }
-    if (items.length && tops[0] < 0) down(0, 0); // no room above it: as if none were picked out
+    if (items[0].top < 0) {
+      inTheWay.push({ top: picked.top, bottom: picked.top + picked.height });
+      down(items.filter((i) => i !== picked));
+    }
   }
-  return items.map((item, k) => {
-    item.card.style.top = `${tops[k]}px`;
-    return { id: item.id, top: tops[k], bottom: tops[k] + item.height };
+  return items.map(({ id, card, top, height }) => {
+    card.style.top = `${top}px`;
+    return { id, top, bottom: top + height };
   });
 }

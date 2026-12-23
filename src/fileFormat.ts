@@ -365,10 +365,10 @@ export function parseBoardFile(text: string): BoardFile {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new BoardFileError(`This file isn't a ${APP_NAME} project: it isn't valid JSON.`);
+    throw new BoardFileError(`This file isn't a ${APP_NAME} project, or it's damaged.`);
   }
   if (!isObject(data) || data.format !== FORMAT) throw new BoardFileError(`This file isn't a ${APP_NAME} project.`);
-  if (typeof data.version !== "number") throw new BoardFileError(`This file isn't a ${APP_NAME} project: it has no version number.`);
+  if (typeof data.version !== "number") throw new BoardFileError(`This ${APP_NAME} project is damaged: it doesn't say which version saved it.`);
   if (data.version > VERSION) {
     throw new BoardFileError(`This project was saved by a newer version of ${APP_NAME} and can't be opened here.`);
   }

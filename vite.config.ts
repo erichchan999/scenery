@@ -13,7 +13,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
  * run, and the page can't send anything anywhere. Styles may be inline (the
  * app sets them as it draws); images only from the site itself or data: URIs
  * (a picture put in a note or comment is kept in the project as one); fonts
- * only from data: URIs (the script's Courier Prime is built into the page).
+ * only from data: URIs (the app's own two are built into the page).
  * The one thing from elsewhere is Spotify's player, framed: a song put in a
  * note or comment is Spotify's own page, from open.spotify.com, loaded only
  * while that note or comment is on screen.
@@ -56,13 +56,24 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** The browser tab's icon, the app's own mark: written into the page, where Vite would leave it a file beside it. */
+function tabIcon(): Plugin {
+  return {
+    name: "scenery:icon",
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) => html.replace("/src/logo.svg", `data:image/svg+xml,${encodeURIComponent(readFileSync("src/logo.svg", "utf8"))}`),
+    },
+  };
+}
+
 // The site is one self-contained page (dist/index.html) plus the files in
 // public/: the install manifest, icons, the offline service worker and the
 // host's headers. Paths are relative, so it works at a domain's root or in a
 // subfolder, and index.html still opens straight from disk too.
 export default defineConfig({
   base: "./",
-  plugins: [preact({ prerender: { enabled: false } }), viteSingleFile(), contentSecurityPolicy()],
+  plugins: [tabIcon(), preact({ prerender: { enabled: false } }), viteSingleFile(), contentSecurityPolicy()],
   build: { outDir: "dist", emptyOutDir: true },
   test: { include: ["src/**/*.test.ts"] },
 });

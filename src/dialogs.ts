@@ -30,9 +30,42 @@ export const compareOpen = signal<{ older: string; newer: string } | null>(null)
 /** A picture in a note or comment, shown as big as the window lets it be. */
 export const pictureOpen = signal<{ src: string; alt: string } | null>(null);
 
+/** What's asked before something goes that can't simply be put back (a draft deleted, say). */
+export interface Question {
+  /** What would be done: "Delete “Draft 2”?" */
+  title: string;
+  /** What goes with it, and whether it can be taken back. */
+  detail: string;
+  /** What the button that does it says; the other's Cancel. */
+  action: string;
+  answer: (yes: boolean) => void;
+}
+export const question = signal<Question | null>(null);
+
+/** Ask before doing something: true once told to go ahead, false if not. */
+export function ask(q: Omit<Question, "answer">): Promise<boolean> {
+  question.peek()?.answer(false); // one at a time: something else has come up
+  return new Promise((resolve) => {
+    question.value = {
+      ...q,
+      answer: (yes) => {
+        question.value = null;
+        resolve(yes);
+      },
+    };
+  });
+}
+
 /** While a dialog is open, the board's own keys and clipboard are off. */
 export const dialogOpen = () =>
-  helpOpen.value !== null || titlePageOpen.value || exportOpen.value || renameDraftOpen.value || importOffer.value !== null || compareOpen.value !== null || pictureOpen.value !== null;
+  helpOpen.value !== null ||
+  titlePageOpen.value ||
+  exportOpen.value ||
+  renameDraftOpen.value ||
+  importOffer.value !== null ||
+  compareOpen.value !== null ||
+  pictureOpen.value !== null ||
+  question.value !== null;
 
 /** The board's title is being retyped in the top bar (after a click on it, or straight after New board). */
 export const titleEditing = signal(false);

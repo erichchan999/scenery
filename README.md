@@ -22,7 +22,8 @@ deliberately leaves out: [SCOPE.md](SCOPE.md).
 | `npm test` | Unit tests (`src/**/*.test.ts`) |
 | `npm run e2e` | Builds, then drives the built page in your installed Chrome (`e2e/`) |
 
-Redraw the icons in `public/` with `node scripts/make-icons.mjs`.
+The app's mark is `src/logo.svg`. After changing it, redraw the icons in
+`public/` from it with `node scripts/make-icons.mjs`.
 
 ### Tests
 
@@ -50,11 +51,12 @@ which is how Firefox and Safari look to the app.
 | `src/browserBoards.ts`, `src/idb.ts` | Projects kept in the browser (IndexedDB) |
 | `src/fileFormat.ts`, `src/read.ts` | The `.scenery` file: writing and (forgivingly) reading it |
 | `src/prefs.ts` | What the browser remembers apart from any project: the theme, the tabs last used, what's shown beside the page |
-| `src/summary.ts` | What a project holds, for the start screen ("17 cards · 34 pages") |
+| `src/summary.ts` | What a project holds, for the start screen: in words ("17 cards · 34 pages"), and the little of it that's drawn small |
+| `src/sceneryPaths.ts` | The start screen's scenery as drawn: the outline of each painted flat. `components/Scenery.tsx` puts them together, `styles/start.css` paints and moves them |
 | `src/cardClip.ts`, `src/cardClipboard.ts` | Copy, cut and paste of cards: what's copied, and the browser's copy and paste on the board |
 | `src/drag.ts`, `src/dropTarget.ts`, `src/pointer.ts` | Dragging cards and the timeline's dividers, where a drop lands, and where the mouse is |
 | `src/script.ts` | The script: its elements and where each sits on the page, and pure edits to its lines |
-| `src/scriptEditor.ts`, `src/scriptHandle.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand; and a handle on it for the toolbar, the margin and the find bar |
+| `src/scriptEditor.ts`, `src/scriptHandle.ts` | The script editor: one `contenteditable` it draws itself, every key and paste that crosses lines handled by hand; and a handle on it for the toolbar, the margin and the find panel |
 | `src/scriptClip.ts` | Lines of script on the clipboard, elements and all |
 | `src/scriptComplete.ts` | The suggestions while typing a scene, a name or a transition |
 | `src/find.ts` | Finding text in the script (Ctrl+F) |
@@ -68,11 +70,12 @@ which is how Firefox and Safari look to the app.
 | `src/importDraft.ts`, `src/importDraftFile.ts` | Another project file's drafts brought in as new drafts, and which of them to import |
 | `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |
 | `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
-| `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `styles.css` uses no colour of its own |
-| `src/dialogs.ts` | Which dialog is open |
+| `src/styles/` | The look of everything but its colours. `base.css` has what's shared (sizes, corners, timings, buttons, boxes, key caps); the rest are a file for each part of the app, and `contrast.css` for Windows' contrast themes |
+| `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `src/styles/` uses no colour of its own |
+| `src/dialogs.ts` | Which dialog is open, and asking before something's done (`ask`) |
 | `src/dom.ts`, `src/words.ts` | Small helpers: keys and the page; counts and dates in words |
 | `src/sample.ts` | A made-up project for the tests (the app doesn't ship it) |
-| `src/main.tsx`, `src/components/` | Starting up, and the UI (Preact) |
+| `src/main.tsx`, `src/components/` | Starting up, and the UI (Preact). Every icon is in `icons.tsx`; any element's `title` shows as the app's own tooltip (`Tooltip.tsx`) |
 
 A module named `…File.ts` picks the file (or saves it) for the one of the
 same name without `File`, which only reads or writes what's in it:
@@ -95,6 +98,7 @@ addresses. Nothing runs on a server, and projects are never sent anywhere.
   build time that allows only the app's own script and no network access to
   other sites.
 - `manifest.webmanifest` and the icons: Chrome can install it as an app.
+- `licenses.txt`: the licences of the fonts and icons that go out in the page.
 - `sw.js`: opens the app offline; online, it always fetches the latest
   version first.
 - `_headers`: extra security headers Cloudflare sends.

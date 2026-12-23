@@ -28,6 +28,14 @@ export async function box(page: Page, selector: string) {
   return b;
 }
 
+/** Something's asked before it's done: check what, and press the button named. */
+export async function answer(page: Page, question: string, detail: string, button: string) {
+  const asked = page.getByRole("alertdialog", { name: question, exact: true });
+  await expect(asked).toHaveAccessibleDescription(detail);
+  await asked.getByRole("button", { name: button, exact: true }).click();
+  await expect(asked).toHaveCount(0);
+}
+
 /** An empty spot in the timeline where a double-click adds a scene at the end. */
 export async function timelineEndSpot(page: Page) {
   const last = page.locator(".timeline .slot").last();

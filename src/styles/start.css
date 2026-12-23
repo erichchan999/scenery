@@ -1,0 +1,183 @@
+/* The start screen: the painted scenery, and every project kept here in small. */
+
+/* When the theme's switched the sky takes --dusk to change. What's under it is
+   there to be read: that takes --turn. */
+.start { position: relative; height: 100%; overflow: hidden auto; outline: none; background: var(--chrome); transition: background-color var(--turn); --dusk: 800ms; --turn: 240ms; }
+.start-boards h2, .start-boards .start-where, .start-board-name, .start-board-file, .start-board-when, .start-board-tag, .preview-script { transition: color var(--turn), background-color var(--turn); }
+.start-corner { position: absolute; top: 14px; right: 16px; z-index: 1; }
+.start-corner .theme-knob { background: var(--sky-button); }
+/* From dark lettering to light, or back, as the sky behind it is half way there. */
+.start h1, .start-lede { margin: 0; transition: color calc(var(--dusk) / 6) linear calc(var(--dusk) / 4); }
+.start h1 { color: var(--on-sky); font-weight: 700; line-height: 1; }
+.start-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.start-where { margin: 0; font-size: var(--fs-sm); }
+/* Two sentences: where they don't fit on one line, one on each. */
+.start-lede span, .start-where span { display: inline-block; }
+
+/* ---------- The scenery ---------- */
+/* Drawn round one point of the window, its horizon, at 100 units to 1em:
+   there's always more of it to see, so it fills any window without being
+   stretched. Each piece is a flat standing in front of the last, its shade
+   falling on that one. */
+.scenery { position: absolute; inset: 0; overflow: hidden; background: var(--sky-top); transition: background-color var(--dusk); }
+.scenery svg { position: absolute; top: var(--horizon); left: calc(50% + var(--aside, 0px)); width: 1em; height: 1em; overflow: visible; pointer-events: none; }
+.scenery path, .scenery circle { transition: fill var(--dusk); }
+.band:nth-child(1) { fill: color-mix(in oklab, var(--sky-top), var(--sky-mid)); }
+.band:nth-child(2) { fill: var(--sky-mid); }
+.band:nth-child(3) { fill: color-mix(in oklab, var(--sky-mid), var(--sky-low)); }
+.band:nth-child(4) { fill: var(--sky-low); }
+.flat { filter: drop-shadow(0 -0.03em 0.1em var(--hill-shade)); transition: filter var(--dusk); }
+.mountains { --paint: var(--hill-1); --next: var(--hill-2); }
+.hills { --paint: var(--hill-2); --next: var(--hill-3); }
+.rise { --paint: var(--hill-3); --next: var(--hill-4); }
+.nearest { --paint: var(--hill-4); }
+.flat path { fill: var(--paint); }
+.flat .edge { fill: color-mix(in oklab, var(--paint) 68%, var(--edge-light)); transform: translate(1.1px, -0.7px); }
+.flat .shade { fill: color-mix(in oklab, var(--paint) 80%, var(--next)); }
+.flat .road { fill: color-mix(in oklab, var(--paint) 70%, var(--hill-1)); }
+.flat .roof { fill: var(--hill-4); }
+.flat .wall { fill: var(--house); }
+.flat .wall-side { fill: color-mix(in oklab, var(--house) 45%, var(--hill-1)); }
+.flat .window { fill: var(--window); }
+.flat .pane { fill: var(--hill-3); }
+
+/* The sun by day, the moon and stars by night. The one that isn't up is down behind the hills. */
+.scenery .sun, .scenery .moon { --down: 6.6em; transition: translate 420ms cubic-bezier(0.5, 0, 0.9, 0.5); }
+.scenery .sun { transform: translate(var(--sun-at)); }
+.scenery .moon { transform: translate(var(--moon-at)); }
+.scenery circle { fill: var(--sun); }
+.scenery .halo { fill: var(--sun-glow); }
+.craters { fill: color-mix(in oklab, var(--sun) 86%, var(--sky-low)); }
+.stars { opacity: 0; transition: opacity calc(var(--dusk) / 2); }
+.scenery .stars circle { fill: var(--on-sky); }
+[data-theme="dark"] .scenery .sun, [data-theme="light"] .scenery .moon { translate: 0 var(--down); }
+[data-theme="light"] .scenery .sun, [data-theme="dark"] .scenery .moon { transition: translate 560ms var(--ease) 240ms; }
+[data-theme="dark"] .stars { opacity: 0.9; transition-delay: calc(var(--dusk) / 2); }
+
+/* As the page opens the flats slide into place, the furthest first; the sun comes up last. */
+.setting > * { animation: set 560ms var(--ease) backwards; }
+.setting > .mountains { --from: 0.8em, 3.4em; }
+.setting > h1 { --from: 0, 1em; animation-delay: 60ms; }
+.setting > .hills { --from: -1.6em, 3.4em; animation-delay: 100ms; }
+.setting > .rise { --from: 1.8em, 3.2em; animation-delay: 180ms; }
+.setting > .nearest { --from: -1.4em, 3em; animation-delay: 260ms; }
+.setting > .sky { animation: none; }
+.setting > .sun, .setting > .moon { animation: come-up 500ms var(--ease) 380ms backwards; }
+/* The title card's words wait for the hill they're written on. */
+.start-card .setting ~ .start-words { animation: fade-in 320ms 420ms backwards; }
+@keyframes set { from { transform: translate(var(--from)); } }
+@keyframes come-up { from { translate: 0 var(--down); } }
+
+/* ---------- With no projects: a title card, the name standing in the scenery ---------- */
+/* The scene goes by the window's height, or on a narrow one by its width, for
+   the name to fit; the sky by its height alone, to have all its colours. Never
+   so small that the drawing's ends show. */
+.start-card { position: relative; height: 100%; min-height: 380px; --tall: max(11.4vh, 1.7vw); --unit: min(var(--tall), 12.6vw); --horizon: 57%; }
+.start-card .scenery { font-size: var(--unit); --sun-at: 4.46em, -1.34em; --moon-at: 4.52em, -2.46em; }
+.start-card .sky { font-size: var(--tall); }
+.start-card .nearest { margin-top: -0.18em; }
+.start-card h1 { position: absolute; top: var(--horizon); left: 0; right: 0; margin-top: -0.79em; font-size: 2em; font-weight: 720; letter-spacing: -0.045em; text-align: center; }
+.start-card .start-words { position: absolute; inset: calc(var(--horizon) + 1.9 * var(--unit)) 0 0; display: grid; justify-items: center; gap: 18px; height: fit-content; margin: auto; padding: 0 20px; text-align: center; color: var(--on-hill); }
+.start-card .start-lede { font-size: clamp(17px, 0.16 * var(--unit) + 2px, 24px); }
+.start-card .start-where { color: color-mix(in srgb, currentColor 80%, transparent); }
+.start-card .btn { color: inherit; background: transparent; border-color: color-mix(in srgb, currentColor 38%, transparent); box-shadow: none; }
+.start-card .btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); border-color: color-mix(in srgb, currentColor 60%, transparent); }
+.start-card .btn:active { background: color-mix(in srgb, currentColor 20%, transparent); }
+.start-card .btn.primary { color: var(--hill-4); background: var(--on-hill); }
+.start-card .btn.primary:hover { background: color-mix(in oklab, var(--on-hill) 88%, var(--hill-1)); }
+.start-card .btn.primary:active { background: color-mix(in oklab, var(--on-hill) 78%, var(--hill-1)); }
+.start-card .btn:focus-visible { outline-color: currentColor; }
+.start-card .btn.primary:focus-visible { outline-color: var(--on-hill); }
+/* A low window: higher up the hill, for the words to have their room under it. */
+@media (max-height: 700px) { .start-card { --horizon: 51%; } .start-card .start-words { gap: 14px; } }
+/* Taller than wide, the mountains the sun comes up behind are out of sight: it's up over the name instead. */
+@media (max-aspect-ratio: 5/4) { .start-card .scenery { --sun-at: 2.7em, -3.2em; --moon-at: 2.7em, -3.4em; } }
+
+/* ---------- With projects: a banner ---------- */
+/* The scene's middle is --aside from the window's: the wood just clear of the
+   words, the mountains at the other end; on the widest windows, only as far
+   as the drawing goes. */
+.start-banner { position: relative; height: clamp(316px, 37.8vh, 340px); }
+.start-banner .scenery { font-size: max(62px, 1.75vw); --horizon: calc(100% - 122px); --aside: min(260px, 44.6vw - 382px, 30em - 50vw); --sun-at: 4.46em, -1.34em; --moon-at: 4.5em, -2.24em; }
+.start-banner .rise { margin-top: -0.11em; }
+.start-banner .nearest { margin-top: -0.44em; }
+.start-banner .start-words, .start-boards { position: relative; width: min(1160px, 100% - 64px); margin: 0 auto; }
+.start-banner .start-words { padding-top: 44px; }
+.start-banner .btn:not(.primary) { color: var(--on-sky); background: var(--sky-button); border-color: color-mix(in srgb, var(--on-sky) 26%, transparent); }
+.start-banner .btn:not(.primary):hover { background: linear-gradient(var(--hover), var(--hover)), var(--sky-button); border-color: color-mix(in srgb, var(--on-sky) 45%, transparent); }
+.start-banner .btn:not(.primary):active { background: linear-gradient(var(--hover-strong), var(--hover-strong)), var(--sky-button); }
+.start-banner h1 { display: flex; align-items: center; gap: 14px; font-size: 40px; letter-spacing: -0.035em; }
+.start-banner .start-lede { margin: 10px 0 20px; font-size: 16px; color: var(--on-sky-2); }
+/* Narrower than the column, there's no room for the wood: the low hills go
+   behind the words, the scene's middle --middle from the window's left. */
+@media (max-width: 1223px) { .start-banner .scenery { --middle: calc(32px + 3.3em); --aside: calc(var(--middle) - 50vw); } }
+@media (max-width: 560px) {
+  .start-banner { height: 340px; }
+  .start-banner .start-words, .start-boards { width: calc(100% - 40px); }
+  .start-banner .scenery { --middle: calc(20px + 3.3em); --over: min(4.46em, 100vw - 64px - var(--middle)); --sun-at: var(--over), -1.75em; --moon-at: var(--over), -1.9em; }
+}
+/* On a phone the sun has no room beside the words: it's low over the hills, under them. */
+@media (max-width: 430px) { .start-banner .scenery { --middle: min(100vw - 2.2em, 4.1em); --over: calc(100vw - 48px - var(--middle)); --sun-at: var(--over), -0.5em; --moon-at: var(--over), -0.65em; } }
+
+/* ---------- The projects ---------- */
+.start-boards { padding: 30px 0 56px; }
+.start-boards-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 24px; margin-bottom: 16px; }
+.start-boards h2 { margin: 0; font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.012em; }
+.start-boards .start-where { color: var(--muted); }
+.start-boards ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr)); gap: 28px 24px; margin: 0; padding: 0; list-style: none; }
+.start-boards li { position: relative; min-width: 0; }
+.start-board-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; width: 100%; padding: 0; text-align: left; border-radius: var(--r-lg); transition: none; }
+/* The words under a tile start at its edge: the ring round it keeps clear of them. */
+.start-board-open:focus-visible { outline-offset: 6px; }
+.start-board-name, .start-board-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-board-name, .start-board-when { align-self: baseline; }
+.start-board-name { font-weight: 650; }
+.start-board-when { grid-row: 2; grid-column: 2; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.start-board-file { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-sm); }
+.start-board-tag { position: absolute; top: 146px; left: 8px; padding: 0 8px; font-size: var(--fs-xs); font-weight: 600; line-height: 22px; color: var(--accent-text); background: var(--accent-soft); border-radius: var(--r-xs); }
+.start-boards .start-board-remove { position: absolute; top: 8px; right: 8px; color: var(--text-2); background: var(--raised); box-shadow: var(--shadow-card); opacity: 0; }
+.start-boards .start-board-remove:hover { color: var(--text); background: linear-gradient(var(--hover), var(--hover)), var(--raised); }
+.start-boards li:hover .start-board-remove, .start-boards li:focus-within .start-board-remove { opacity: 1; }
+@media (hover: none) { .start-boards .start-board-remove { opacity: 1; } }
+
+/* A project in small, on a desk: its cards, and a page of its script running off the front. */
+.preview { grid-column: 1 / -1; display: flex; justify-content: center; gap: 14px; height: 176px; margin-bottom: 10px; padding: 16px; overflow: hidden; background: var(--board); border-radius: var(--r-lg); box-shadow: var(--shadow-sheet); transition: background-color var(--turn), box-shadow var(--smooth); }
+/* Room for its tag in the corner. */
+.last-opened .preview { padding-bottom: 44px; }
+.start-board-open:hover .preview { background: color-mix(in srgb, var(--board) 40%, var(--raised)); box-shadow: var(--shadow-sheet), var(--shadow-card-hover); }
+/* As wide as a whole number of cards, so that what's in the middle looks it. */
+.preview-cards { flex: none; display: flex; flex-direction: column; gap: 8px; width: calc(round(down, var(--room) + 4px, var(--w) + 4px) - 4px); max-width: max-content; margin-block: auto; --room: 100%; }
+.preview-cards:not(:last-child) { --room: 100% - 120px; }
+.preview-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.preview-card {
+  /* A plain card's, as in cards.css: one with a colour has these two in its style. */
+  --c: var(--plain);
+  --card: var(--plain-card);
+  --ink: color-mix(in oklab, var(--c) 55%, var(--card-muted));
+  width: var(--w);
+  height: var(--h);
+  background:
+    linear-gradient(var(--ink) 0 0) 4px calc(4px + var(--full) * 4px) / calc(var(--last) * (100% - 8px)) 1px no-repeat,
+    repeating-linear-gradient(var(--ink) 0 1px, transparent 1px 4px) 4px 4px / calc(100% - 8px) calc(var(--full) * 4px) no-repeat,
+    var(--card);
+  border-radius: 2px;
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--c) 45%, var(--card)), var(--shadow-button);
+  transition: background-color var(--turn);
+}
+.preview-page { flex: none; width: 106px; height: 170px; padding: 10px; overflow: hidden; background: var(--page); border-radius: 2px 2px 0 0; box-shadow: var(--paper-shadow); --shrunk: 0.37; transition: background-color var(--turn), box-shadow var(--turn), transform var(--smooth) var(--ease); }
+.start-board-open:hover .preview-page { transform: translateY(-4px); }
+.preview-page:only-child { width: 150px; padding: 14px 13px; --shrunk: 0.54; }
+/* Set at a size every browser draws type at, then shrunk. */
+.preview-script { display: block; width: 32ch; font: 12px/1.15 var(--font-script); color: color-mix(in oklab, var(--page-text) 80%, var(--page)); white-space: pre-wrap; overflow-wrap: anywhere; transform: scale(var(--shrunk)); transform-origin: 0 0; }
+.preview-script > span { display: block; margin-top: 1em; }
+.preview-script > :is([data-type="scene"], [data-type="shot"]) { margin-top: 2em; }
+.preview-script > [data-type="character"] { padding-left: 12ch; }
+.preview-script > [data-type="parenthetical"] { margin: 0 9ch 0 8ch; }
+.preview-script > [data-type="dialogue"] { margin: 0 7ch 0 5ch; }
+.preview-script > [data-type="transition"] { text-align: right; }
+.preview-script > span:first-child { margin-top: 0; }
+
+/* ---------- What went wrong ---------- */
+/* At the foot of the window, wherever the list is; on the title card over the buttons it's about, which don't move for it. */
+.start .start-notice > svg { color: var(--danger); }
+.start-card .start-notice { position: absolute; bottom: calc(100% + 16px); text-align: left; }

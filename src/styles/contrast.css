@@ -1,0 +1,42 @@
+/* Windows' contrast themes: the browser takes away every colour, tint and
+   shadow here, and draws the app in the few colours the theme has. Whatever
+   those were all that said gets a line instead, or the theme's own colours
+   for what's chosen. (Highlight, CanvasText and the like are the theme's;
+   "!important", as these win over however closely a thing's named elsewhere.) */
+@media (forced-colors: active) {
+  /* Things with only a shadow, or a tint, between them and what they're on */
+  :is(.screen-page, .screen-title-page, .tooltip, .help-button, .theme-toggle) { outline: 1px solid; outline-offset: -1px; }
+  .compare-scene:not(.added)::before, .compare-scene:not(.removed)::after { border-style: solid; }
+
+  /* What's on, chosen, or about to be */
+  :is(
+    .tabbar [aria-selected="true"],
+    .bar-btn:is([aria-pressed="true"], [aria-expanded="true"]),
+    .elements [aria-pressed="true"],
+    .menu button:is(:hover, :focus-visible):not(:disabled),
+    .script-popup [aria-selected="true"],
+    .add-menu [aria-selected="true"],
+    .compare-cell:is(.changed, .added, .removed) .ln
+  ) {
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background: Highlight !important;
+  }
+  :is(.tabbar, .bar-btn, .elements, .menu, .script-popup, .add-menu) :is(svg, kbd, .key, .check) { color: inherit !important; background: none; }
+  .tabbar [aria-selected="true"]::before, .tabbar [aria-selected="true"]::after { display: none; }
+  .swatch[aria-pressed="true"] { outline: 2px solid Highlight; }
+
+  /* What's drawn in nothing but its colour */
+  .switch, .knob, .theme-knob, .theme-toggle svg, .unsaved-dot, .splitbar, .side-divider, .drop-marker, .tab-drop-marker { forced-color-adjust: none; }
+  .switch { background: Canvas !important; outline: 1px solid CanvasText; }
+  .switch .knob, .unsaved-dot, .splitbar::after, .side-divider::after { background: CanvasText; }
+  [aria-checked="true"] > .switch, .theme-knob, .drop-marker::before, .tab-drop-marker { background: Highlight !important; }
+  [aria-checked="true"] > .switch .knob { background: HighlightText; }
+  .theme-toggle svg { color: CanvasText; }
+  .theme-toggle[aria-checked="false"] .sun, .theme-toggle[aria-checked="true"] .moon { color: HighlightText; }
+  .splitbar { background: linear-gradient(CanvasText 1px, Canvas 1px); }
+
+  /* Colours that are the point: those to choose from; a card's, along its top; a project's picture */
+  .swatch, .preview { forced-color-adjust: none; }
+  .card[style]::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: var(--c); forced-color-adjust: none; }
+}

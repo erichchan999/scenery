@@ -1,3 +1,5 @@
+import { MinusIcon, PlusIcon } from "./icons";
+
 /** How much one press of − or + zooms. */
 const ZOOM_STEP = 1.25;
 
@@ -18,13 +20,13 @@ export function ZoomControls({ label, zoom, zoomTo, fit, outLabel, inLabel, fitT
   return (
     <div class="zoom-controls" role="toolbar" aria-label={label}>
       <button type="button" title={`${outLabel} (Ctrl+wheel)`} aria-label={outLabel} onClick={() => zoomTo(zoom / ZOOM_STEP)}>
-        −
+        <MinusIcon />
       </button>
       <button type="button" class="pct" title="Back to 100%" onClick={() => zoomTo(1)}>
         {Math.round(zoom * 100)}%
       </button>
       <button type="button" title={`${inLabel} (Ctrl+wheel)`} aria-label={inLabel} onClick={() => zoomTo(zoom * ZOOM_STEP)}>
-        +
+        <PlusIcon />
       </button>
       <button type="button" title={fitTitle} onClick={fit}>
         Fit

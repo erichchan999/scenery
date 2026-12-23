@@ -4,6 +4,7 @@
 // anything a comment can (text with some script, pictures, a song on
 // Spotify in it), and can be commented on. See SCOPE.md, "Notes".
 
+import { batch } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { activeComment, activeNote, addNote, board, composer, currentDraft, deleteNote, editNote, isLocked, setShown, showComments, showNotes, type Composer } from "../store";
@@ -14,18 +15,18 @@ import type { ScriptEditor } from "../scriptEditor";
 import { backToScript, scriptEditor } from "../scriptHandle";
 import type { Block, Draft, Note } from "../model";
 import { BodyView, OnNothing, WriteBody } from "./Body";
-import { CommentIcon, NoteIcon } from "./icons";
+import { ask } from "../dialogs";
+import { CommentIcon, CommentsIcon, DeleteIcon, NoteIcon, RenameIcon } from "./icons";
 import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
-import { NEW, afterLayout, startCommentOn, startComposing } from "./margins";
+import { NEW, afterLayout, bringInSight, pointedCard, startCommentOn, startComposing } from "./margins";
 import { count } from "../words";
 
-/** A note's card's head: the mark of a note (and what can be done to it). */
+/** A note's card's head: the mark of a note, where a comment has who wrote it (and what can be done to it, in the corner). */
 function NoteHead({ children }: { children?: ComponentChildren }) {
   return (
     <header class="note-head">
       <NoteIcon />
-      <span class="note-gap" />
-      {children}
+      {children && <div class="note-tools">{children}</div>}
     </header>
   );
 }
@@ -41,7 +42,7 @@ function NewNote({ pending }: { pending: Composer }) {
     backToScript(pending.element ? caretAt(pending.from.line, 0) : { anchor: pending.from, focus: pending.to });
   };
   return (
-    <article class="note-card active composing" data-id={NEW} aria-label="New note">
+    <article class="note-card active writing" data-id={NEW} aria-label="New note">
       <NoteHead />
       <WriteBody label="Note" action="Add note" post={post} cancel={cancel} />
     </article>
@@ -50,27 +51,28 @@ function NewNote({ pending }: { pending: Composer }) {
 
 function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
   const locked = !!d.locked;
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<boolean | null>(null); // null: it hasn't been yet
+  const writing = editing && !locked;
   const comments = d.comments.filter((c) => c.note === n.id);
   const open = comments.filter(isOpen).length;
-  const commented = comments.some((c) => c.id === activeComment.value);
-  const remove = () => {
-    const k = comments.length;
-    if (k && !confirm(`Delete this note and the ${k === 1 ? "comment" : `${k} comments`} on it? Ctrl+Z puts them back.`)) return;
-    deleteNote(n.id);
+  /** Picked out: with a comment on it, if one of them is already. */
+  const pick = (e: MouseEvent) => {
+    if (!active) bringInSight(e.currentTarget as HTMLElement);
+    batch(() => {
+      activeNote.value = n.id;
+      if (!comments.some((c) => c.id === activeComment.peek())) activeComment.value = null;
+    });
   };
-  const classes = ["note-card", active && "active", commented && "commented"].filter(Boolean).join(" ");
+  const remove = async () => {
+    const k = comments.length;
+    const detail = `${k === 1 ? "The comment on it goes" : `The ${k} comments on it go`} too. Ctrl+Z puts them back.`;
+    if (!k || (await ask({ title: "Delete this note?", detail, action: "Delete note" }))) deleteNote(n.id);
+  };
+  const classes = ["note-card", active && "active", writing && "writing"].filter(Boolean).join(" ");
   return (
-    <article
-      class={classes}
-      data-id={n.id}
-      aria-label="Note"
-      onPointerDown={() => {
-        if (activeNote.peek() !== n.id) activeNote.value = n.id;
-      }}
-    >
+    <article class={classes} data-id={n.id} aria-label="Note" onClickCapture={pick}>
       <NoteHead>
-        {comments.length > 0 && (
+        {!writing && comments.length > 0 && (
           <button
             type="button"
             class="note-comments"
@@ -81,18 +83,20 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
               activeComment.value = (comments.find(isOpen) ?? comments[0]).id;
             }}
           >
-            <CommentIcon />
+            <CommentsIcon size={14} />
             {comments.length}
           </button>
         )}
         {/* A locked draft's notes stay as they are: they can only be commented on. */}
-        <MoreMenu label="More for this note">
-          {!locked && <MenuAction label="Edit" run={() => setEditing(true)} />}
-          <MenuAction label="Comment" run={() => startCommentOn(n.id)} />
-          {!locked && <MenuAction label="Delete" run={remove} />}
-        </MoreMenu>
+        {!writing && (
+          <MoreMenu label="More for this note" back={editing === false}>
+            {!locked && <MenuAction label="Edit" icon={<RenameIcon />} run={() => setEditing(true)} />}
+            <MenuAction label="Comment" icon={<CommentIcon />} run={() => startCommentOn(n.id)} />
+            {!locked && <MenuAction label="Delete" icon={<DeleteIcon />} run={remove} danger />}
+          </MoreMenu>
+        )}
       </NoteHead>
-      {editing && !locked ? (
+      {writing ? (
         <WriteBody
           initial={n.body}
           label="Note"
@@ -128,6 +132,12 @@ function anchorPoint(ed: ScriptEditor, n: { from: Pos; to: Pos; element: boolean
   return { x: right, y: (rect?.top ?? box!.top) + h / 2 };
 }
 
+function svgElement(name: "g" | "path" | "circle", attributes: Record<string, string | number>): SVGElement {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, String(v));
+  return el;
+}
+
 /** The notes' cards for the margin, each with where what it's on starts (a new one being written among them). */
 export function noteCards(d: Draft, active: string | null, pending: Composer | null): { at: Pos; card: JSX.Element }[] {
   const out = d.notes
@@ -138,7 +148,7 @@ export function noteCards(d: Draft, active: string | null, pending: Composer | n
   return out;
 }
 
-/** A line from what each note's on to its card: dotted, and stronger for the one picked out. */
+/** A line from what each note's on to its card: dotted, a dot at either end, and stronger for the one picked out or pointed at. */
 export function NoteLines() {
   const ref = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
@@ -148,13 +158,11 @@ export function NoteLines() {
       const margin = spread?.querySelector<HTMLElement>(".side-margin");
       if (!spread || !margin || !showNotes.peek()) return svg.replaceChildren();
       const origin = spread.getBoundingClientRect();
-      svg.setAttribute("width", String(spread.scrollWidth));
-      svg.setAttribute("height", String(spread.scrollHeight));
       const draft = currentDraft(board.peek());
       const byId = new Map(draft.notes.map((x) => [x.id, x]));
       const now = composer.peek();
       const picked = now?.kind === "note" ? NEW : activeNote.peek();
-      const ns = "http://www.w3.org/2000/svg";
+      const pointed = pointedCard();
       const out: SVGElement[] = [];
       // Where each card is going, not where it is: cards slide to their places.
       const m = margin.getBoundingClientRect();
@@ -168,16 +176,12 @@ export function NoteLines() {
         const x2 = m.left + card.offsetLeft - origin.left;
         const y2 = m.top + (parseFloat(card.style.top) || 0) - origin.top + 17;
         const bend = Math.max(12, (x2 - x1) / 2);
-        const path = document.createElementNS(ns, "path");
-        path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
-        const dot = document.createElementNS(ns, "circle");
-        dot.setAttribute("cx", String(x1));
-        dot.setAttribute("cy", String(y1));
-        dot.setAttribute("r", "2.5");
-        const g = document.createElementNS(ns, "g");
-        g.setAttribute("class", id === picked ? "note-line active" : "note-line");
-        g.dataset.id = id;
-        g.append(path, dot);
+        const g = svgElement("g", { class: ["note-line", id === picked && "active", id === pointed && "pointed"].filter(Boolean).join(" ") });
+        g.append(
+          svgElement("path", { d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}` }),
+          svgElement("circle", { cx: x1, cy: y1, r: 2.5 }),
+          svgElement("circle", { cx: x2, cy: y2, r: 3 }),
+        );
         out.push(g);
       }
       svg.replaceChildren(...out);
@@ -195,8 +199,8 @@ export function NotesMenu() {
   const shown = showNotes.value;
   const locked = isLocked(board.value);
   return (
-    <MarginMenu label="Notes" icon={<NoteIcon />} count={n} countLabel={count(n, "note")}>
-      <MenuAction label="Note" keys="Ctrl+Alt+N" run={() => startComposing("note")} disabled={locked} />
+    <MarginMenu label="Notes" icon={<NoteIcon class="for-notes" />} count={n} countLabel={count(n, "note")}>
+      <MenuAction label="Note" icon={<NoteIcon />} keys="Ctrl+Alt+N" run={() => startComposing("note")} disabled={locked} />
       <hr />
       <MenuCheck label="Show notes" on={shown} run={() => setShown({ notes: !shown })} />
     </MarginMenu>

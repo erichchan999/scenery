@@ -1,0 +1,272 @@
+/* The Script tab: its bar, the pages, what pops up as you write, drafts, and
+   finding text. (What's beside the page is in margin.css.) */
+
+.script-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------- Its bar ---------- */
+/* What's what is told apart by space, and one line: which draft; what the line is; what's beside the
+   page; then how it's seen. The drafts and the elements are each one control: buttons on a track. */
+.script-toolbar { flex-wrap: wrap; gap: 0 10px; }
+.script-toolbar .tab-menu { margin-right: -6px; }
+.draft-switcher, .elements { display: flex; align-items: center; padding: 2px; background: var(--hover); border-radius: var(--r-md); }
+.draft-switcher button.icon-btn, .draft-name, .elements button { height: var(--h-sm); border-radius: var(--r-sm); }
+:is(.draft-switcher, .elements) button:focus-visible { outline-offset: 0; }
+.elements { flex-wrap: wrap; }
+.elements button { gap: 6px; padding: 0 7px; font-size: var(--fs-sm); }
+/* Its smaller words on a level with the names beside them. */
+.elements button > span { padding-top: 1px; }
+.elements .short { display: none; }
+/* A locked draft's can't be changed: no longer a control, only what says which element the caret's in. */
+.elements:has(> :disabled) { background: none; }
+.elements button:disabled { color: var(--muted); opacity: 0.7; }
+.elements button:disabled > svg { color: inherit; }
+.elements button:disabled[aria-pressed="true"] { background: var(--hover-strong); opacity: 1; }
+.script-view { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.script-pages { position: relative; margin-left: 13px; padding: 1px 6px 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.script-pages::before { content: ""; position: absolute; top: 50%; left: -9px; width: 1px; height: 20px; background: var(--line-strong); translate: 0 -50%; }
+
+/* It says no more than fits (data-fit) on one row, or on two (data-rows): see FITS in ScriptTab.tsx.
+   Past "full", Notes and Comments are their icons alone, and there's a little less between things; */
+.script-toolbar:not([data-fit="full"]) .margin-button { padding: 0 5px; }
+.script-toolbar:not([data-fit="full"]) .margin-button .long,
+.script-toolbar:not([data-fit="full"]) .script-pages .long { display: none; }
+.script-toolbar:not([data-fit="full"]) .zoom-controls button { min-width: 26px; padding: 0 5px; }
+.script-toolbar:not([data-fit="full"]) .zoom-controls .pct { min-width: 40px; padding: 0 2px; }
+/* then less still, and the elements' names are shortened; */
+.script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) { column-gap: 6px; }
+.script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) .script-view { gap: 2px; }
+.script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) .script-pages { margin-left: 11px; padding-inline: 4px; }
+.script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) .zoom-controls button { min-width: 24px; padding: 0 4px; }
+.script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) .zoom-controls .pct { min-width: 36px; padding: 0; }
+.script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) .elements .long { display: none; }
+.script-toolbar[data-fit="narrow"] .elements .short { display: inline; }
+.script-toolbar[data-fit="narrow"] .elements button { gap: 4px; padding: 0 5px; }
+/* and last of all they're left out (each says its name when pointed at), and Notes and Comments go beside them. */
+.script-toolbar[data-fit="icons"] .script-view { display: contents; }
+.script-toolbar[data-fit="icons"] .margin-menu { order: 3; }
+.script-toolbar[data-fit="icons"] .script-pages { margin-left: auto; }
+.script-toolbar[data-fit="icons"] .script-pages::before { display: none; }
+/* Two rows: the elements all the way across under the rest, which is level with the Cards bar beside it,
+   and a line between them with its foot. (The keyboard goes from one to the next as they're seen, not as
+   they're written.) */
+.script-toolbar[data-rows="2"] { reading-flow: flex-visual; }
+.script-toolbar[data-rows="2"]::before { content: ""; order: 1; flex: 0 0 calc(100% + 20px); height: 1px; margin: 6px -10px; background: var(--line); }
+.script-toolbar[data-rows="2"] .elements { order: 2; flex: 1; }
+.script-toolbar[data-rows="2"] .elements button { flex: 1 0 auto; justify-content: center; }
+
+/* No scroll anchoring: laying out the pages takes each page's top margin off
+   to measure, then puts it back, and Chrome, anchored to a page's first line,
+   would scroll to "keep it in place" past where it was. The view keeps the
+   caret in sight itself. */
+.script-scroll { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 28px 24px 64px; background: var(--bg); }
+/* Side by side, every pixel across goes to the page. */
+.view.split .script-scroll { padding-left: 8px; padding-right: 8px; }
+
+/* The pages, in their real proportions: 8.5in across (85 characters of 12pt
+   Courier) and 11in down, the text 1.5in in on the left, 1in on the right and
+   at the top. A line is 12pt high, six to the inch, as on paper. Where each
+   element sits is set from script.ts (main.tsx puts it in the page); where
+   each page starts, from paginate.ts (ScriptTab pushes the text down onto
+   the next page there). */
+.script-sheet {
+  position: relative;
+  width: 85ch;
+  margin: 0 auto;
+  padding: 6em 10ch 0 15ch;
+  font: calc(12pt * var(--script-zoom, 1)) / 1 var(--font-script);
+  color: var(--page-text);
+  cursor: text;
+}
+.screen-pages { position: absolute; inset: 0; pointer-events: none; }
+.screen-page { position: absolute; left: 0; width: 100%; height: 66em; background: var(--page); box-shadow: var(--paper-shadow); }
+/* What prints but isn't typed is quieter than what is. */
+.screen-page .page-number { position: absolute; top: 3em; right: 10ch; color: var(--page-quiet); }
+.page-aside { position: absolute; color: var(--page-quiet); white-space: pre; }
+/* A script with nothing in it: marks at the corners of where it will go, pointing away from it. */
+.script-column[data-empty="true"] .screen-page::before {
+  --out: 1.5em;
+  --long: calc(var(--out) - 0.375em);
+  --far: calc(100% - var(--long));
+  --mark: linear-gradient(var(--page-corner) 0 0);
+  content: "";
+  position: absolute;
+  inset: calc(6em - var(--out)) calc(10ch - var(--out)) calc(6em - var(--out)) calc(15ch - var(--out));
+  background:
+    var(--mark) 0 var(--long) / var(--long) 1px, var(--mark) var(--long) 0 / 1px var(--long),
+    var(--mark) 100% var(--long) / var(--long) 1px, var(--mark) var(--far) 0 / 1px var(--long),
+    var(--mark) 0 var(--far) / var(--long) 1px, var(--mark) var(--long) 100% / 1px var(--long),
+    var(--mark) 100% var(--far) / var(--long) 1px, var(--mark) var(--far) 100% / 1px var(--long);
+  background-repeat: no-repeat;
+}
+/* A locked draft's pages sink back towards the desk, with a padlock in the margin, in view however far
+   down they're read. */
+.script-column[data-locked="true"] :is(.screen-page, .screen-title-page) { background: color-mix(in srgb, var(--page) 60%, var(--bg)); }
+.page-locked { position: absolute; top: 0; bottom: 0; left: 0; width: 15ch; padding: 1.5em; pointer-events: none; }
+.page-locked svg { position: sticky; top: 24px; display: block; color: var(--page-quiet); }
+.script-holder { position: relative; }
+.script-text { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--accent); }
+.script-text[aria-readonly="true"] { caret-color: var(--page-quiet); }
+.script-text .ln { position: relative; min-height: 1em; }
+/* Bold, italic and underlined text in the script (Ctrl+B, Ctrl+I, Ctrl+U), wherever it's shown or printed. */
+.mark-b { font-weight: 700; }
+.mark-i { font-style: italic; }
+.mark-u { text-decoration: underline; text-decoration-skip-ink: none; }
+.script-text .ln + .ln { margin-top: 1em; }
+/* Two blank lines before a scene heading or a shot (see spaceBefore in script.ts). */
+.script-text .ln + .ln:is([data-type="scene"], [data-type="shot"]) { margin-top: 2em; }
+/* No blank line inside a speech: between a character's name, parentheticals and dialogue. */
+.script-text .ln:is([data-type="character"], [data-type="parenthetical"], [data-type="dialogue"]) + .ln:is([data-type="parenthetical"], [data-type="dialogue"]) { margin-top: 0; }
+.script-text .ln[data-contd]::after { content: " (CONT'D)"; color: var(--page-quiet); }
+/* Where a line goes over to the next page: an empty block as tall as the space to there. */
+.script-text .page-turn { display: block; height: 0; }
+/* An empty line says what it is, clear of the caret: the one being typed in, or a new script's first. */
+.script-text:focus .ln.empty.current::before,
+.script-text .ln.empty:only-child::before {
+  content: attr(data-name);
+  position: absolute;
+  left: 0.4ch;
+  color: var(--page-quiet);
+  text-transform: none;
+  pointer-events: none;
+}
+.script-text .ln.empty[data-type="transition"]:not([data-at-left])::before { left: auto; right: 0.4ch; }
+
+/* What pops up at the line being written, to choose from: made as the app's menus are, but for its
+   place, which is over everything. (Each line's height, and what's round them: also in ScriptTab.tsx.) */
+.script-popup {
+  position: fixed;
+  left: var(--x);
+  z-index: 150;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  scroll-padding: 6px;
+  list-style: none;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  /* Kept inside the window, where a line's end is near its edge. */
+  translate: min(0px, 100vw - 8px - var(--x) - 100%);
+  transform-origin: 24px 0;
+  animation: pop-in var(--quick) var(--ease);
+}
+.script-popup li { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; white-space: nowrap; border-radius: var(--r-sm); cursor: pointer; }
+.script-popup li[aria-selected="true"] { background: var(--raised-hover); }
+.element-picker .el-icon { color: var(--muted); }
+.element-picker li[aria-selected="true"] .el-icon { color: var(--text); }
+.element-picker .key { order: 1; margin-left: auto; }
+/* In Courier, as they'll be on the page, right under what's been typed of them. */
+.completions { margin-left: -17px; }
+.completions li { font: var(--fs-base) var(--font-script); }
+
+/* ---------- Drafts ---------- */
+/* A long name's cut short to make room for the rest, and given what's left over. */
+.draft-switcher { position: relative; flex: 1 1 150px; min-width: 0; max-width: max-content; }
+.draft-switcher .draft-step { width: 24px; }
+.draft-name { flex: 0 1 auto; min-width: 0; max-width: 320px; padding: 0 6px 0 8px; font-weight: 650; color: var(--text); }
+/* The padlock on a locked draft's name. */
+.lock-icon { flex: none; color: var(--muted); }
+.draft-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-menu { display: flex; flex-direction: column; min-width: 272px; max-width: 360px; max-height: calc(100vh - 146px); overflow-y: auto; }
+.draft-menu > * { flex: none; }
+/* Seven drafts and half the next, which says there are more; in a low window fewer, but never under two. */
+.draft-menu > .draft-list { position: relative; max-height: 255px; margin: 0 -6px; padding: 0 6px; overflow-y: auto; overscroll-behavior: contain; }
+.draft-menu > .draft-list:has(> :nth-child(3)) { flex-shrink: 1; min-height: 85px; }
+.draft-list [aria-checked="true"] { font-weight: 600; }
+.draft-list button > span:not(.check) { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The padlock's after the name, and stays when a long one's cut short. */
+.draft-list button > span:has(> .lock-icon) { padding-right: 19px; }
+.draft-list .lock-icon { position: absolute; top: 3px; right: 0; }
+
+/* The page, with the notes' margin left of it and the comments' right of it: together in the middle. */
+.script-spread { position: relative; display: flex; align-items: flex-start; justify-content: center; width: max-content; min-width: 100%; }
+.script-spread > .script-column { flex: none; display: flex; flex-direction: column; }
+.script-column > .script-sheet { margin: 0; }
+/* The title page, before page 1: as it prints. A click changes it, which a pencil in its corner says
+   (a padlock, on a locked draft's) while it's pointed at, in view wherever on it that is. */
+.screen-title-page {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 85ch;
+  height: 66em;
+  margin: 0 0 0.75em;
+  padding: 0;
+  font: calc(12pt * var(--script-zoom, 1)) / 1 var(--font-script);
+  color: var(--page-text);
+  text-align: left;
+  background: var(--page);
+  border-radius: 0;
+  box-shadow: var(--paper-shadow);
+  cursor: pointer;
+}
+.screen-title-page:hover { box-shadow: 0 0 0 1px var(--line-hover), var(--shadow-card-hover); }
+.title-page-mark { position: sticky; top: 16px; display: grid; place-items: center; width: var(--h-md); height: var(--h-md); margin: 16px; color: var(--text-2); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-button); opacity: 0; transition: opacity var(--quick); }
+.screen-title-page:is(:hover, :focus-visible) .title-page-mark { opacity: 1; }
+.screen-title-page > div { position: absolute; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screen-title-page .title-middle { left: 15ch; width: 60ch; text-align: center; }
+.screen-title-page .title-contact { left: 15ch; bottom: 6em; max-width: 35ch; }
+.screen-title-page .title-draft { right: 10ch; bottom: 6em; max-width: 25ch; text-align: right; }
+
+/* ---------- Finding text ---------- */
+/* Text found (Ctrl+F): every place, and the one being looked at. Over the other marks. */
+::highlight(scenery-find) { background-color: var(--mark-find); }
+::highlight(scenery-find-current) { background-color: var(--mark-find-current); }
+
+/* What's typed to find, over the top right of the page: it takes no room, so nothing moves as it opens. */
+.find-bar {
+  flex: none;
+  align-self: flex-end;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: min(384px, 100% - 16px);
+  height: 46px;
+  margin: 10px clamp(8px, 100% - 392px, 16px) -56px 0;
+  padding: 6px;
+  container-type: inline-size;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  transform-origin: calc(100% - 24px) 0;
+  animation: pop-in var(--quick) var(--ease);
+}
+.find-bar button:focus-visible { outline-offset: 0; }
+/* In a narrow pane it does without its picture, then the buttons that Enter and Shift+Enter do as well as. */
+@container (max-width: 290px) { .find-field > svg { display: none; } }
+@container (max-width: 210px) { .find-bar .icon-btn:not(.find-close) { display: none; } }
+/* What's scrolled to, found or written in, comes to rest below it. */
+.find-bar + .script-scroll { scroll-padding-top: 64px; }
+.find-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--h-md);
+  margin-right: 4px;
+  padding: 0 10px;
+  background: var(--field);
+  border: 1px solid var(--line-stronger);
+  border-radius: var(--r-sm);
+  cursor: text;
+  transition: border-color var(--quick), box-shadow var(--quick);
+}
+.find-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.find-field > svg { color: var(--muted); }
+.find-input { flex: 1; min-width: 0; height: 100%; padding: 0; font: inherit; font-size: var(--fs-md); color: var(--text); background: none; border: 0; outline: none; }
+/* Only one cross: it closes the panel. */
+.find-input::-webkit-search-cancel-button { display: none; }
+.find-count { flex: none; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.find-count.none { color: var(--danger); font-weight: 600; }
+.find-close { position: relative; margin-left: 9px; }
+.find-close::before { content: ""; position: absolute; left: -6px; width: 1px; height: 20px; background: var(--line-strong); }

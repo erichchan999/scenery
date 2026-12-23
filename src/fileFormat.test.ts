@@ -34,9 +34,9 @@ describe("parseBoardFile refuses what isn't a board", () => {
     expect(() => parseBoardFile(text)).toThrow(BoardFileError);
   });
 
-  it("says a file with no usable version has none, not that it's newer", () => {
-    expect(() => parseBoardFile(file({ version: undefined }))).toThrow("it has no version number");
-    expect(() => parseBoardFile(file({ version: "1" }))).toThrow("it has no version number");
+  it("says a file with no usable version is damaged, not that it's newer", () => {
+    expect(() => parseBoardFile(file({ version: undefined }))).toThrow("it doesn't say which version saved it");
+    expect(() => parseBoardFile(file({ version: "1" }))).toThrow("it doesn't say which version saved it");
     expect(() => parseBoardFile(file({ version: 99 }))).toThrow("newer version");
     expect(() => parseBoardFile(file({ version: 1 }))).toThrow("early version");
   });

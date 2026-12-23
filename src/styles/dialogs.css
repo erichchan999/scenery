@@ -1,0 +1,129 @@
+/* Dialogs: a sheet over the board, its name and × at the top and its buttons
+   at the foot, both staying put where what's between them has to scroll. */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  /* No wider than the window: the dialog has to fit it. */
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 16px;
+  background: var(--backdrop);
+  animation: fade-in var(--smooth);
+}
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: 500px;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 0 28px;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-modal);
+  outline: none;
+  animation: dialog-in var(--smooth) var(--ease);
+}
+.modal.wide { width: 960px; }
+.modal.question { width: 440px; }
+.modal > * { flex-shrink: 0; }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+.modal-head, .modal-actions { position: sticky; z-index: 1; background: var(--raised); }
+.modal-head { top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 0 14px; }
+.modal-head .icon-btn { margin-right: -10px; }
+.modal h2 { min-width: 0; margin: 3px 0; text-wrap: balance; font-size: var(--fs-xl); font-weight: 700; line-height: 1.3; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.modal-says { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.modal-actions { bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 20px 0 24px; }
+
+/* ---------- Forms: a new name for a draft, the title page ---------- */
+.title-form, .title-fields { display: flex; flex-direction: column; min-width: 0; }
+.title-fields { flex: 1; gap: 14px; }
+.title-form > label, .title-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.title-form > label > span:first-child, .title-label { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); font-weight: 600; line-height: 18px; color: var(--text-2); }
+.title-hint { font-weight: 400; color: var(--muted); }
+/* As tall as what's in it, from the lines it usually has. */
+.title-form .field { display: block; resize: none; line-height: 20px; field-sizing: content; }
+.title-form .field[rows="2"] { min-height: 58px; }
+.title-form .field[rows="4"] { min-height: 98px; }
+.title-form-row { display: flex; gap: 14px; }
+.title-form-row > .title-field { flex: 1; }
+.title-form-row > .title-credit { flex: 0 0 150px; }
+.title-today { margin: -3px -6px -3px auto; padding: 3px 6px; font-size: var(--fs-sm); font-weight: 600; line-height: 18px; color: var(--accent-text); border-radius: var(--r-sm); }
+.title-today:hover:not(:disabled) { background: var(--accent-soft); }
+.title-today:disabled { color: var(--muted); }
+/* The boxes, and beside them the page as it prints, on a desk of its own. */
+.title-form-body { display: flex; gap: 28px; }
+.title-preview-wrap { flex: none; display: grid; place-items: center; padding: 22px 26px; background: var(--bg); border-radius: var(--r-lg); }
+.screen-title-page.title-preview { --script-zoom: 0.36; margin: 0; cursor: default; pointer-events: none; }
+/* The lines the box being typed in puts on it. */
+.title-preview .lit { background: var(--accent-soft); box-shadow: 0 0 0 0.3em var(--accent-soft); }
+@media (max-width: 780px) {
+  .title-preview-wrap { display: none; }
+}
+
+/* ---------- Import: which of a project's drafts ---------- */
+.import-all, .import-list label { display: flex; align-items: flex-start; gap: 12px; margin: 0 -10px; padding: 9px 10px; border-radius: var(--r-md); cursor: pointer; transition: background-color var(--quick); }
+.import-all:hover, .import-list label:hover { background: var(--hover); }
+.import-all { font-weight: 600; }
+.import-list { margin: 6px 0 0; padding: 6px 0 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.import-list b { display: block; font-weight: 600; }
+.import-what { color: var(--muted); font-size: var(--fs-sm); }
+/* A box to tick, in the app's own drawing. */
+.modal input[type="checkbox"] {
+  position: relative;
+  flex: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  background: var(--field);
+  border: 1.5px solid var(--line-stronger);
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: background-color var(--quick), border-color var(--quick);
+}
+.modal input[type="checkbox"]:is(:checked, :indeterminate) { background: var(--accent); border-color: var(--accent); }
+.modal input[type="checkbox"]::after { content: ""; position: absolute; opacity: 0; }
+.modal input[type="checkbox"]:checked::after { top: 1px; left: 5px; width: 5px; height: 9px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(42deg); opacity: 1; }
+.modal input[type="checkbox"]:indeterminate::after { top: 6.5px; left: 3px; width: 9px; height: 2px; border: 0; background: var(--on-accent); transform: none; opacity: 1; }
+
+/* ---------- Export: a choice for each kind of file ---------- */
+.export-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 3px 0 0; list-style: none; } /* 3px: the ring round the first */
+.export-list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+}
+.export-list button:hover { background: var(--hover); border-color: var(--line-hover); }
+/* The kind last used has the keyboard as this opens: Enter does it again. */
+.export-list button:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.export-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; color: var(--accent-text); background: var(--accent-soft); border-radius: var(--r-md); }
+.export-name { display: block; font-weight: 650; }
+.export-ext, .export-use { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+
+/* ---------- Help ---------- */
+.help-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; padding-bottom: 28px; }
+.help-columns h3 { margin: 0 0 4px; font-size: var(--fs-base); font-weight: 650; }
+.help-columns h3.help-more { margin-top: 26px; }
+.help-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); line-height: 20px; }
+.help-table :is(th, td) { padding: 7px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--raised-line); }
+.help-table th { width: 49%; padding-right: 8px; font-weight: 550; }
+.help-table td { color: var(--text-2); }
+.help-table .key { margin: -1px 0; vertical-align: 1px; }
+/* Keys pressed together stand side by side, as in the tooltips: their + is only there to be read out and copied. */
+.help-keys { white-space: nowrap; }
+.help-plus { margin-right: 3px; font-size: 0; }
+@media (max-width: 760px) {
+  .help-columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}

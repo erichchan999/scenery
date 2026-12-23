@@ -40,7 +40,7 @@ import {
   type KeptFields,
   type KeptInfo,
 } from "./browserBoards";
-import { titleEditing } from "./dialogs";
+import { ask, titleEditing } from "./dialogs";
 import { APP_NAME } from "./appName";
 import { sameGroups } from "./tabs";
 import { recall, remember } from "./prefs";
@@ -683,20 +683,24 @@ async function readyToLeave(): Promise<boolean> {
   if (!kept) return true;
   await save();
   if (!hasUnsavedChanges() || board.value === agreedToLose) return true;
-  const msg = `Your latest changes to ${board.value.title} couldn't be kept in this browser and will be lost. Continue anyway?`;
-  const ok = typeof confirm === "function" ? confirm(msg) : true;
-  if (ok) agreedToLose = board.value;
+  const b = board.value;
+  const ok = await ask({
+    title: "Leave without your latest changes?",
+    detail: `They couldn't be kept in this browser: leave ${b.title} now and they're lost.`,
+    action: "Leave anyway",
+  });
+  if (ok) agreedToLose = b;
   return ok;
 }
 
 /**
- * Browsers show a file dialog only shortly after a click or key press, and a
- * slow answer to readyToLeave's question uses that time up. Then say so
- * rather than fail; trying again doesn't ask the question again.
+ * Browsers show a file dialog only shortly after a click or key press, and
+ * storing the board first can take longer than that (on a slow disk, say).
+ * Then say so rather than fail.
  */
 function clickStillCounts(): boolean {
   if (typeof navigator === "undefined" || navigator.userActivation?.isActive !== false) return true;
-  notice.value = "The browser only shows the file dialog straight after a click, so it didn't this time. Try again: you won't be asked about your changes again.";
+  notice.value = "The browser only shows the file dialog straight after a click, and saving took longer than that. Try again.";
   return false;
 }
 
@@ -870,10 +874,14 @@ export async function openFromList(b: Pick<KeptInfo, "id" | "name">) {
 /** Remove a board kept here, once you've said so. Its file, if it has one, stays. */
 export async function removeFromList(b: KeptInfo) {
   if (!(await boardLeft())) return;
-  const msg = b.hasFile
-    ? `Remove “${b.name}” from this list? The file itself stays where it is${b.inFile ? "." : ", but changes not saved to it will be lost."}`
-    : `Remove “${b.title}” from this browser? This can't be undone. ${savesToDisk ? "Save it to a file first" : "Download a copy first"} if you want to keep it.`;
-  if (!confirm(msg)) return;
+  const sure = await ask({
+    title: b.hasFile ? `Remove “${b.name}” from this list?` : `Remove “${b.title}” from this browser?`,
+    detail: b.hasFile
+      ? `The file itself stays where it is${b.inFile ? "." : ", but changes not saved to it will be lost."}`
+      : `This can't be undone. ${savesToDisk ? "Save it to a file first" : "Download a copy first"} if you want to keep it.`,
+    action: "Remove",
+  });
+  if (!sure) return;
   try {
     await removeKept(b.id);
   } catch (e) {

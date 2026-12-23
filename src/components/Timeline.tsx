@@ -18,6 +18,8 @@ import { draggingIds, timelineIndexAt } from "../drag";
 import { CardView, boardUndoKey, useSelectable } from "./CardView";
 import { ZoomControls } from "./ZoomControls";
 import { composing, releaseButtonFocus } from "../dom";
+import { EmptyTimeline } from "./EmptyAreas";
+import { RenameIcon } from "./icons";
 
 let timelineEl: HTMLElement | null = null;
 
@@ -326,7 +328,7 @@ export function Timeline() {
           ),
         )}
       </div>
-      {timeline.length === 0 && <p class="flow-empty">Double-click to add a scene, or drag cards up from Scratch.</p>}
+      {timeline.length === 0 && <EmptyTimeline />}
       <Marquee box={box} />
     </section>
   );
@@ -376,7 +378,23 @@ function DividerView({ id, label }: { id: string; label: string }) {
           onBlur={() => editing.value?.id === id && stopEditing()}
         />
       ) : (
-        <span class="divider-label">{dividerName(label)}</span>
+        <span class={`divider-label${label.trim() ? "" : " untitled"}`} title={dividerName(label)}>
+          {dividerName(label)}
+          <button
+            type="button"
+            class="divider-rename"
+            aria-label="Rename"
+            title="Rename"
+            tabIndex={-1} // Enter renames the divider selected
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              startEditing({ id });
+            }}
+          >
+            <RenameIcon size={14} />
+          </button>
+        </span>
       )}
     </div>
   );

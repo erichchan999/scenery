@@ -354,6 +354,9 @@ export function redo() {
   });
 }
 
+/** Goes up as a project's opened. What's on screen is keyed on it, so none of the last project's scrolling or caret is left. */
+export const opened = signal(0);
+
 /** Replace the whole board (opening a file): forgets history and selection. */
 export function loadBoard(b: Board) {
   editing.value = null;
@@ -364,6 +367,7 @@ export function loadBoard(b: Board) {
   draftHistories.clear();
   draftSels.clear();
   batch(() => {
+    opened.value++;
     board.value = b;
     selection.value = new Set();
     scriptSel.value = null;

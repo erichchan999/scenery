@@ -34,12 +34,17 @@ export function historyKey(e: KeyboardEvent): "undo" | "redo" | null {
 
 const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights : null;
 
-/** Mark some text with a named highlight (styled in styles.css); with no ranges, unmark it. */
-export function highlight(name: string, ranges: readonly Range[] = []) {
+/** Mark some text with a named highlight (styled in styles/script.css and margin.css); with no ranges, unmark it. Of two on the same text, the higher `priority` shows. */
+export function highlight(name: string, ranges: readonly Range[] = [], priority = 0) {
   if (!highlights) return;
-  if (ranges.length) highlights.set(name, new Highlight(...ranges));
-  else highlights.delete(name);
+  if (!ranges.length) return void highlights.delete(name);
+  const marked = new Highlight(...ranges);
+  marked.priority = priority;
+  highlights.set(name, marked);
 }
+
+/** How something's scrolled to: gliding there, or at once for whoever has asked for less movement. */
+export const gliding = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
 
 /** Keep the keyboard (and the selection) where it is when a button's pressed: its onMouseDown. */
 export const keep = (e: MouseEvent) => e.preventDefault();

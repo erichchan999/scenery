@@ -1,6 +1,6 @@
 // The Script tab's editor, while the tab is showing: for what works on the
 // script from outside it (the toolbar, the comments in the margin, keys
-// pressed on a button, the find bar, the drafts compared).
+// pressed on a button, the find panel, the drafts compared).
 
 import { scriptSel } from "./store";
 import { caretAt, type Sel } from "./script";

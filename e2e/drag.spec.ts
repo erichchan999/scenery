@@ -219,6 +219,26 @@ test.describe("between the two", () => {
     await expect(page.locator(".timeline .card")).toHaveCount(12);
   });
 
+  test("held over a timeline with nothing in it, a card lights up the first place there, where it goes", async ({ app: page }) => {
+    const pane = await box(page, ".pane.timeline");
+    await page.mouse.move(pane.x + pane.width / 2, pane.y + 40);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Delete");
+    const first = await box(page, ".flow-empty .place");
+    await press(page, await center(card(page, "s2")));
+    await page.mouse.move(pane.x + pane.width * 0.7, pane.y + pane.height * 0.7, { steps: 8 });
+    await expect(page.locator(".flow-empty.held")).toHaveCount(1);
+    await expect(page.locator(".drop-marker")).toHaveCount(0); // there's nothing yet for it to go between
+    await page.mouse.up();
+    await expect(page.locator(".flow-empty")).toHaveCount(0);
+    expect(await order(page)).toEqual(["s2"]);
+    const dropped = await box(page, '[data-card-id="s2"]');
+    expect(dropped.x).toBeCloseTo(first.x, 0);
+    expect(dropped.y).toBeCloseTo(first.y, 0);
+    expect(dropped.width).toBeCloseTo(first.width, 0);
+    expect(dropped.height).toBeCloseTo(first.height, 0);
+  });
+
   test("drag a timeline card out into the scratch area", async ({ app: page }) => {
     const spot = await emptyScratchSpot(page);
     await drag(page, await center(card(page, "c2")), spot);
@@ -238,6 +258,8 @@ test.describe("between the two", () => {
     const spot = await emptyScratchSpot(page);
     await page.mouse.move(spot.x, spot.y, { steps: 8 });
     await expect(page.locator(".drag-layer.invalid")).toHaveCount(1);
+    const cursor = await page.evaluate((p) => getComputedStyle(document.elementFromPoint(p.x, p.y)!).cursor, spot);
+    expect(cursor).toBe("not-allowed");
     await page.mouse.up();
     await expect(page.locator(".divider-label")).toHaveText(["Act I", "Act II", "Act III"]);
     await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");

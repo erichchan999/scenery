@@ -1,0 +1,78 @@
+/* Comparing drafts: over the whole window, in the app's own frame. Under each
+   draft's name its side of every scene, on slips of page side by side. */
+
+.compare { position: fixed; inset: 0; z-index: 180; display: flex; flex-direction: column; padding: 0 8px 8px; background: var(--chrome); outline: none; animation: fade-in var(--smooth); }
+.compare-bar { display: flex; flex: none; align-items: center; gap: 6px; min-height: 52px; padding: 0 6px 0 12px; }
+.compare-bar h2 { display: inline-flex; align-items: center; flex: none; gap: 10px; margin: 0; font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.012em; }
+.compare-bar h2 svg { color: var(--accent); }
+.compare-summary { flex: 1; min-width: 0; margin: 0 0 0 14px; overflow: hidden; color: var(--muted); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.compare-nav { display: flex; flex: none; gap: 2px; margin-right: 8px; }
+
+.compare-body { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 48px; background: var(--bg); border-radius: var(--r-lg); box-shadow: var(--shadow-sheet); container-type: inline-size; }
+/* Each side a strip of page, the text 60 characters wide as on paper, the type as big as the strip lets it be. */
+.compare-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; font: clamp(6px, calc((50cqw - 12px) / 41), 16px) / 1.15 var(--font-script); }
+
+/* Which draft is on each side: there however far it's scrolled. */
+.compare-picks { position: sticky; top: 0; z-index: 3; margin: 0 -24px; padding: 14px 24px 12px; background: var(--bg); }
+.compare-pick { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; font: var(--fs-md) / 1.4 var(--font-ui); color: var(--muted); }
+.compare-pick select {
+  min-width: 0;
+  max-width: 320px;
+  height: var(--h-md);
+  padding: 0 32px 0 12px;
+  font: inherit;
+  font-weight: 650;
+  color: var(--text);
+  text-overflow: ellipsis;
+  background: var(--field);
+  border: 1px solid var(--line-stronger);
+  border-radius: var(--r-md);
+  appearance: none;
+  cursor: pointer;
+  transition: border-color var(--quick), box-shadow var(--quick);
+}
+.compare-pick select:hover { border-color: var(--muted); }
+.compare-pick select:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.compare-pick option { color: var(--text); background: var(--raised); }
+.compare-pick .caret { margin-left: -32px; pointer-events: none; }
+
+/* A scene: a slip of page a side. A side it isn't on has only the place for one. */
+.compare-scene { position: relative; margin-bottom: 16px; border-radius: var(--r-md); scroll-margin-top: 62px; }
+.compare-scene::before, .compare-scene::after { content: ""; position: absolute; top: 0; bottom: 0; width: calc(50% - 12px); background: var(--page); border: 1px dashed transparent; border-radius: var(--r-md); box-shadow: var(--paper-shadow); }
+.compare-scene::before { left: 0; }
+.compare-scene::after { right: 0; }
+.compare-scene.added::before, .compare-scene.removed::after { background: none; border-color: var(--line-strong); box-shadow: none; }
+.compare-cell { position: relative; z-index: 1; padding: 0 4ch; color: var(--page-text); }
+.compare-cell .ln { position: relative; min-height: 1.15em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.compare-row:not(.compare-head) .compare-cell { padding-top: calc(var(--space, 0) * 1.15em); }
+.compare-scene > .compare-row:last-child .compare-cell { padding-bottom: 1.6em; }
+.compare-cell.old:is(.changed, .removed) .ln { background: var(--del-bg); box-shadow: 0 0 0 0.25ch var(--del-bg); }
+.compare-cell.new:is(.changed, .added) .ln { background: var(--ins-bg); box-shadow: 0 0 0 0.25ch var(--ins-bg); }
+/* A revised line, starred in the right margin as on revision pages. */
+.compare-cell.new:is(.changed, .added)::after { content: "*"; position: absolute; top: calc(var(--space, 0) * 1.15em); right: 1.5ch; font-weight: bold; }
+.compare-omitted { font-weight: bold; letter-spacing: 0.08em; }
+
+/* Which scene it is on each side, and what became of it. */
+.compare-head .compare-cell { display: flex; align-items: center; height: 46px; padding: 6px 12px 0 4ch; }
+.compare-name { margin-right: 8px; color: var(--muted); font: 550 var(--fs-sm) / 1 var(--font-ui); }
+.compare-scene:is(.changed, .added, .removed, .moved) .compare-name { color: var(--text); font-weight: 650; }
+.compare-fate { height: 20px; margin-right: 6px; padding: 0 8px; font: 650 var(--fs-xs) / 20px var(--font-ui); white-space: nowrap; border-radius: var(--r-full); }
+.compare-fate.new { color: var(--resolved-text); background: var(--ins-bg); }
+.compare-fate.cut { color: var(--danger); background: var(--del-bg); }
+.compare-fate.rewritten { color: var(--accent-text); background: var(--accent-soft); }
+.compare-fate.moved { color: var(--text-2); background: var(--hover-strong); }
+.compare-copy { display: inline-flex; align-items: center; gap: 6px; height: var(--h-sm); margin-left: auto; padding: 0 9px; color: var(--muted); font: 550 var(--fs-sm) / 1 var(--font-ui); border-radius: var(--r-sm); opacity: 0; }
+.compare-scene:hover .compare-copy, .compare-copy:focus-visible { opacity: 1; }
+.compare-copy:hover { color: var(--text); background: var(--hover-strong); }
+
+/* Scenes the same in both, folded away. */
+.compare-fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 4px 0 20px; color: var(--muted); font-size: var(--fs-md); font-weight: 550; border-radius: var(--r-full); }
+.compare-fold::before, .compare-fold::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.compare-fold span { display: inline-flex; align-items: center; gap: 8px; height: var(--h-sm); padding: 0 12px; border-radius: var(--r-full); transition: background-color var(--quick); }
+.compare-fold:hover { color: var(--text); }
+.compare-fold:hover span { background: var(--hover-strong); }
+.compare-empty { margin: 72px 0; color: var(--muted); text-align: center; }
+
+.compare-head, .compare-picks, .compare-fold, .compare-omitted, .compare-cell.empty { user-select: none; }
+/* Selecting one side: the other can't be, so what's copied is that side's script, in order. */
+.compare-body[data-selecting="old"] .compare-cell.new, .compare-body[data-selecting="new"] .compare-cell.old { user-select: none; }

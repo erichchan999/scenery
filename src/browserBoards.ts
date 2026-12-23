@@ -3,7 +3,7 @@
 // in step with the board.
 
 import { kvDeleteStrict, kvGetStrict, kvList, kvUpdate } from "./idb";
-import { summaryOf } from "./summary";
+import { overview, type Preview } from "./summary";
 import { randomId } from "./drafts";
 
 const PREFIX = "board:";
@@ -41,6 +41,8 @@ export interface KeptInfo {
   modified: number;
   /** What's in it: "17 cards · 34 pages". */
   summary: string;
+  /** The start of it, to draw small. */
+  preview: Preview;
 }
 
 const info = (k: Kept): KeptInfo => ({
@@ -50,7 +52,7 @@ const info = (k: Kept): KeptInfo => ({
   hasFile: !!k.file,
   inFile: k.inFile,
   modified: k.modified,
-  summary: summaryOf(k.text),
+  ...overview(k.text),
 });
 
 /**

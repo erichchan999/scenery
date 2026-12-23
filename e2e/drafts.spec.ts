@@ -4,7 +4,7 @@
 // "Comments", "Notes", "Importing a draft" and "Comparing drafts".
 
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, answer, box } from "./fixtures";
 import { SAMPLE_FILE, controls, readBoard, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
 import { sampleBoard, sampleScript } from "../src/sample";
@@ -86,7 +86,7 @@ async function note(page: Page, i: number, from: number, to: number, text: strin
 /** The project as saved in its file. */
 const fileOf = (page: Page) => readBoard(page, SAMPLE_FILE);
 
-const MARKS = ["scenery-comment", "scenery-resolved", "scenery-comment-active", "scenery-note", "scenery-note-active"];
+const MARKS = ["scenery-comment", "scenery-resolved", "scenery-comment-active", "scenery-resolved-active", "scenery-note", "scenery-note-active"];
 /** How many pieces of the script each kind of mark is on. */
 const highlights = (page: Page) => page.evaluate((names) => Object.fromEntries(names.map((n) => [n, CSS.highlights.get(n)?.size ?? 0])), MARKS);
 const marks = (some: Record<string, number> = {}) => ({ ...Object.fromEntries(MARKS.map((n) => [n, 0])), ...some });
@@ -302,6 +302,16 @@ test.describe("comments", () => {
     await expect(big.locator("img")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(big).toHaveCount(0);
+    // It has the keyboard while it's open, on its ×; put away, the picture in the comment has it again.
+    await page.keyboard.press("Enter");
+    await expect(big.getByRole("button", { name: "Close" })).toBeFocused();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      await expect(big.getByRole("button", { name: "Close" })).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expect(big).toHaveCount(0);
+    await expect(posted.locator(".block-picture")).toBeFocused();
   });
 
   test("a song's link typed in, not yet added, goes with the comment all the same; Esc takes a waiting song out", async ({ app: page }) => {
@@ -319,6 +329,35 @@ test.describe("comments", () => {
     await page.keyboard.type(SONG);
     await writing.getByRole("button", { name: "Comment", exact: true }).click();
     await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]?.body).toEqual([{ type: "spotify", url: SONG }]);
+  });
+
+  test("a reply half written is there again when its card's picked out again, or after a look at the cards; posted, the box is empty", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 2, 0, 4, "How hard?");
+    const c = card(page);
+    const reply = c.getByRole("textbox", { name: "Reply" });
+    await reply.click();
+    await page.keyboard.type("Pouring");
+    await line(page, 9).click();
+    await expect(reply).toHaveCount(0);
+    await c.click({ position: { x: 60, y: 14 } });
+    await expect(reply).toHaveValue("Pouring");
+
+    await page.getByRole("tab", { name: "Cards" }).click();
+    await expect(c).toHaveCount(0);
+    await page.getByRole("tab", { name: "Script" }).click();
+    await c.click({ position: { x: 60, y: 14 } });
+    await expect(reply).toHaveValue("Pouring");
+
+    await reply.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(", and cold.");
+    await page.keyboard.press("Control+Enter");
+    await expect(c.locator(".comment-reply .body-text")).toHaveText("Pouring, and cold.");
+    await expect(reply).toHaveValue("");
+    await line(page, 9).click();
+    await c.click({ position: { x: 60, y: 14 } });
+    await expect(reply).toHaveValue("");
   });
 
   test("replies; Resolve from ⋯ hides it (Show resolved is off to begin with); shown, it's green, its text still marked; Reopen; Delete, which Ctrl+Z takes back", async ({ app: page }) => {
@@ -349,6 +388,8 @@ test.describe("comments", () => {
     await expect(resolved.locator(".resolved-badge")).toHaveCSS("color", await themeColour(page, "--resolved-text"));
     await line(page, 7).click();
     await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-resolved": 1 }));
+    await resolved.click({ position: { x: 60, y: 14 } }); // picked out: green still
+    await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-resolved-active": 1 }));
 
     await commentsButton(page).click();
     await page.getByRole("menuitemcheckbox", { name: "Show resolved" }).click();
@@ -479,6 +520,36 @@ test.describe("notes", () => {
     ]);
   });
 
+  test("edited, or commented on, from its ⋯: the keyboard's back there after, saved or not", async ({ app: page }) => {
+    await openScript(page);
+    await note(page, 2, 0, 22, "Shoot it through the glass.");
+    const n = noteCard(page);
+    const more = n.getByRole("button", { name: "More for this note" });
+    const choose = async (item: string) => {
+      await more.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: item }).focus();
+      await page.keyboard.press("Enter");
+    };
+    await choose("Edit");
+    await expect(n.getByRole("textbox", { name: "Note" })).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Rain on it.");
+    await page.keyboard.press("Control+Enter");
+    await expect(said(n)).toHaveText("Shoot it through the glass. Rain on it.");
+    await expect(more).toBeFocused();
+    await choose("Edit");
+    await expect(n.getByRole("textbox", { name: "Note" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await choose("Comment");
+    await expect(page.getByRole("article", { name: "New comment" }).getByRole("textbox", { name: "Comment" })).toBeFocused();
+    await page.keyboard.type("Love it.");
+    await page.keyboard.press("Control+Enter");
+    await expect(said(card(page))).toHaveText("Love it.");
+    await expect(more).toBeFocused();
+  });
+
   test("can be commented on, from its ⋯: the comment just under it; deleting the note, once you say so, deletes both, which Ctrl+Z takes back", async ({ app: page }) => {
     await openScript(page);
     await note(page, 2, 0, 22, "Shoot it through the glass.");
@@ -506,16 +577,11 @@ test.describe("notes", () => {
     const saved = await fileOf(page);
     expect(saved.drafts[0].comments).toEqual([expect.objectContaining({ note: saved.drafts[0].notes[0].id, quote: "", body: [text("Love it.")] })]);
 
-    const asked: string[] = [];
-    page.once("dialog", (d) => {
-      asked.push(d.message());
-      void d.accept();
-    });
     await n.getByRole("button", { name: "More for this note" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
+    await answer(page, "Delete this note?", "The comment on it goes too. Ctrl+Z puts them back.", "Delete note");
     await expect(n).toHaveCount(0);
     await expect(c).toHaveCount(0);
-    expect(asked).toEqual(["Delete this note and the comment on it? Ctrl+Z puts them back."]);
     await expect.poll(async () => (await fileOf(page)).drafts[0].notes).toEqual([]);
 
     await line(page, 0).click();
@@ -559,6 +625,134 @@ test.describe("notes", () => {
     await expect.poll(() => highlights(page)).toEqual(marks({ "scenery-comment-active": 1 }));
     await expect(card(page)).toHaveCount(1);
     await expect(notesButton(page)).toHaveAccessibleName("Notes: 1 note");
+  });
+});
+
+test.describe("beside the page", () => {
+  /** How far a card's top is from the top of line `i`, which it's on. */
+  const off = async (page: Page, c: Locator, i: number) => Math.abs((await c.boundingBox())!.y - (await line(page, i).boundingBox())!.y);
+  /** The space between each card and the next down the margin. */
+  const gaps = (page: Page) =>
+    margin(page).evaluate((el) => {
+      const cards = Array.from(el.children, (c) => c.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+      return cards.slice(1).map((c, i) => Math.round(c.top - cards[i].bottom));
+    });
+
+  test("one's picked out at a time, a note or a comment, and it's level with its text: the other makes room", async ({ app: page }) => {
+    await openScript(page);
+    await note(page, 2, 0, 22, "Shoot it through the glass.");
+    await comment(page, 2, 24, 34, "How old?"); // on the same line
+    const [n, c] = [noteCard(page), card(page)];
+    await expect.poll(() => off(page, c, 2)).toBeLessThan(2);
+
+    await n.click({ position: { x: 60, y: 14 } });
+    await expect(n).toHaveClass(/active/);
+    await expect(c).not.toHaveClass(/active/);
+    await expect.poll(() => off(page, n, 2)).toBeLessThan(2);
+    await expect.poll(() => gaps(page)).toEqual([8]);
+
+    await c.click({ position: { x: 60, y: 14 } });
+    await expect(c).toHaveClass(/active/);
+    await expect(n).not.toHaveClass(/active/);
+    await expect.poll(() => off(page, c, 2)).toBeLessThan(2);
+    await expect.poll(() => gaps(page)).toEqual([8]);
+  });
+
+  test("many on one line: the one being written is level with it, the others round it; one down the pile clicked, it and its text are in sight", async ({ app: page }) => {
+    await openScript(page);
+    for (let i = 0; i < 7; i++) {
+      await select(page, 2, 0, 22);
+      await page.keyboard.press("Control+Alt+m");
+      await page.keyboard.type(`${i}: which city? One detail would place us, and then we'd know where the coast is.`);
+      await expect.poll(() => off(page, page.getByRole("article", { name: "New comment" }), 2)).toBeLessThan(2);
+      await page.keyboard.press("Control+Enter");
+      await expect(card(page)).toHaveCount(i + 1);
+    }
+    // None picked out, they go down from the line in turn: the last a good way from it.
+    await line(page, 9).click();
+    await expect.poll(() => off(page, card(page).last(), 2)).toBeGreaterThan(400);
+    await expect.poll(() => gaps(page)).toEqual(Array(6).fill(8));
+
+    const scroller = page.locator(".script-scroll");
+    /** How far line 2 is below the top of what's in sight. */
+    const inSight = async () => (await line(page, 2).boundingBox())!.y - (await scroller.boundingBox())!.y;
+    await scroller.evaluate((s) => (s.scrollTop += 400));
+    await expect.poll(inSight).toBeLessThan(0);
+    await card(page).last().click({ position: { x: 60, y: 14 } });
+    await expect.poll(inSight).toBeGreaterThan(0);
+    await expect.poll(() => off(page, card(page).last(), 2)).toBeLessThan(2);
+  });
+
+  test("what's being written stays in sight as it grows, down to its buttons", async ({ app: page }) => {
+    await openScript(page);
+    await comment(page, 49, 0, 3, "Cut this?");
+    await line(page, 47).click();
+    const c = card(page);
+    await expect(c).not.toHaveClass(/active/);
+    // Its card just in sight, at the window's foot.
+    await page.locator(".script-scroll").evaluate((s) => {
+      s.scrollTop += document.querySelector(".comment-card")!.getBoundingClientRect().bottom - s.getBoundingClientRect().bottom + 4;
+    });
+    await c.click({ position: { x: 60, y: 14 } });
+    const reply = c.getByRole("textbox", { name: "Reply" });
+    await expect(reply).toBeInViewport({ ratio: 1 });
+    await reply.click();
+    const post = c.getByRole("button", { name: "Reply", exact: true });
+    await expect(post).toBeInViewport({ ratio: 1 });
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.type("Or later.");
+      await page.keyboard.press("Enter");
+    }
+    await expect(post).toBeInViewport({ ratio: 1 });
+  });
+
+  test("pointing at a card marks what it's on, and a note's line, as picking it out does; its ⋯ is there while it's pointed at, picked out or has the keyboard", async ({ app: page }) => {
+    await openScript(page);
+    await note(page, 2, 0, 22, "Shoot it through the glass.");
+    await comment(page, 7, 0, 12, "Which colour?");
+    const [n, c] = [noteCard(page), card(page)];
+    const pointed = () => page.evaluate(() => ["scenery-note-pointed", "scenery-comment-pointed"].map((m) => CSS.highlights.get(m)?.size ?? 0));
+    const more = c.getByRole("button", { name: "More for this comment" });
+    await expect(more).toHaveCSS("opacity", "1"); // just written, it's picked out
+    await line(page, 9).click();
+    await expect(more).toHaveCSS("opacity", "0");
+    expect(await pointed()).toEqual([0, 0]);
+
+    await c.hover();
+    await expect.poll(pointed).toEqual([0, 1]);
+    await expect(more).toHaveCSS("opacity", "1");
+    await n.hover();
+    await expect.poll(pointed).toEqual([1, 0]);
+    await expect(page.locator(".note-lines .note-line")).toHaveClass(/pointed/);
+    await expect(more).toHaveCSS("opacity", "0");
+    await line(page, 9).hover();
+    await expect.poll(pointed).toEqual([0, 0]);
+    await expect(page.locator(".note-lines .note-line")).not.toHaveClass(/pointed/);
+
+    await more.focus();
+    await expect(more).toHaveCSS("opacity", "1");
+  });
+
+  test("a dozen of each counted, on one of two drafts, the toolbar still says everything on one row in a window 1366 across", async ({ app: page }) => {
+    const b = sampleBoard();
+    const [d] = b.drafts;
+    const on = { from: { line: 2, offset: 0 }, to: { line: 2, offset: 4 }, quote: "Rain", body: [{ type: "text" as const, text: "Hm." }] };
+    const ids = Array.from({ length: 12 }, (_, i) => i);
+    const notes = ids.map((i): Note => ({ id: `n${i}`, element: false, ...on }));
+    const comments = ids.map((i): Comment => ({ id: `k${i}`, by: "p_len", at: "2026-12-20T10:00:00.000Z", note: null, status: "open", replies: [], ...on }));
+    const drafts = [{ ...d, notes, comments }, { ...d, id: "d_two", name: "Draft 2" }];
+    await writeFile(page, "Crowded.scenery", serialize({ ...b, drafts, people: { p_len: { name: "Guest" } } }, { ...DEFAULT_VIEW, draft: d.id }));
+    await controls(page, { open: "Crowded.scenery" });
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: /Open project/ }).click();
+    await openScript(page);
+    await expect(commentsButton(page)).toHaveAccessibleName("Comments: 12 open");
+    await expect(notesButton(page)).toHaveAccessibleName("Notes: 12 notes");
+    await expect(page.getByRole("button", { name: "Next draft" })).toBeVisible();
+
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await expect(page.locator(".script-toolbar")).toHaveAttribute("data-fit", "full");
+    expect((await box(page, ".script-toolbar")).height).toBeLessThan(48);
   });
 });
 
@@ -624,15 +818,10 @@ test.describe("drafts", () => {
     await expect(dialog).toHaveCount(0);
     await expect(draftName(page)).toHaveText("Producer's pass");
 
-    const asked: string[] = [];
-    page.once("dialog", (d) => {
-      asked.push(d.message());
-      void d.accept();
-    });
     await page.locator(".draft-name").click();
     await page.getByRole("menuitem", { name: "Delete draft…" }).click();
+    await answer(page, "Delete “Producer's pass”?", "This can't be undone.", "Delete draft");
     await expect(draftName(page)).toHaveText("Draft 1");
-    expect(asked).toEqual(["Delete “Producer's pass”? This can't be undone."]);
     await expect.poll(async () => (await fileOf(page)).deleted).toHaveLength(1);
     expect((await fileOf(page)).drafts).toHaveLength(1);
   });
@@ -824,8 +1013,12 @@ test.describe("comparing drafts", () => {
     expect(await linesIn(added.locator(".compare-cell.new"))).toEqual(NEW_SCENE.map((l) => [l.type, l.text]));
 
     await expect(dialog.locator(".compare-fold")).toHaveText(["Scenes 2–3: the same in both", "Scenes 4–6: the same in both"]);
-    await dialog.locator(".compare-fold").first().click();
-    await expect(dialog.getByRole("region", { name: "Scene 2", exact: true })).toBeVisible();
+    // Unfolded with the keyboard, it's on the first of them.
+    await dialog.locator(".compare-fold").first().focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("region", { name: "Scene 2", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button", { name: "Copy scene 2 of the older draft" })).toBeFocused();
 
     // A scene copied from either side pastes into the script as script.
     await added.getByRole("button", { name: "Copy scene 7 of the newer draft" }).click();

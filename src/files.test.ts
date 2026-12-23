@@ -1,3 +1,4 @@
+import { effect } from "@preact/signals";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { board, camera, change, timelineZoom, undo } from "./store";
 import {
@@ -32,7 +33,7 @@ import {
 } from "./files";
 import { DEFAULT_VIEW, parseBoardFile, serialize } from "./fileFormat";
 import { listKept, readKept, removeKept, writeKept } from "./browserBoards";
-import { titleEditing } from "./dialogs";
+import { question, titleEditing } from "./dialogs";
 import { updateCard } from "./ops";
 import { sampleBoard } from "./sample";
 
@@ -63,6 +64,15 @@ vi.mock("./idb", () => {
     kvGet: async (k: string) => copy(db.map.get(k)),
     kvSet: async (k: string, v: unknown) => void db.map.set(k, copy(v)),
   };
+});
+
+/** Stands in for whoever's asked before something's lost: they say `yes`, or not. `asked`: what they've been asked in this test. */
+const you = { yes: true, asked: [] as string[] };
+effect(() => {
+  const q = question.value;
+  if (!q) return;
+  you.asked.push(q.title);
+  q.answer(you.yes);
 });
 
 /** Stands in for a file on disk. */
@@ -157,7 +167,9 @@ beforeEach(async () => {
   vi.useFakeTimers();
   db.fail = null;
   db.failWrites = null;
+  you.yes = true;
   await closeBoard();
+  you.asked = [];
   db.map.clear();
   lastOpened.value = null;
   notice.value = null;
@@ -460,17 +472,16 @@ describe("closing the board", () => {
     await waitForAutosave();
     expect(problem.value).toMatchObject({ place: "browser", kind: "error" });
     notice.value = "A passing message";
-    const ask = vi.fn(() => false);
-    vi.stubGlobal("confirm", ask);
+    you.yes = false;
     const shown = screensShown();
     await closeBoard();
-    expect(ask).toHaveBeenCalledOnce();
+    expect(you.asked).toEqual(["Leave without your latest changes?"]);
     expect(shown).not.toContain("start");
     expect(screen.value).toBe("board");
     expect(board.value.title).toBe("Heist");
     expect(notice.value).toBe("A passing message"); // staying changes nothing
 
-    ask.mockReturnValue(true);
+    you.yes = true;
     await closeBoard();
     expect(screen.value).toBe("start");
     expect(notice.value).toBeNull(); // the board's message went with it
@@ -495,11 +506,10 @@ describe("closing the board", () => {
     db.failWrites = new DOMException("full", "QuotaExceededError");
     const other = keptBoards.value.find((b) => b.title === "Other")!;
     const opening = openFromList(other);
-    const ask = vi.fn(() => false);
-    vi.stubGlobal("confirm", ask);
+    you.yes = false;
     disk.fail(new DOMException("disk full", "QuotaExceededError"));
     await Promise.all([closing, opening]);
-    expect(ask).toHaveBeenCalledOnce();
+    expect(you.asked).toHaveLength(1);
     expect(screen.value).toBe("board");
     expect(board.value.cards.c1.text).toBe("Unsaved");
   });
@@ -731,10 +741,9 @@ describe("when writing fails", () => {
     expect(problem.value).toMatchObject({ place: "browser", kind: "error" });
     expect(problem.value?.message).toMatch(/storage for .* is full/);
     expect(hasUnsavedChanges()).toBe(true);
-    const ask = vi.fn(() => false);
-    vi.stubGlobal("confirm", ask);
+    you.yes = false;
     await newBoard();
-    expect(ask).toHaveBeenCalledOnce();
+    expect(you.asked).toHaveLength(1);
     expect(board.value.title).toBe("Heist");
     db.fail = null;
     await retrySave();

@@ -1,8 +1,9 @@
 import { COLORS, type ColorName } from "../model";
 import { board, colorSelection, deleteSelection, duplicateSelection, selection } from "../store";
 import { colorStyle } from "./CardView";
+import { DeleteIcon, DuplicateIcon, NoColourIcon } from "./icons";
 
-/** Colour, duplicate and delete for whatever is selected. */
+/** Colour, duplicate and delete for whatever is selected. In a narrow window its words go, and the icons stay (cards.css). */
 export function SelectionBar() {
   const ids = [...selection.value];
   if (ids.length === 0) return null;
@@ -13,27 +14,34 @@ export function SelectionBar() {
 
   return (
     <div class="selbar" role="toolbar" aria-label="Selection">
-      <span class="sel-count">{ids.length} selected</span>
+      <span class="sel-count">
+        {ids.length}
+        <span> selected</span>
+      </span>
       {hasCards && (
         <div class="swatches" role="group" aria-label="Colour">
           {[null, ...COLORS].map((c) => (
             <button
               type="button"
-              class={`swatch${c ? "" : " none"}`}
+              class="swatch"
               aria-label={c ?? "No colour"}
-              title={c ?? "No colour"}
+              title={c ? c[0].toUpperCase() + c.slice(1) : "No colour"}
               aria-pressed={shared === c}
               style={colorStyle(c)}
               onClick={() => colorSelection(c)}
-            />
+            >
+              {!c && <NoColourIcon size={18} />}
+            </button>
           ))}
         </div>
       )}
-      <button type="button" title="Duplicate (Ctrl+D)" onClick={duplicateSelection}>
-        Duplicate
+      <button type="button" class="bar-btn" aria-label="Duplicate" title="Duplicate (Ctrl+D)" onClick={duplicateSelection}>
+        <DuplicateIcon />
+        <span>Duplicate</span>
       </button>
-      <button type="button" title="Delete (Delete key)" onClick={deleteSelection}>
-        Delete
+      <button type="button" class="bar-btn danger" aria-label="Delete" title="Delete (Delete key)" onClick={deleteSelection}>
+        <DeleteIcon />
+        <span>Delete</span>
       </button>
     </div>
   );

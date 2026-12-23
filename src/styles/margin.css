@@ -1,0 +1,243 @@
+/* Notes and comments: their menus in the Script tab's bar, their cards beside
+   the page and the lines and marks that tie them to it, and what's written in
+   them. */
+
+.margin-menu { position: relative; }
+.margin-menu .menu { left: auto; right: 0; transform-origin: calc(100% - 24px) 0; }
+/* How many, in the colour of their marks on the page: it's what tells the two apart where there's no room for their names.
+   (As far from the button's end as from its top and bottom: with that, the bar still says everything at 1366 pixels.) */
+.margin-button:has(.count) { padding-right: 7px; }
+.margin-button .count { min-width: 18px; padding: 0 4px; border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.margin-button .for-notes ~ .count { color: var(--note-text); background: var(--mark-note); }
+.margin-button .for-comments ~ .count { background: var(--mark); }
+
+/* ---------- Cards ---------- */
+
+/* Right of the page: the notes, and the comments around them. */
+.side-margin { position: relative; flex: none; width: 300px; margin-left: 28px; }
+.view.split .side-margin { width: 240px; margin-left: 16px; }
+
+/* One grid down the margin: a column for whose it is (or a note's mark), and everything said in line right of it. */
+.comment-card, .note-card, .comment-reply, .reply-box { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--between); align-content: start; }
+/* --edge is a card's outline, and --tie the colour of its mark on the text: picked out, the card has that round it.
+   (It has no top until it's laid out, so it starts where it belongs instead of gliding there from the margin's top.) */
+.comment-card, .note-card {
+  --edge: var(--card-line);
+  --tie: var(--comment);
+  --side: 12px;
+  --between: 8px;
+  --back: calc(24px + var(--between));
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 10px var(--side) 12px;
+  font-size: var(--fs-md);
+  line-height: 20px;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: top var(--smooth) var(--ease), border-color var(--quick), box-shadow var(--quick);
+}
+:is(.comment-card, .note-card):hover { border-color: color-mix(in srgb, var(--tie) 45%, var(--edge)); box-shadow: var(--shadow-card-hover); }
+/* Picked out: lifted, and nearer its text. */
+:is(.comment-card, .note-card).active { left: -8px; right: 8px; z-index: 1; border-color: var(--tie); box-shadow: var(--shadow-lift); cursor: auto; }
+/* Being written, the card's the box. */
+:is(.comment-card, .note-card).writing:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring), var(--shadow-lift); }
+/* A card's ⋯ menu open: over the cards below it. */
+:is(.comment-card, .note-card):has(.more-menu) { z-index: 2; }
+:is(.comment-card, .note-card)[data-id="new"] { animation: fade-in var(--quick); }
+
+/* The keyboard's ring, close in: there's little room round what's in a card. */
+:is(.comment-card, .note-card) :is(.icon-btn, .note-comments):focus-visible { outline-offset: -2px; }
+:is(.comment-actions .btn, .block-copy, .block-remove):focus-visible { outline-offset: 1px; }
+
+/* Whose, and when. */
+.comment-head { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: var(--between); }
+.avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: color-mix(in oklab, var(--who) 45%, var(--text)); background: color-mix(in oklab, var(--who) 28%, var(--card)); font-size: var(--fs-xs); font-weight: 650; line-height: 1; }
+.comment-who { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; padding-top: 2px; }
+.comment-name { overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.comment-who time { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+
+/* ⋯ is always there on the card picked out, beside a badge or a count (which would stand off from the edge without
+   it), and over a picture a note starts with (which would have an empty line above it). Otherwise it comes with the
+   pointer, or the keyboard; where there's no pointer to come, it's always there. */
+.more { position: relative; margin: -2px -6px -2px 0; }
+@media (hover: hover) {
+  .comment-icon { opacity: 0; }
+  :is(.comment-card, .note-card):is(:hover, .active) > header .comment-icon,
+  :is(.resolved-badge, .note-comments) ~ .more > .comment-icon,
+  .note-head:has(+ .body-view > :first-child:not(.body-text)) .comment-icon,
+  .comment-reply:hover .comment-icon,
+  .comment-icon:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
+  /* (An answer's, on the card picked out, fainter till it's come to: there may be many.) */
+  .active .comment-reply:not(:hover) .comment-icon:not(:focus-visible, [aria-expanded="true"]) { opacity: 0.7; }
+}
+.more-menu { top: calc(100% + 4px); left: auto; right: 0; min-width: 156px; transform-origin: calc(100% - 14px) 0; }
+
+/* Down the card: what it's on, if that's a note; what it says; that its text is gone; the answers to it; and one more. */
+.comment-on-note { grid-area: 2 / 2; }
+.comment-card > :is(.body-view, .comment-edit) { grid-area: 3 / 2; margin-top: 1px; }
+.comment-gone { grid-area: 4 / 2; }
+.comment-replies { grid-area: 5 / 1 / auto / -1; }
+.reply-box { grid-area: 6 / 1 / auto / -1; }
+.comment-on-note { display: flex; align-items: center; gap: 5px; justify-self: start; max-width: 100%; margin: 4px 0; padding: 0 7px 0 5px; color: var(--note-text); font-size: var(--fs-sm); background: var(--note-soft); border-radius: var(--r-xs); }
+.comment-on-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comment-gone { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 18px; overflow-wrap: anywhere; }
+
+/* Resolved: green, and said so, so it can't be taken for one still open. */
+.comment-card.resolved { --edge: var(--resolved-line); --tie: var(--resolved); background: linear-gradient(var(--resolved-tint), var(--resolved-tint)), var(--card); }
+/* The bar down its side: the card's own outline filled in, all but its first few pixels cut away, so it turns with the corners. */
+.comment-card.resolved::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; background: var(--resolved); clip-path: inset(0 calc(100% - 4px) 0 0); pointer-events: none; }
+.resolved-badge { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-top: 2px; padding: 0 8px 0 6px; border-radius: var(--r-full); color: var(--resolved-text); background: var(--resolved-chip); font-size: var(--fs-xs); font-weight: 600; line-height: 1; }
+
+/* A note: the writer's own, on paper of its own colour. */
+.note-card { --edge: var(--note-soft-line); --tie: var(--note); padding-top: 8px; background: var(--note-soft); }
+.note-head { display: contents; }
+.note-head > svg { grid-area: 1 / 1; margin: 2px 4px; color: var(--note-text); }
+.note-card > .body-view { grid-area: 1 / 2; }
+.note-card > .comment-edit { grid-area: 1 / 1 / auto / -1; }
+.note-tools { position: absolute; top: 4px; right: 6px; display: flex; align-items: center; }
+.note-tools > .more { margin: 0; }
+.note-comments { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; color: var(--note-text); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; border-radius: var(--r-sm); }
+.note-comments:hover { background: var(--hover-strong); }
+/* What it says starts beside them, and goes on round them. */
+.note-card > .body-view::before { content: ""; float: right; width: 24px; height: 20px; }
+.note-card:has(.note-comments) > .body-view::before { width: 60px; }
+.note-card > .body-view > :not(.body-text) { clear: right; }
+
+/* A thread: a line down from whoever began it, by way of each who's answered. */
+.comment-replies { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.comment-reply { position: relative; }
+.comment-card:has(> .comment-replies, > .reply-box)::after { content: ""; grid-area: 2 / 1 / 5; justify-self: center; width: 2px; margin: 4px 0 -14px; border-radius: 1px; background: var(--thread); }
+.comment-card:has(> .comment-replies)::after { margin-bottom: -10px; }
+.comment-reply::after { content: ""; position: absolute; top: 26px; bottom: -10px; left: 11px; width: 2px; border-radius: 1px; background: var(--thread); }
+.comment-reply:last-child::after { bottom: -14px; }
+.comment-replies:not(:has(+ .reply-box)) > :last-child::after { content: none; }
+.comment-reply .avatar { width: 20px; height: 20px; margin: 2px; }
+.comment-reply .comment-name { font-size: var(--fs-sm); font-weight: 600; }
+.comment-reply > :is(.body-view, .comment-edit) { grid-column: 2; }
+.comment-reply .body-text { color: var(--text-2); }
+
+/* ---------- What's said ---------- */
+
+.body-view { display: flow-root; }
+.body-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.body-view > * + * { margin-top: 8px; }
+
+/* A few lines of script, cut from a page. */
+.block-script { position: relative; }
+.snippet { max-height: 320px; overflow: auto; padding: 10px 12px; font: 12px / 1.3 var(--font-script); color: var(--page-text); background: var(--page); border-radius: 2px; box-shadow: 0 0 0 1px var(--slip-edge), var(--shadow-card); cursor: text; }
+.snippet-text { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--page-text); }
+.snippet .ln { position: relative; min-height: 1.3em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet .ln + .ln { margin-top: 0.65em; }
+.snippet .ln:is([data-type="character"], [data-type="parenthetical"], [data-type="dialogue"]) + .ln:is([data-type="parenthetical"], [data-type="dialogue"]) { margin-top: 0; }
+.snippet .ln:is([data-type="scene"], [data-type="character"], [data-type="transition"], [data-type="shot"]) { text-transform: uppercase; }
+.snippet .ln[data-type="character"] { margin-left: 34%; }
+.snippet .ln[data-type="parenthetical"] { margin-left: 24%; margin-right: 18%; }
+.snippet .ln[data-type="dialogue"] { margin-left: 14%; margin-right: 12%; }
+.snippet .ln[data-type="transition"] { text-align: right; }
+.snippet-text .ln[data-contd]::after { content: " (CONT'D)"; }
+.snippet-text:focus .ln.empty.current::before,
+.snippet-text .ln.empty:only-child::before {
+  content: attr(data-name);
+  position: absolute;
+  left: 0.4ch; /* clear of the caret */
+  color: var(--page-quiet);
+  text-transform: none;
+  pointer-events: none;
+}
+/* Its Copy button, over its corner: clear of what it says. */
+.block-copy { position: absolute; top: -10px; right: -6px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: var(--shadow-button); }
+.block-copy:hover { color: var(--text); border-color: var(--line-hover); }
+@media (hover: hover) {
+  .block-copy { opacity: 0; }
+  .block-script:hover .block-copy, .active .block-copy, .block-copy:focus-visible, .block-copy:has(span) { opacity: 1; }
+}
+
+.block-picture { display: grid; place-items: center; width: fit-content; min-width: 44px; max-width: 100%; min-height: 44px; padding: 0; background: var(--hover); cursor: zoom-in; }
+.block-picture img { display: block; max-width: 100%; height: auto; border-radius: var(--r-md); outline: 1px solid var(--picture-edge); outline-offset: -1px; }
+
+/* Spotify's player wants all the width there is, so it goes back over the column. (Light, as it comes: a frame
+   that's dark while what's in it isn't is filled in behind with white, corners and all.) */
+.block-spotify { display: block; width: 100%; height: 152px; border: 0; border-radius: var(--r-lg); color-scheme: light; }
+.body-view > .block-spotify, .body-embed:has(> .block-spotify) { width: calc(100% + var(--back)); margin-left: calc(-1 * var(--back)); }
+
+/* ---------- Being written ---------- */
+
+/* What's written is where it'll be once it's posted; what's put in (script, a picture, a song) is set in it where the caret was. */
+.comment-card > .comment-edit { grid-column: 1 / -1; }
+.body-editor { display: flex; flex-direction: column; padding-left: var(--back); cursor: text; }
+.comment-input { width: 100%; padding: 0; font: inherit; color: var(--text); background: transparent; border: 0; outline: none; resize: none; overflow: hidden; }
+:is(.comment-card, .note-card) > .comment-edit .comment-input::placeholder { color: var(--muted); }
+/* Between two things put in: no room of its own until it's written in. */
+.comment-input.gap:not(:focus) { height: 12px !important; margin: -6px 0; }
+.body-embed { position: relative; margin: 8px 0; cursor: auto; }
+/* Backspace or Delete, pressed again, takes it out. */
+.spotify-waiting.armed, .armed:not(.spotify-waiting) > :first-child { outline: 2px solid var(--accent); outline-offset: 2px; }
+.block-remove { position: absolute; top: -10px; right: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--text-2); background: var(--raised); border: 1px solid var(--line-strong); border-radius: 50%; box-shadow: var(--shadow-button); }
+.block-remove > svg { width: 12px; height: 12px; }
+.block-remove:hover { color: var(--text); border-color: var(--line-hover); }
+
+/* Along its foot: what can be put in, and what ends it. */
+.body-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 -4px calc(-2px - var(--back)); cursor: default; }
+.block-add { display: flex; margin-right: auto; }
+.comment-actions { display: flex; gap: 4px; margin-left: auto; }
+.comment-actions .primary { order: 1; }
+
+/* In a thread, a box of its own. */
+:is(.comment-reply, .reply-box) .body-editor { --back: 0px; padding: 5px 9px; background: var(--field); border: 1px solid var(--line-stronger); border-radius: var(--r-md); transition: border-color var(--quick), box-shadow var(--quick); }
+:is(.comment-reply, .reply-box) .body-editor:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+:is(.comment-reply, .reply-box) .body-foot { margin: 6px -5px 0; }
+.comment-reply > .comment-edit { margin-top: 4px; }
+.reply-box { margin-top: 12px; }
+.reply-box .avatar { width: 20px; height: 20px; margin: 6px 2px; }
+.reply-box:not(.writing) .body-editor:hover { border-color: var(--muted); }
+.reply-box:not(.writing) .body-foot { display: none; }
+
+/* A song put in, its link still to paste. */
+.spotify-waiting { padding: 5px 14px 5px 9px; background: var(--field); border: 1px solid var(--line-stronger); border-radius: var(--r-md); }
+.spotify-waiting:focus-within { border-color: var(--accent); }
+.spotify-waiting:has([aria-invalid="true"]) { border-color: var(--danger); }
+.spotify-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; min-height: 28px; }
+.spotify-ask > svg { color: var(--muted); }
+.spotify-ask input { flex: 1; min-width: 0; padding: 0; font: inherit; color: var(--text); background: transparent; border: 0; outline: none; }
+.comment-hint { flex-basis: 100%; margin: 2px 0 4px; color: var(--danger); font-size: var(--fs-sm); line-height: 18px; }
+
+/* A picture, looked at bigger. */
+.picture-viewer { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 48px 64px; background: var(--viewer); cursor: zoom-out; animation: fade-in var(--quick); }
+.picture-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-sm); box-shadow: var(--shadow-modal); animation: pop-in var(--smooth) var(--ease); }
+.picture-viewer .icon-btn { position: absolute; top: 12px; right: 12px; width: var(--h-lg); height: var(--h-lg); color: var(--on-viewer); }
+
+/* ---------- Side by side with the cards ---------- */
+
+/* Less room: closer together, and what's put in has the width of the card. */
+.view.split :is(.comment-card, .note-card) { --side: 10px; --between: 6px; }
+.view.split :is(.body-view > .block-script, .body-embed) { margin-left: calc(-1 * var(--back)); }
+.view.split .body-foot { gap: 2px; margin-right: -2px; }
+.view.split .body-foot .btn { padding: 0 8px; }
+.view.split .body-foot .icon-btn { width: 26px; }
+
+/* ---------- On the page ---------- */
+
+/* Comment and Note, in the page's margin beside a selection. */
+.selection-actions { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: var(--raised); border: 1px solid var(--raised-line); border-radius: calc(var(--r-sm) + 4px); box-shadow: var(--shadow-pop); transform-origin: 0 14px; animation: pop-in var(--quick) var(--ease); }
+/* From what each note's on to its card. */
+.note-lines { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.note-line { color: var(--note-line); }
+.note-line:is(.active, .pointed) { color: var(--note); }
+.note-line path { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 0.01 5; stroke-linecap: round; }
+.note-line circle { fill: currentColor; }
+.note-line.active path { stroke-width: 2.6; }
+
+/* What notes and comments are on, marked: drawn by the browser behind the text, apart from it. Asked for on everything,
+   not in the script alone: Chrome then works each out once, and not again for every line. (An element that sets a
+   variable of its own undoes that for itself and what's in it: none does for each of the script's lines, or the notes' lines to it.) */
+::highlight(scenery-note) { background-color: var(--mark-note); }
+::highlight(scenery-resolved) { background-color: var(--mark-resolved); }
+::highlight(scenery-comment) { background-color: var(--mark); }
+/* Picked out, or the pointer on its card. */
+::highlight(scenery-note-active), ::highlight(scenery-note-pointed) { background-color: var(--mark-note-active); }
+::highlight(scenery-resolved-active), ::highlight(scenery-resolved-pointed) { background-color: var(--mark-resolved-active); }
+::highlight(scenery-comment-active), ::highlight(scenery-comment-pointed) { background-color: var(--mark-active); }

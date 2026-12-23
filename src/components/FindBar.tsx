@@ -1,7 +1,8 @@
-// Ctrl+F on the Script tab: a bar under the toolbar to find text in the
-// script. Every place it's found is marked on the page, the one being looked
-// at more strongly; Enter goes on to the next, Shift+Enter back, and Esc
-// closes the bar with that one selected. See SCOPE.md, "Finding text".
+// Ctrl+F on the Script tab: a panel over the top right of the page to find
+// text in the script. Every place it's found is marked on the page, the one
+// being looked at more strongly (and never left under the panel); Enter goes
+// on to the next, Shift+Enter back, and Esc closes the panel with that one
+// selected. See SCOPE.md, "Finding text".
 
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
@@ -12,6 +13,7 @@ import { lastSel, scriptEditor } from "../scriptHandle";
 import { afterLayout, refreshMargins } from "./margins";
 import { highlight } from "../dom";
 import type { ScriptEditor } from "../scriptEditor";
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, SearchIcon } from "./icons";
 
 const findOpen = signal(false);
 const findQuery = signal("");
@@ -19,10 +21,10 @@ const findQuery = signal("");
 const findAt = signal(0);
 /** Where the caret was when looking started: the first place found after it is the first looked at. */
 let findFrom: Pos | null = null;
-/** Asked to have the keyboard (Ctrl+F again, with the bar already open). */
+/** Asked to have the keyboard (Ctrl+F again, with the panel already open). */
 const focusRequest = signal(0);
 
-/** Open the bar (or, open, go to it), looking for the text selected in a line if there is some. */
+/** Open the panel (or, open, go to it), looking for the text selected in a line if there is some. */
 export function openFind() {
   const ed = scriptEditor;
   const sel = ed?.selection() ?? scriptSel.peek();
@@ -37,7 +39,7 @@ export function openFind() {
   focusRequest.value++;
 }
 
-/** Close the bar: the place being looked at is selected in the script (or the caret goes back where it was). */
+/** Close the panel: the place being looked at is selected in the script (or the caret goes back where it was). */
 function closeFind() {
   const found = findIn(currentDraft().script, findQuery.peek());
   const f = found[findAt.peek()];
@@ -63,15 +65,18 @@ function markFound(ed: ScriptEditor) {
   highlight("scenery-find-current", current);
 }
 
-/** Scroll the place being looked at into sight, if it's out of it. */
-function reveal(f: Found | undefined) {
+/** Scroll the place being looked at into sight, if it's out of it or up where the panel is; `uncover`: only if it's there. */
+function reveal(f: Found | undefined, uncover = false) {
   const ed = scriptEditor;
   const scroller = document.querySelector<HTMLElement>(".script-scroll");
   if (!f || !ed || !scroller) return;
   const rect = ed.rangeOf({ line: f.line, offset: f.from }, { line: f.line, offset: f.to })?.getBoundingClientRect();
   if (!rect) return;
   const view = scroller.getBoundingClientRect();
-  if (rect.top < view.top + 8 || rect.bottom > view.bottom - 8) scroller.scrollTop += rect.top - view.top - view.height / 3;
+  // As far down as the panel reaches (see styles/script.css).
+  const covered = parseFloat(getComputedStyle(scroller).scrollPaddingTop);
+  if (uncover && (rect.bottom < view.top || rect.top > view.top + covered)) return;
+  if (rect.top < view.top + covered || rect.bottom > view.bottom - 8) scroller.scrollTop += rect.top - view.top - Math.max(view.height / 3, covered);
   const left = rect.left - view.left;
   if (left < 0 || rect.right > view.right) scroller.scrollLeft += left - view.width / 3;
 }
@@ -94,6 +99,7 @@ export function FindBar() {
     if (!open) return;
     input.current?.focus();
     input.current?.select();
+    reveal(found[at], true);
   }, [open, asked]);
   useEffect(
     () => () => {
@@ -114,49 +120,46 @@ export function FindBar() {
 
   return (
     <div class="find-bar" role="search" aria-label="Find in the script">
-      <input
-        ref={input}
-        type="search"
-        class="find-input"
-        placeholder="Find in the script"
-        aria-label="Find"
-        value={query}
-        spellcheck={false}
-        onInput={(e) => {
-          const q = (e.currentTarget as HTMLInputElement).value;
-          findQuery.value = q;
-          const i = firstFrom(findIn(currentDraft().script, q), findFrom);
-          findAt.value = Math.max(0, i);
-          reveal(findIn(currentDraft().script, q)[i]);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            go(e.shiftKey ? -1 : 1);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            closeFind();
-          }
-        }}
-      />
-      <span class="find-count" aria-live="polite">
-        {query ? (found.length ? `${at + 1} of ${found.length}` : "Not found") : ""}
-      </span>
-      <button type="button" aria-label="Previous" title="Previous (Shift+Enter)" disabled={found.length === 0} onClick={() => go(-1)}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <label class="find-field">
+        <SearchIcon />
+        <input
+          ref={input}
+          type="search"
+          class="find-input"
+          placeholder="Find in the script"
+          aria-label="Find"
+          value={query}
+          spellcheck={false}
+          onInput={(e) => {
+            const q = (e.currentTarget as HTMLInputElement).value;
+            findQuery.value = q;
+            const i = firstFrom(findIn(currentDraft().script, q), findFrom);
+            findAt.value = Math.max(0, i);
+            reveal(findIn(currentDraft().script, q)[i]);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              go(e.shiftKey ? -1 : 1);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              closeFind();
+            }
+          }}
+        />
+        <span class={query && !found.length ? "find-count none" : "find-count"} aria-live="polite">
+          {query ? (found.length ? `${at + 1} of ${found.length}` : "Not found") : ""}
+        </span>
+      </label>
+      <button type="button" class="icon-btn small" aria-label="Previous" title="Previous (Shift+Enter)" disabled={found.length === 0} onClick={() => go(-1)}>
+        <ChevronUpIcon />
       </button>
-      <button type="button" aria-label="Next" title="Next (Enter)" disabled={found.length === 0} onClick={() => go(1)}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <button type="button" class="icon-btn small" aria-label="Next" title="Next (Enter)" disabled={found.length === 0} onClick={() => go(1)}>
+        <ChevronDownIcon />
       </button>
-      <button type="button" aria-label="Close" title="Close (Esc)" onClick={() => closeFind()}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
+      <button type="button" class="icon-btn small find-close" aria-label="Close" title="Close (Esc)" onClick={() => closeFind()}>
+        <CloseIcon />
       </button>
     </div>
   );

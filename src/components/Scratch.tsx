@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { board, camera, clearSelection, newScratchCard, selection, stopEditing } from "../store";
 import { SCRATCH_CARD, type Point } from "../model";
-import { fitRects, toWorld, wheelPixels, zoomAt } from "../geometry";
+import { clamp, fitRects, toWorld, wheelPixels, zoomAt, type Camera } from "../geometry";
 import { CardView } from "./CardView";
 import { Marquee, boxRect, type Box } from "./Marquee";
 import { releaseButtonFocus } from "../dom";
 import { ZoomControls } from "./ZoomControls";
+import { EmptyScratch } from "./EmptyAreas";
 
-const GRID = 24; // background dot spacing at 100%
+/** Spacing of the background's dots at 100%, and the least there is on screen between them. */
+const GRID = 24;
+const MIN_GRID = 16;
+
+/**
+ * The dots at this camera: where cards' corners go, so they move with them.
+ * Zooming out, every second one fades away before they'd get too close.
+ */
+function gridStyle({ pan, zoom }: Camera) {
+  let step = GRID * zoom;
+  while (step < MIN_GRID) step *= 2;
+  return {
+    "--grid-step": `${step}px`,
+    "--grid-fine": `${clamp((step - MIN_GRID) / (GRID - MIN_GRID), 0, 1) * 100}%`,
+    backgroundPosition: `${pan.x - step}px ${pan.y - step}px, ${pan.x - step / 2}px ${pan.y - step / 2}px`,
+  };
+}
 
 let viewportEl: HTMLDivElement | null = null;
 
@@ -117,6 +134,16 @@ export function Scratch() {
     // Its release doesn't paste: see installClipboard.
   };
 
+  // Writing past the edge, the browser scrolls to the caret. The camera takes that over: scrolled
+  // as well as panned, everything here would be off by as much, and the name out of its corner.
+  const onScroll = () => {
+    const el = ref.current!;
+    if (!el.scrollLeft && !el.scrollTop) return;
+    const { pan, zoom } = camera.value;
+    camera.value = { zoom, pan: { x: pan.x - el.scrollLeft, y: pan.y - el.scrollTop } };
+    el.scrollTo(0, 0);
+  };
+
   const onDblClick = (e: MouseEvent) => {
     if ((e.target as Element).closest(".card")) return;
     newScratchCard(scratchSpotAt({ x: e.clientX, y: e.clientY }));
@@ -126,7 +153,6 @@ export function Scratch() {
   const { pan: offset, zoom } = camera.value;
   return (
     <section class="pane scratch" aria-label="Scratch area">
-      <div class="pane-label">Scratch</div>
       <div
         ref={ref}
         class="viewport"
@@ -135,13 +161,13 @@ export function Scratch() {
         onPointerUp={endPan}
         onPointerCancel={endPan}
         onDblClick={onDblClick}
+        onScroll={onScroll}
         // Stop Windows' middle-click autoscroll from taking over.
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-        style={{
-          backgroundSize: `${GRID * zoom}px ${GRID * zoom}px`,
-          backgroundPosition: `${offset.x}px ${offset.y}px`,
-        }}
+        style={{ ...gridStyle(camera.value), "--zoom": zoom }}
       >
+        {/* On the board itself: cards lie over it. */}
+        <div class="pane-label">Scratch</div>
         <div class="world" style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}>
           {Object.entries(scratch).map(([id, p]) => (
             <div class="placed" key={id} style={{ left: `${p.x}px`, top: `${p.y}px` }}>
@@ -149,7 +175,7 @@ export function Scratch() {
             </div>
           ))}
         </div>
-        {Object.keys(scratch).length === 0 && <p class="scratch-empty">Double-click to add an idea.</p>}
+        {Object.keys(scratch).length === 0 && <EmptyScratch />}
         <Marquee box={marquee} />
       </div>
       <ZoomControls

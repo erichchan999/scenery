@@ -4,6 +4,7 @@
 // <html data-theme="…">.
 
 import { effect, signal } from "@preact/signals";
+import { screen } from "./files";
 import { recall, remember } from "./prefs";
 
 export type ThemeId = "dark" | "light";
@@ -39,7 +40,8 @@ export function applyTheme() {
   effect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme.value;
-    meta.content = getComputedStyle(root).getPropertyValue("--panel").trim();
+    // The colour of the top of the window, which it carries on: the sky's, on the start screen.
+    meta.content = getComputedStyle(root).getPropertyValue(screen.value === "start" ? "--sky-top" : "--chrome").trim();
   });
   window.addEventListener("storage", (e) => {
     if (e.key === THEME_KEY) theme.value = readTheme();

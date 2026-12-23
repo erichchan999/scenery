@@ -7,6 +7,7 @@ import {
   deleteSelection,
   duplicateSelection,
   groups,
+  opened,
   redo,
   selectAll,
   selection,
@@ -37,15 +38,17 @@ import { ELEMENTS } from "../script";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
-import { compareOpen, dialogOpen, exportOpen, helpOpen, importOffer, renameDraftOpen, titlePageOpen } from "../dialogs";
+import { compareOpen, dialogOpen, exportOpen, helpOpen, importOffer, pictureOpen, question, renameDraftOpen, titlePageOpen } from "../dialogs";
 import { ExportDialog } from "./ExportDialog";
 import { RenameDraftDialog } from "./Drafts";
 import { ImportDraftDialog } from "./ImportDraftDialog";
 import { CompareDrafts } from "./Compare";
 import { PictureViewer } from "./Body";
+import { QuestionDialog } from "./QuestionDialog";
 import { startComposing } from "./margins";
 import { HelpDialog } from "./HelpDialog";
 import { CardsToolbar } from "./CardsToolbar";
+import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { TitlePageDialog } from "./TitlePageDialog";
 import { openFind } from "./FindBar";
@@ -194,7 +197,14 @@ export function App() {
     document.title = tabTitle;
   }, [tabTitle]);
 
-  if (screen.value === "start") return <StartScreen />;
+  if (screen.value === "start") {
+    return (
+      <>
+        <StartScreen />
+        {question.value && <QuestionDialog />}
+      </>
+    );
+  }
 
   const s = split.value;
   const g = groups.value;
@@ -220,8 +230,9 @@ export function App() {
   return (
     <div class="app" data-can-undo={String(canUndo.value)} data-can-redo={String(canRedo.value)}>
       <header class="topbar">
-        <button type="button" class="app-name" title="Close project" onClick={() => void closeBoard()}>
-          {APP_NAME}
+        <button type="button" class="app-name" aria-label={APP_NAME} title="Close project" onClick={() => void closeBoard()}>
+          <Logo size={26} />
+          <span>{APP_NAME}</span>
         </button>
         <FileMenu />
         <span class="topbar-rule" aria-hidden="true" />
@@ -234,7 +245,7 @@ export function App() {
       <FileBanner />
       {/* A tab bar over each side. The pages are always in the same order here, whichever side
           each is on, so one that stays on screen as the tabs move keeps its scroll and caret. */}
-      <main ref={view} class={sideBySide ? "view split" : "view"} style={sideBySide ? { gridTemplateColumns: `minmax(0, ${side}fr) 7px minmax(0, ${1 - side}fr)` } : undefined}>
+      <main key={opened.value} ref={view} class={sideBySide ? "view split" : "view"} style={sideBySide ? { gridTemplateColumns: `minmax(0, ${side}fr) 7px minmax(0, ${1 - side}fr)` } : undefined}>
         {g.map((_, i) => (
           <TabBar key={i} index={i} />
         ))}
@@ -269,7 +280,8 @@ export function App() {
       {renameDraftOpen.value && <RenameDraftDialog />}
       {importOffer.value && <ImportDraftDialog />}
       {compareOpen.value && <CompareDrafts />}
-      <PictureViewer />
+      {pictureOpen.value && <PictureViewer />}
+      {question.value && <QuestionDialog />}
     </div>
   );
 }

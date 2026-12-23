@@ -1,86 +1,141 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { downloadsOnly, keptBoards, lastOpened, newBoard, notice, openBoard, openFromList, removeFromList } from "../files";
 import { APP_NAME } from "../appName";
+import type { KeptInfo } from "../browserBoards";
+import { CloseIcon, DeleteIcon, WarningIcon } from "./icons";
+import { Logo } from "./Logo";
+import { ProjectPreview } from "./ProjectPreview";
+import { Scenery } from "./Scenery";
 import { ThemeToggle } from "./ThemeToggle";
+import { shortWhen } from "./When";
 
-/** "14:05" today, "12 Dec" this year, else "12 Dec 2025". */
-function when(ms: number) {
-  const d = new Date(ms);
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  const year = d.getFullYear() === now.getFullYear() ? undefined : "numeric";
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year });
+/** The list as it is until the browser's storage has been read. */
+const unread = keptBoards.peek();
+
+/** A project: a small picture of it over its name. All of it opens it, but the button in its corner. */
+function Project({ b, last }: { b: KeptInfo; last: boolean }) {
+  const where = b.hasFile ? b.name : downloadsOnly ? "In this browser" : "No file yet";
+  const about = b.summary ? `${b.summary} · ${where}` : where;
+  return (
+    <li class={last ? "last-opened" : undefined}>
+      <button type="button" class="start-board-open" onClick={() => void openFromList(b)}>
+        {last && <span class="start-board-tag">Last opened</span>}
+        <ProjectPreview {...b.preview} tagged={last} />
+        <span class="start-board-name" title={b.title}>
+          {b.title}
+        </span>
+        <span class="start-board-file" title={about}>
+          {about}
+        </span>
+        <span class="start-board-when">{shortWhen(b.modified)}</span>
+      </button>
+      <button
+        type="button"
+        class="start-board-remove icon-btn small"
+        aria-label={b.hasFile ? `Remove ${b.name} from this list` : `Remove ${b.name} from this browser`}
+        title={b.hasFile ? "Remove from this list (the file stays)" : "Remove from this browser"}
+        onClick={() => void removeFromList(b)}
+      >
+        {b.hasFile ? <CloseIcon /> : <DeleteIcon />}
+      </button>
+    </li>
+  );
 }
 
 /**
- * Shown when the page opens: start a board or open one, and every board
- * kept in this browser in one list, the last one opened at the top.
+ * Shown when the page opens. With no projects yet, a title card: the app's
+ * name standing in the scenery. With some, the scenery is a banner over
+ * every project kept in this browser, the last one opened first.
  */
 export function StartScreen() {
+  const page = useRef<HTMLDivElement>(null);
+  // The keys scroll it as it opens, without a click on it first.
+  useLayoutEffect(() => page.current?.focus(), []);
   const boards = keptBoards.value;
   const lastId = lastOpened.value;
+  const reading = boards === unread;
+  // Which of the two it is shows once the list's read; but if there's one last opened, there are projects.
+  if (reading && !lastId) return <div class="start" ref={page} tabIndex={-1} />;
+  const any = reading || boards.length > 0;
+
+  const corner = (
+    <div class="start-corner">
+      <ThemeToggle />
+    </div>
+  );
+  const lede = (
+    <p class="start-lede">
+      Write the script. <span>Plan the scenes on cards.</span>
+    </p>
+  );
+  const buttons = (
+    <div class="start-row">
+      <button type="button" class="btn primary" onClick={() => void newBoard()}>
+        New project
+      </button>
+      <button type="button" class="btn" onClick={() => void openBoard()}>
+        Open project…
+      </button>
+    </div>
+  );
+  const where = downloadsOnly && (
+    <p class="start-where">
+      Projects are kept in this browser. <span>Ctrl+S downloads a copy.</span>
+    </p>
+  );
+  const problem = notice.value && (
+    <div class="banner info start-notice" role="alert">
+      <WarningIcon size={18} />
+      <span class="banner-text">{notice.value}</span>
+      <button type="button" class="icon-btn small" aria-label="Dismiss" title="Dismiss" onClick={() => (notice.value = null)}>
+        <CloseIcon />
+      </button>
+    </div>
+  );
+
   return (
-    <div class="start">
-      <div class="start-corner">
-        <ThemeToggle />
-      </div>
-      <div class="start-panel">
-        <h1>{APP_NAME}</h1>
-        <p class="start-lede">Write the script. Plan the scenes on cards.</p>
-
-        {notice.value && (
-          <p class="start-notice" role="alert">
-            {notice.value}
-          </p>
-        )}
-
-        <div class="start-row">
-          <button type="button" class={boards.length > 0 ? "" : "primary"} onClick={() => void newBoard()}>
-            New project
-          </button>
-          <button type="button" onClick={() => void openBoard()}>
-            Open project…
-          </button>
-        </div>
-
-        {boards.length > 0 && (
+    <div class="start" ref={page} tabIndex={-1}>
+      {any ? (
+        <>
+          <header class="start-banner">
+            <Scenery />
+            {corner}
+            <div class="start-words">
+              <h1>
+                <Logo size={46} />
+                {APP_NAME}
+              </h1>
+              {lede}
+              {buttons}
+            </div>
+          </header>
           <section class="start-boards" aria-labelledby="start-boards-heading">
-            <h2 id="start-boards-heading">Your projects</h2>
+            <div class="start-boards-head">
+              <h2 id="start-boards-heading">Your projects</h2>
+              {where}
+            </div>
             <ul>
-              {boards.map((b, i) => {
-                const where = b.hasFile ? b.name : downloadsOnly ? "In this browser" : "No file yet";
-                const about = b.summary ? `${b.summary} · ${where}` : where;
-                return (
-                  <li key={b.id} class={i === 0 && b.id === lastId ? "last-opened" : undefined}>
-                    <button type="button" class="start-board-open" title={`${b.title}\n${about}`} onClick={() => void openFromList(b)}>
-                      <span class="start-board-text">
-                        {i === 0 && b.id === lastId && <span class="start-board-tag">Last opened</span>}
-                        <span class="start-board-name">{b.title}</span>
-                        <span class="start-board-file">{about}</span>
-                      </span>
-                      <span class="start-board-when">{when(b.modified)}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="start-board-remove"
-                      aria-label={b.hasFile ? `Remove ${b.name} from this list` : `Remove ${b.name} from this browser`}
-                      title={b.hasFile ? "Remove from this list (the file stays)" : "Remove from this browser"}
-                      onClick={() => void removeFromList(b)}
-                    >
-                      ×
-                    </button>
-                  </li>
-                );
-              })}
+              {boards.map((b, i) => (
+                <Project key={b.id} b={b} last={i === 0 && b.id === lastId} />
+              ))}
             </ul>
           </section>
-        )}
-
-        {downloadsOnly && (
-          <p class="start-where">
-            Projects are kept in this browser. Ctrl+S downloads a copy.
-          </p>
-        )}
-      </div>
+          {problem}
+        </>
+      ) : (
+        <div class="start-card">
+          <Scenery>
+            <h1>{APP_NAME}</h1>
+          </Scenery>
+          {corner}
+          <div class="start-words">
+            {problem}
+            {lede}
+            {buttons}
+            {where}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

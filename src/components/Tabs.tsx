@@ -4,6 +4,7 @@ import type { JSX } from "preact";
 import { arrangeTabs, groups, showTab, tab, toggleSideBySide } from "../store";
 import { moveTab, sameGroups, shownIn, type Drop } from "../tabs";
 import type { Tab } from "../model";
+import { CardsIcon, OneSideIcon, ScriptIcon, SideBySideIcon } from "./icons";
 
 // A tab bar above each side. A tab is clicked to show it, or dragged: onto a
 // tab bar, to sit there among its tabs; near the left or right of a page, to
@@ -12,28 +13,7 @@ import type { Tab } from "../model";
 
 const NAMES: Record<Tab, string> = { cards: "Cards", script: "Script" };
 
-const CardsIcon = () => (
-  <svg class="tab-icon" viewBox="0 0 16 14" width="15" height="13" aria-hidden="true">
-    <rect x="0.75" y="0.75" width="6.5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5" />
-    <rect x="8.75" y="0.75" width="6.5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5" />
-    <rect x="0.75" y="8.25" width="6.5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5" />
-  </svg>
-);
-const ScriptIcon = () => (
-  <svg class="tab-icon" viewBox="0 0 12 15" width="12" height="15" aria-hidden="true">
-    <path d="M1.75.75h6l3.5 3.5v10h-9.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-    <path d="M4 7h4.5M4 9.75h4.5M5.5 4.5h1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-  </svg>
-);
-const ICONS: Record<Tab, () => JSX.Element> = { cards: CardsIcon, script: ScriptIcon };
-
-/** Two panes side by side; or, already split, one. */
-const SplitIcon = ({ split }: { split: boolean }) => (
-  <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true">
-    <rect x="0.75" y="0.75" width="14.5" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
-    {!split && <line x1="8" y1="1" x2="8" y2="11" stroke="currentColor" stroke-width="1.5" />}
-  </svg>
-);
+const ICONS: Record<Tab, (props: { class?: string }) => JSX.Element> = { cards: CardsIcon, script: ScriptIcon };
 
 interface TabDrag {
   tab: Tab;
@@ -184,7 +164,7 @@ export function TabBar({ index }: { index: number }) {
               showTab(t);
             }}
           >
-            <Icon />
+            <Icon class="tab-icon" />
             {NAMES[t]}
           </button>
         );
@@ -192,12 +172,12 @@ export function TabBar({ index }: { index: number }) {
       {index === g.length - 1 && (
         <button
           type="button"
-          class="tabbar-split"
+          class="icon-btn tabbar-split"
           aria-label={split ? "One at a time" : "Side by side"}
           title={split ? "One at a time (Ctrl+\\)" : "Side by side (Ctrl+\\)"}
           onClick={toggleSideBySide}
         >
-          <SplitIcon split={split} />
+          {split ? <OneSideIcon size={18} /> : <SideBySideIcon size={18} />}
         </button>
       )}
     </div>
@@ -216,7 +196,7 @@ export function TabDragLayer() {
       {d.zone && <div class="tab-drop-zone" style={{ left: px(d.zone.left), top: px(d.zone.top), width: px(d.zone.width), height: px(d.zone.height) }} />}
       {d.marker && <div class="tab-drop-marker" style={{ left: px(d.marker.left), top: px(d.marker.top), height: px(d.marker.height) }} />}
       <div class="tab-ghost" style={{ left: px(d.x + 10), top: px(d.y + 12) }} aria-hidden="true">
-        <Icon />
+        <Icon class="tab-icon" />
         {NAMES[d.tab]}
       </div>
     </>

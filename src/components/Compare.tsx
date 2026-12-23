@@ -9,6 +9,7 @@
 
 import type { JSX } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { gliding } from "../dom";
 import { board, tab } from "../store";
 import { compareOpen } from "../dialogs";
 import { compareDrafts, tally, type LineRow, type SceneRow, type Section } from "../compare";
@@ -16,9 +17,10 @@ import { atLeft, spaceBefore, type ScriptLine } from "../script";
 import { copyFrom } from "../scriptClip";
 import { backToScript } from "../scriptHandle";
 import type { Draft } from "../model";
-import { CloseIcon, CompareIcon } from "./icons";
+import { Caret, ChevronDownIcon, ChevronUpIcon, CloseIcon, CompareIcon, UnfoldIcon } from "./icons";
 import { CopyScript } from "./Body";
 import { useEscape } from "./Menu";
+import { useKeyboardIn } from "./Modal";
 
 /** Back to the script, the caret where it was. */
 function close() {
@@ -42,26 +44,41 @@ function rowsOf(r: SceneRow): LineRow[] {
 
 const sceneName = (s: Section) => (s.number === 0 ? "Before the first scene" : `Scene ${s.number}`);
 
-/** What a scene's header says on each side: which scene it is there, and what became of it. */
-function heads(r: SceneRow): Record<Side, string> {
-  const old = r.old ? sceneName(r.old) : "";
-  const now = r.new ? sceneName(r.new) : "";
-  if (r.kind === "added") return { old: "", new: `${now} · New` };
-  if (r.kind === "removed") return { old: `${old} · Cut`, new: "" };
-  const what = r.kind === "changed" ? " · Rewritten" : "";
-  if (r.moved) return { old: `${old} · Moved to ${r.new!.number}`, new: `${now} · Moved from ${r.old!.number}${what}` };
-  return { old, new: `${now}${what}` };
+/** What became of a scene, said beside its number, and the colour it's said in. */
+type Fate = ["new" | "cut" | "rewritten" | "moved", string];
+
+/** What a scene's header says on each side of what became of it. */
+function fates(r: SceneRow): Record<Side, Fate[]> {
+  if (r.kind === "added") return { old: [], new: [["new", "New"]] };
+  if (r.kind === "removed") return { old: [["cut", "Cut"]], new: [] };
+  const out: Record<Side, Fate[]> = { old: [], new: [] };
+  if (r.moved) {
+    out.old.push(["moved", `Moved to ${r.new!.number}`]);
+    out.new.push(["moved", `Moved from ${r.old!.number}`]);
+  }
+  if (r.kind === "changed") out.new.push(["rewritten", "Rewritten"]);
+  return out;
 }
 
-/** One scene, both sides, a row for each line. `base`: where its lines start in each side's whole list (what's copied). */
-function SceneView({ r, index, base }: { r: SceneRow; index: number; base: Record<Side, number> }) {
+/**
+ * One scene, both sides, a row for each line. `base`: where its lines start
+ * in each side's whole list (what's copied). `unfolded`: it's the first of
+ * some just unfolded, so the keyboard goes on from here: the bar it was on
+ * is gone.
+ */
+function SceneView({ r, index, base, unfolded }: { r: SceneRow; index: number; base: Record<Side, number>; unfolded?: boolean }) {
+  const scene = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (unfolded) scene.current!.focus({ preventScroll: true });
+  }, []);
   const rows = rowsOf(r);
   const left = useMemo(() => ({ old: r.old ? atLeft(r.old.lines) : new Set<number>(), new: r.new ? atLeft(r.new.lines) : new Set<number>() }), [r]);
-  const head = heads(r);
+  const fate = fates(r);
+  const label = [sceneName((r.new ?? r.old)!), ...(r.new ? fate.new : fate.old).map(([, what]) => what)].join(" · ");
   const change = r.kind !== "same" || r.moved;
   const prev: Record<Side, ScriptLine | null> = { old: null, new: null };
   return (
-    <section class={`compare-scene ${r.kind}${r.moved ? " moved" : ""}`} data-change={change ? index : undefined} aria-label={head.new || head.old}>
+    <section ref={scene} class={`compare-scene ${r.kind}${r.moved ? " moved" : ""}`} data-change={change ? index : undefined} aria-label={label} tabIndex={unfolded ? -1 : undefined}>
       <div class="compare-row compare-head">
         {SIDES.map((side) => {
           const s = r[side];
@@ -69,7 +86,12 @@ function SceneView({ r, index, base }: { r: SceneRow; index: number; base: Recor
             <div key={side} class={`compare-cell ${side}`} data-side={side}>
               {s && (
                 <>
-                  <span class="compare-name">{head[side]}</span>
+                  <span class="compare-name">{sceneName(s)}</span>
+                  {fate[side].map(([kind, what]) => (
+                    <span key={kind} class={`compare-fate ${kind}`}>
+                      {what}
+                    </span>
+                  ))}
                   <CopyScript
                     lines={s.lines}
                     class="compare-copy"
@@ -126,16 +148,21 @@ function SceneView({ r, index, base }: { r: SceneRow; index: number; base: Recor
 
 /** Scenes the same, folded into a bar: a click unfolds them. */
 function Folded({ rows, open }: { rows: SceneRow[]; open: () => void }) {
-  const first = rows[0].new!;
-  const last = rows[rows.length - 1].new!;
-  const which = first === last ? sceneName(first) : `${first.number === 0 ? "The opening" : `Scenes ${first.number}`}–${last.number}`;
+  const first = rows[0].new!.number;
+  const last = rows[rows.length - 1].new!.number;
+  const from = Math.max(first, 1);
+  const which = `${first === 0 ? "The opening and scene" : "Scene"}${from === last ? ` ${last}` : `s ${from}–${last}`}`;
   return (
     <button type="button" class="compare-fold" onClick={open} title="Show them">
-      {which}: the same in both
+      <span>
+        <UnfoldIcon size={14} />
+        {which}: the same in both
+      </span>
     </button>
   );
 }
 
+/** Which draft a side shows, over it. */
 function DraftPicker({ label, value, drafts, set }: { label: string; value: string; drafts: readonly Draft[]; set: (id: string) => void }) {
   return (
     <label class="compare-pick">
@@ -147,6 +174,7 @@ function DraftPicker({ label, value, drafts, set }: { label: string; value: stri
           </option>
         ))}
       </select>
+      <Caret />
     </label>
   );
 }
@@ -176,7 +204,7 @@ export function CompareDrafts() {
   const panel = useRef<HTMLDivElement>(null);
 
   useEscape(true, close);
-  useLayoutEffect(() => panel.current?.focus({ preventScroll: true }), []);
+  useKeyboardIn(panel);
   useLayoutEffect(() => {
     setUnfolded(new Set());
     setAt(-1);
@@ -210,7 +238,7 @@ export function CompareDrafts() {
         k = end;
         continue;
       }
-      for (; k < end; k++) out.push(<SceneView key={k} r={rows[k]} index={k} base={bases[k]} />);
+      for (; k < end; k++) out.push(<SceneView key={k} r={rows[k]} index={k} base={bases[k]} unfolded={unfolded.has(k)} />);
       continue;
     }
     out.push(<SceneView key={k} r={r} index={k} base={bases[k]} />);
@@ -223,7 +251,7 @@ export function CompareDrafts() {
     const now = changes.indexOf(at);
     const next = now < 0 ? (step === 1 ? 0 : changes.length - 1) : (now + step + changes.length) % changes.length;
     setAt(changes[next]);
-    body.current?.querySelector<HTMLElement>(`[data-change="${changes[next]}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    body.current?.querySelector<HTMLElement>(`[data-change="${changes[next]}"]`)?.scrollIntoView({ block: "start", behavior: gliding() });
   };
 
   const summary = [
@@ -237,33 +265,30 @@ export function CompareDrafts() {
     <div ref={panel} class="compare" role="dialog" aria-modal="true" aria-labelledby="compare-title" tabIndex={-1}>
       <header class="compare-bar">
         <h2 id="compare-title">
-          <CompareIcon />
+          <CompareIcon size={18} />
           Compare drafts
         </h2>
-        <DraftPicker label="Older" value={older.id} drafts={drafts} set={(id) => (compareOpen.value = { ...open, older: id })} />
-        <span class="compare-arrow" aria-hidden="true">
-          →
-        </span>
-        <DraftPicker label="Newer" value={newer.id} drafts={drafts} set={(id) => (compareOpen.value = { ...open, newer: id })} />
         <p class="compare-summary" aria-live="polite">
           {older.id === newer.id ? "The same draft on both sides." : summary.length ? `Scenes: ${summary.join(", ")}` : "No changes: every scene is the same."}
         </p>
         <div class="compare-nav">
-          <button type="button" disabled={!changes.length} onClick={() => go(-1)} title="The change before">
-            ↑ Previous
+          <button type="button" class="bar-btn" disabled={!changes.length} onClick={() => go(-1)} title="The change before">
+            <ChevronUpIcon />
+            Previous
           </button>
-          <button type="button" disabled={!changes.length} onClick={() => go(1)} title="The next change">
-            ↓ Next
+          <button type="button" class="bar-btn" disabled={!changes.length} onClick={() => go(1)} title="The next change">
+            <ChevronDownIcon />
+            Next
           </button>
         </div>
-        <button type="button" class="compare-close" onClick={close} title="Back to the script (Esc)" aria-label="Close">
-          <CloseIcon />
+        <button type="button" class="icon-btn" onClick={close} title="Back to the script (Esc)" aria-label="Close">
+          <CloseIcon size={18} />
         </button>
       </header>
       <div ref={body} class="compare-body" onPointerDown={down} onCopy={copy}>
-        <div class="compare-row compare-names" aria-hidden="true">
-          <div class="compare-cell old">{older.name}</div>
-          <div class="compare-cell new">{newer.name}</div>
+        <div class="compare-row compare-picks">
+          <DraftPicker label="Older" value={older.id} drafts={drafts} set={(id) => (compareOpen.value = { ...open, older: id })} />
+          <DraftPicker label="Newer" value={newer.id} drafts={drafts} set={(id) => (compareOpen.value = { ...open, newer: id })} />
         </div>
         {out}
         {rows.length === 0 && <p class="compare-empty">Neither draft has any script yet.</p>}

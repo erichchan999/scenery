@@ -51,10 +51,10 @@ export function ImportDraftDialog() {
         ))}
       </ul>
       <div class="modal-actions">
-        <button type="button" onClick={close}>
+        <button type="button" class="btn" onClick={close}>
           Cancel
         </button>
-        <button type="button" class="primary" disabled={chosen.size === 0} onClick={run}>
+        <button type="button" class="btn primary" disabled={chosen.size === 0} onClick={run}>
           {chosen.size === 0 ? "Import" : `Import ${count(chosen.size, "draft")}`}
         </button>
       </div>

@@ -81,12 +81,31 @@ const SCRIPT_KEYS: [string, string][] = [
   ["Drop a script or project file", "Import it as a new draft (.fdx, .fountain, .docx, .txt, .scenery)"],
 ];
 
+const KEY = /^(Ctrl|Shift|Alt|Tab|Enter|Esc|Delete|Backspace|[A-Z0-9?\\(])$/;
+
+/** What to press or do, with its keys drawn as keys: in "Shift+click", Shift is one and click isn't. */
+const Keys = ({ of }: { of: string }) => (
+  <>
+    {of.split(/(\s+)/).map((word, i) => {
+      const parts = word.split(/(\+)(?=\S)/);
+      if (!parts.some((p) => KEY.test(p))) return word;
+      return (
+        <span key={i} class="help-keys">
+          {parts.map((p) => (KEY.test(p) ? <kbd class="key">{p}</kbd> : p === "+" ? <span class="help-plus">+</span> : p))}
+        </span>
+      );
+    })}
+  </>
+);
+
 const Table = ({ rows }: { rows: [string, string][] }) => (
   <table class="help-table">
     <tbody>
       {rows.map(([what, does]) => (
         <tr key={what}>
-          <th>{what}</th>
+          <th scope="row">
+            <Keys of={what} />
+          </th>
           <td>{does}</td>
         </tr>
       ))}
@@ -114,11 +133,6 @@ export function HelpDialog() {
           <h3>Keys</h3>
           <Table rows={script ? SCRIPT_KEYS : KEYS} />
         </section>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="primary" onClick={close}>
-          Close
-        </button>
       </div>
     </Modal>
   );

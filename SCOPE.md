@@ -88,30 +88,43 @@ switch that off).
 ### The Cards tab
 - Top: **timeline**. Cards wrap onto new rows like words in a paragraph.
   Dividers (act breaks, sequences) sit between cards as a labelled break and
-  start a new row. Its header is just the word "Timeline" (**Add Divider**
-  and its zoom buttons are in the bar above it); the scratch area's is just
-  "Scratch". No undo/redo buttons: use Ctrl+Z / Ctrl+Y.
+  start a new row. Each is its name and a line from there to the edge, nearer
+  to the cards it starts than to those before it. Pointed at anywhere along
+  its row, it shows dots to take hold of it by and a pencil that renames it; a
+  name too long for the row is cut off with "…" and said in full in its
+  tooltip. Its header is just the word "Timeline" (**Add Divider** and its
+  zoom buttons are in the bar above it); the scratch area's is just "Scratch".
+  No undo/redo buttons: use Ctrl+Z / Ctrl+Y.
 - The timeline zooms too, to see more of the story at once or read the cards
   bigger: Ctrl+wheel over it, or **−** / **+** in the bar above it, by the ?
-  (20%–200%; the percentage between them goes back to 100%). The cards
-  change size, lettering and all, and re-wrap to the width; divider names
-  and the gaps between cards stay as they are. Ctrl+wheel keeps the scene or
-  divider under the pointer where it is on screen; the buttons keep the top
-  of the view where it is. A selected card's ring stays as thick as ever.
-  **Fit** (or Ctrl+0 with the pointer over the timeline) makes the cards
-  just small enough for the whole story to show without scrolling, never
-  past 100% (and no smaller than 20%; with no scenes yet, 100%). Remembered
-  in the file, as the scratch area's zoom is.
-- Bottom: **scratch area**, an endless canvas. Middle-drag anywhere
-  (even starting on a card) to move around, wheel to scroll, Ctrl+wheel to
-  zoom around the cursor (20%–200%), a button or Ctrl+0 to fit everything
-  in view. Left-drag on empty space draws a selection box.
-- Empty areas say what to do: an empty timeline says to double-click or
-  drag cards up; an empty scratch area says to double-click.
+  (20%–200%; the percentage between them goes back to 100%). The cards change
+  size, lettering and all, and re-wrap to the width; divider names and the
+  gaps between cards stay as they are. Ctrl+wheel keeps the scene or divider
+  under the pointer where it is on screen; the buttons keep the top of the
+  view where it is. A selected card's ring stays as thick as ever, in the
+  scratch area too, and a card's outline never gets thinner than a pixel.
+  **Fit** (or Ctrl+0 with the pointer over the timeline) makes the cards just
+  small enough for the whole story to show without scrolling, never past 100%
+  (and no smaller than 20%; with no scenes yet, 100%). Remembered in the file,
+  as the scratch area's zoom is.
+- Bottom: **scratch area**, an endless canvas. Middle-drag anywhere (even
+  starting on a card) to move around, wheel to scroll, Ctrl+wheel to zoom
+  around the cursor (20%–200%), a button or Ctrl+0 to fit everything in view.
+  Left-drag on empty space draws a selection box. Its dots move and zoom with
+  the cards, every second one fading away before they'd crowd. "Scratch" is
+  written on the board itself, so cards lie over it. Writing in a card past
+  the area's edge moves the view along.
+- Empty areas show faint outlines of the cards to come (numbered, in a row, in
+  the timeline; scattered in the scratch area) and say what to do:
+  double-click or, for the timeline, drag cards up. The outlines aren't
+  buttons: a double-click on one adds a card where it lands, as anywhere else.
+  A card held over the empty timeline lights up the first one, where it will
+  go.
 - A bar along the top, as the Script tab has, over the timeline: **Cards ▾**
   (Print beat sheet…) at its start, then **Add Divider**; at its end the
   timeline's zoom (− 100% + Fit) and **?**, which (as the ? key does) lists
-  every mouse action and shortcut. The browser tab shows the project's name and a card icon.
+  every mouse action and shortcut. In a narrow side it goes on in a second
+  row. The browser's own tab shows the project's name beside the app's mark.
 - If something unexpected goes wrong inside the app, a banner says so
   rather than failing silently; saving carries on.
 - A divider bar between them sets how much room each gets; the split is
@@ -146,9 +159,12 @@ switch that off).
   press Enter) to edit in place, caret where you clicked; the text doesn't
   move. Enter starts a new line; Esc, Ctrl+Enter or clicking elsewhere
   finishes. The editing card grows over its neighbours, not pushing them.
-- Selection toolbar (top bar, appears when something is selected): colour
-  swatches (8 colours + none), **Duplicate** (Ctrl+D), **Delete**.
-  Duplicates land right after the original in the timeline, or 24px down
+- Selection toolbar (top bar, appears when something is selected): how many
+  are selected, colour swatches (8 colours + none), **Duplicate** (Ctrl+D),
+  **Delete**. In a narrower window it says less rather than run into the
+  project's title or the file's name: the buttons go without their words, then
+  the count without its; then the file's name is cut shorter, and the title
+  last. Duplicates land right after the original in the timeline, or 24px down
   and right in the scratch area, and become the selection.
 - Copy, cut and paste: Ctrl+C / Ctrl+X / Ctrl+V on the selected cards and
   act breaks, through the normal clipboard. Pasted copies become the
@@ -165,7 +181,8 @@ switch that off).
   paragraph per card (its lines, without blank ones), act breaks as
   `# Act II`. Plain text pasted on the Cards tab becomes cards the same way.
   While typing in a card, these keys work on the text as usual.
-- Colour: pick from 8 swatches; the colour shows wherever the card is.
+- Colour: pick from 8 swatches; the whole card is on stock of that colour,
+  wherever it is (deep at night, pale by day).
 - A card lives in exactly one place: the scratch area or the timeline.
   Dragging moves it, never copies it.
 - Timeline cards get scene numbers 1..N, counted straight through the acts.
@@ -173,14 +190,15 @@ switch that off).
 
 ### Moving things
 - Press on a card and move a few pixels to drag it. A preview follows the
-  pointer and the original disappears from its old spot. In the timeline
-  its spot stays open until the drop, so the other cards don't shift under
-  the pointer; nothing changes until you let go, and the drop is one undo
-  step. Esc cancels; letting go anywhere but the timeline or scratch area
-  does nothing.
+  pointer and the original disappears from its old spot. In the timeline its
+  spot stays open, shaded, until the drop (a divider's keeps its line), so the
+  other cards don't shift under the pointer; nothing changes until you let go,
+  and the drop is one undo step. Esc cancels; letting go anywhere but the
+  timeline or scratch area does nothing, and there what's dragged fades and
+  the pointer says so (for a divider, over the scratch area too).
 - Drag within scratch: card goes where you drop it, in front of the others.
-- Drag within the timeline: a bright marker shows where it will land; the
-  rest reflow and renumber.
+- Drag within the timeline: a bright bar, in front of what's dragged, shows
+  where it will land; the rest reflow and renumber.
 - Drag scratch → timeline to commit a scene; timeline → scratch to pull one
   back out (it loses its number and lands where you drop it).
 - Hold the pointer near the timeline's top or bottom edge for a moment to
@@ -192,11 +210,11 @@ switch that off).
   order, then scratch cards top to bottom. Into the scratch area, scratch
   cards keep their arrangement and timeline cards fan out from the one you
   grabbed.
-- Dividers live only in the timeline. **Add Divider**, in the Cards tab's
-  bar just after Cards ▾, adds one before the selected scene (else at the
-  end), named "New divider" and ready to retype. Select it like a card;
-  click its label again or double-click to rename; drag to move (within the
-  timeline only); Delete to remove.
+- Dividers live only in the timeline. **Add Divider**, in the Cards tab's bar
+  just after Cards ▾, adds one before the selected scene (else at the end),
+  named "New divider" and ready to retype. Select it like a card; click its
+  name again, double-click it, or click the pencil it shows when pointed at,
+  to rename; drag to move (within the timeline only); Delete to remove.
 - A box in the timeline selects the scenes it touches, and a divider only
   if it touches the divider's name (so a box from one row of scenes to the
   next doesn't pick up the divider between them). Holding the pointer past
@@ -212,25 +230,29 @@ switch that off).
   Light a white one; it prints the same whatever the theme.
 - Above it, a toolbar: the **Script** menu (what's the script's, whichever
   draft: Show title page); the draft you're on and its menu, where its title
-  page, importing, printing and exporting are (see Drafts); the seven
-  elements as buttons, each with its icon (a clapperboard for a scene, lines
-  of text for action, a person for a character, brackets for a
-  parenthetical, a speech bubble for dialogue, an arrow to a line for a
-  transition, a camera for a shot), the one the caret is in lit up (a click
-  makes the line, or every line selected, that element); **Notes** and
-  **Comments**, with how many there are on the draft (see Notes, Comments);
-  **Page 3 of 34**, the page the caret is on; the zoom buttons; and **?**,
-  the Script tab's help. Where that doesn't all fit on one row, Notes and
-  Comments are their icons alone, a long draft name is cut short and the
-  page count is **3 of 34**; where even that doesn't, the elements are
-  shortened (Char., Paren., Dial., Trans.), and narrower still (side by
-  side) the toolbar takes two rows; narrower again, the elements are their
-  icons alone, each naming itself when pointed at. What fits is found by
-  trying, so it holds whatever the draft's name, the counts or the system's
-  font.
-- The title page shows before page 1, as it prints (see Title page), to
-  begin with; a click on it changes it. Script → **Show title page** hides
-  it on screen, remembered in this browser; it still prints and exports.
+  page, importing, printing and exporting are (see Drafts); the seven elements
+  as buttons, each with its icon (a clapperboard for a scene, lines of text
+  for action, a person for a character, brackets for a parenthetical, a speech
+  bubble for dialogue, an arrow to a line for a transition, a camera for a
+  shot), the one the caret is in lit up (a click makes the line, or every line
+  selected, that element); **Notes** and **Comments**, with how many there are
+  on the draft (see Notes, Comments); **Page 3 of 34**, the page the caret is
+  on; the zoom buttons; and **?**, the Script tab's help. The drafts and the
+  elements are each one control, set apart from the rest by space, and a thin
+  line comes before how the page is seen (its count, the zoom, the help). A
+  long draft name is cut short to make room for the rest, and has what room is
+  left over. Where that doesn't all fit on one row, Notes and Comments are
+  their icons alone and the page count is **3 of 34**; where even that
+  doesn't, the elements are shortened (Char., Paren., Dial., Trans.); and
+  where that doesn't either (side by side), the elements go on a row of their
+  own under the rest, their names in full again if they fit there, then
+  shortened, then their icons alone, each naming itself when pointed at, with
+  Notes and Comments beside them. What fits is found by trying, so it holds
+  whatever the draft's name, the counts or the system's font.
+- The title page shows before page 1, as it prints (see Title page), to begin
+  with; a click on it changes it. Pointed at, it has a pencil in its corner to
+  say so (a padlock, on a locked draft). Script → **Show title page** hides it
+  on screen, remembered in this browser; it still prints and exports.
 - Ctrl+wheel zooms the page around the pointer (50%–200%), as do **−** and
   **+** in the toolbar; the percentage between them, or Ctrl+0, goes back to
   100%; **Fit** makes the page as wide as the room it has, and keeps it so
@@ -243,9 +265,13 @@ switch that off).
   and the text goes over to the next page where the printout does (see
   Pages). A click on the page beside the text, or below it, puts the caret
   in the nearest place in the text.
+- The tab opens with the line the caret is on a third of the way down, what
+  comes before it above it. So too when another draft, or an undo, puts the
+  caret somewhere out of sight; if it's in sight already, nothing moves.
 - The empty line the caret is on says in grey what it is ("Action",
   "Character"...), so you can see what you're about to type. A new project's
-  script is one empty scene.
+  script is one empty scene, on a page with marks at the corners of where the
+  text goes until there's something in it.
 
 | Element | Where it sits on the paper | Capitals | Enter goes on to |
 |---|---|---|---|
@@ -330,12 +356,13 @@ dialogue under it. Nothing above whatever starts a page.
 - Ctrl+Z takes them back like any other change.
 
 ### Finding text
-- **Ctrl+F** on the Script tab opens a bar under the toolbar: what's typed
-  in it is found in the draft's script, capitals or not, each place marked
-  on the page and the one looked at more strongly, with **2 of 7** (or
-  **Not found**) beside it. It starts from the caret; Enter (or the ↓
-  button) goes to the next, Shift+Enter (or ↑) the one before, going round,
-  scrolling it into sight.
+- **Ctrl+F** on the Script tab opens a panel over the top right of the page,
+  which moves nothing: what's typed in it is found in the draft's script,
+  capitals or not, each place marked on the page and the one looked at more
+  strongly, with **2 of 7** (or **Not found**) in the box. It starts from the
+  caret; Enter (or the ↓ button) goes to the next, Shift+Enter (or ↑) the one
+  before, going round, scrolling it into sight and never leaving it under the
+  panel.
 - Opened with some of one line selected, it looks for that.
 - Esc (or ×) closes it and selects the place looked at, ready to type over.
 
@@ -415,14 +442,15 @@ marks the app's own choice.
 ### Drafts
 - A script has one draft or more, each a whole script with its own title
   page and its own comments. A new project has one, **Draft 1**.
-- The toolbar shows the draft you're on, **‹ Draft 2 ▾ ›**: ‹ and › go to
-  the draft before and after it; the name opens a menu of every draft
-  (with the day each was made), then three groups: what makes drafts,
-  **New draft** and **Import new draft…** (see Importing a script,
+- The toolbar shows the draft you're on, **‹ Draft 2 ▾ ›**: ‹ and › go to the
+  draft before and after it; the name opens a menu of every draft (with the
+  day each was made; many scroll by themselves, opening at the one you're on,
+  with the rest of the menu always under them), then three groups: what makes
+  drafts, **New draft** and **Import new draft…** (see Importing a script,
   Importing a draft); what sends the one you're on out, **Print…** and
-  **Export…** (see Print and export); and the rest, **Compare drafts…**
-  (see Comparing drafts), **Title page…** (see Title page), **Rename
-  draft…**, **Lock draft** and **Delete draft…**.
+  **Export…** (see Print and export); and the rest, **Compare drafts…** (see
+  Comparing drafts), **Title page…** (see Title page), **Rename draft…**,
+  **Lock draft** and **Delete draft…**.
 - **New draft** copies the draft you're on, its title page, its notes and
   its comments still open (copies of them: dealing with one in the new
   draft leaves the old draft's as it was). It goes at the end, named **Draft 3**
@@ -432,17 +460,19 @@ marks the app's own choice.
   newer one is made, and an older one changed stays that draft. You can go
   back and forth between them freely.
 - **Lock draft** sets a draft in stone until it's unlocked (the same menu
-  item, ticked while it's locked, and a padlock by its name, and by its name
-  in the list of drafts): its script, title page and notes can't be changed
-  (importing while you're on it makes a new draft, as always), but it can
-  still be read, selected, copied, printed, exported and commented on
-  (comments can be replied to, resolved and deleted as usual). Trying to
-  type in it says it's locked. Locking and unlocking is a change that Ctrl+Z
-  on the Script tab takes back; it's saved with the project.
+  item, ticked while it's locked, a padlock by its name, and by its name in
+  the list of drafts; its pages are a little duller, with a padlock in the
+  margin that stays in view, and the toolbar's elements only say which one the
+  caret is in): its script, title page and notes can't be changed (importing
+  while you're on it makes a new draft, as always), but it can still be read,
+  selected, copied, printed, exported and commented on (comments can be
+  replied to, resolved and deleted as usual). Trying to type in it says it's
+  locked. Locking and unlocking is a change that Ctrl+Z on the Script tab
+  takes back; it's saved with the project.
 - **Rename draft…** names it as you like ("Producer's pass"); Ctrl+Z on
   the Script tab takes a rename back. **Delete draft…** asks first ("Delete
-  “Draft 2” and its 2 notes and 3 comments? This can't be undone."), then
-  you're on the one before it. The last draft can't be deleted.
+  “Draft 2”? Its 2 notes and 3 comments go with it. This can't be undone."),
+  then you're on the one before it. The last draft can't be deleted.
 - Which draft you're on is saved with the project, and it opens on it.
   Printing, exporting, the title page and the page count are the draft
   you're on; the start screen says how many drafts a project has.
@@ -470,44 +500,54 @@ marks the app's own choice.
     shows offline), shrunk to 1600 pixels on its longest side if it's
     bigger.
   - **Spotify**: a song, album, playlist, artist, episode or show, from its
-    link (Share → Copy link in Spotify). The button puts it in at once, a
-    box to paste its link in, with its × to take it out again (as does Esc
-    in it); pasted, the link is the player straight away (typed, Enter or
-    Add). Until it has a link it's nothing: posted like that, it's left out.
-    A Spotify link pasted into the text comes in as a song too. It shows as
-    Spotify's player.
-  As many as you like, in any order, with words between. × (as the pointer's
-  over one) takes it out; so does Backspace at the start of the text after
-  it (or Delete at the end of the text before it), which picks it out the
-  first time and takes it out the second. ↑ and ↓ go from the text above
-  one to the text below it.
-- Each comment is a card in the margin right of the page (with the notes,
-  which come first: see Notes), level with the text it's on, which is marked
-  in yellow; the card picked out (a click on it, or the caret in its text)
-  is marked more strongly, and the cards around it move up and down out of
-  its way. Cards show who wrote them, when, the comment and its replies.
-- Script in a comment reads as it would on the page. Its copy button, or
-  some of it selected and Ctrl+C, copies it, and Ctrl+V in the script puts
-  the lines in with their elements: that's how a change suggested in a
-  comment gets into the script, as much or as little of it as you want.
-  Nothing in a comment changes the script by itself, and there's nothing
-  to accept or reject. A picture opens bigger with a click (Esc or another
-  click closes it); a song plays in its player.
+    link (Share → Copy link in Spotify). The button puts it in at once, a box
+    to paste its link in, with its × to take it out again (as does Esc in it);
+    pasted, the link is the player straight away (typed, Enter or **Add**,
+    which shows once something is). Until it has a link it's nothing: posted
+    like that, it's left out. A Spotify link pasted into the text comes in as
+    a song too. It shows as Spotify's player.
+  As many as you like, in any order, with words between. The × at its corner
+  takes it out; so does Backspace at the start of the text after it (or Delete
+  at the end of the text before it), which picks it out the first time and
+  takes it out the second. ↑ and ↓ go from the text above one to the text
+  below it.
+- Each comment is a card in the margin right of the page, with the notes,
+  level with the text it's on, which is marked in yellow. The one picked out
+  (a click on it, or the caret in its text) or being written is always level
+  with its text, which is marked more strongly; the cards around it, notes
+  too, move up and down out of its way. Cards show who wrote them, when, the
+  comment and its replies.
+- A click picks out one card at a time, note or comment (a comment on a note
+  is picked out with its note). Pointing at a card marks what it's on as
+  strongly as picking it out does. A card picked out or started is scrolled to
+  if it isn't all in sight, and what's being written stays in sight as it
+  grows, down to its buttons.
+- Script in a comment reads as it would on the page. Its copy button, or some
+  of it selected and Ctrl+C, copies it, and Ctrl+V in the script puts the
+  lines in with their elements: that's how a change suggested in a comment
+  gets into the script, as much or as little of it as you want. Nothing in a
+  comment changes the script by itself, and there's nothing to accept or
+  reject. A picture opens bigger with a click (Esc, its Close button or
+  another click closes it); a song plays in its player.
 - The draft's comments go with its text as you write: text typed inside
   the part commented on is in it, text typed just before or after isn't.
   If all of it is deleted, the card says so ("The text it was on is gone:
   “...”") and stays until it's dealt with.
 - On the card picked out: **Reply** (Ctrl+Enter posts it; a reply can have
-  script, pictures and songs too). ⋯ on a card edits it, **Resolve**s it
-  (**Reopen**s it once resolved) or deletes it; replies can be edited and
-  deleted from their own ⋯. Each of these is a change to the draft that
-  Ctrl+Z on the Script tab takes back.
+  script, pictures and songs too). One half written is there again when its
+  card's picked out again, until the page is closed. ⋯ on a card edits it,
+  **Resolve**s it (**Reopen**s it once resolved) or deletes it; it shows on
+  the card picked out, as the pointer or the keyboard comes to a card, and
+  always on a resolved one (and with no pointer that can hover, on every
+  card); replies can be edited and deleted from their own ⋯. After an edit,
+  the keyboard is back on the ⋯ it began from. Each of these is a change to
+  the draft that Ctrl+Z on the Script tab takes back.
 - Resolved comments are hidden to begin with. Comments → **Show resolved**
-  shows them in green: a green bar down the card's side, a green tint and
-  a ✓ Resolved badge, and the text they're on marked in green. Comments →
-  **Show comments** hides the margin and the marks altogether, giving the
-  page its room. Show comments is on to begin with and Show resolved off;
-  both are remembered in this browser.
+  shows them in green: a green bar down the card's side, a green tint and a ✓
+  Resolved badge, and the text they're on marked in green, more strongly when
+  picked out. Comments → **Show comments** hides the margin and the marks
+  altogether, giving the page its room. Show comments is on to begin with and
+  Show resolved off; both are remembered in this browser.
 - The Comments button counts the draft's open comments.
 - Everyone is **Guest**, and nobody is asked for a name: each browser is a
   guest of its own, so the project knows which guest wrote what, ready for
@@ -526,13 +566,14 @@ marks the app's own choice.
   Cancel leaves it unwritten. An empty line can't have a note. What you're
   writing just says **Note** until you start; a note's card has no title,
   only the note's mark and its ⋯.
-- Notes are cards in the margin right of the page, with the comments:
-  the notes are put level with what they're on first, and the comments go
-  where they leave room. Each has a dotted line from just right of the
-  text, level with what it's on, to its card; the note picked out (a click
-  on it, or the caret in what it's on) has a stronger line, and its text is
-  marked. Text a note is on is marked in violet; a note on a whole element
-  is marked only while it's picked out.
+- Notes are violet cards in the margin right of the page, with the comments.
+  The card picked out or being written, of either kind, is put level with what
+  it's on first, then the notes, and the comments go where those leave room.
+  Each has a dotted line from just right of the text, level with what it's on,
+  to its card; the note picked out (a click on it, or the caret in what it's
+  on) or pointed at has a stronger line, and its text is marked more strongly.
+  Text a note is on is marked in violet; a note on a whole element is marked
+  only while it's picked out or pointed at.
 - A note on a whole element stays on all of it as it's written; one on
   some text goes with it as a comment does, and says so if it's gone.
 - ⋯ on a note edits it, **Comment**s on it, or deletes it. A comment on a
@@ -569,8 +610,8 @@ marks the app's own choice.
 
 ### Comparing drafts
 - **Compare drafts…** in the drafts menu shows two drafts side by side,
-  over the whole window: the draft you're on and the one before it, and a
-  picker for each side (Older, Newer) to compare any two.
+  over the whole window: the draft you're on and the one before it, with a
+  picker over each side (Older, Newer) to compare any two.
 - Screenplays are rewritten a scene at a time, so it compares scene by
   scene, not word by word: each scene of the newer draft is shown beside
   the same scene in the older one, found by its heading and what's in it,
@@ -583,8 +624,8 @@ marks the app's own choice.
   in the newer draft's margin as revision pages mark them. Nothing is
   marked word by word.
 - Runs of scenes that are the same fold into a bar ("Scenes 4–9: the same
-  in both"); a click unfolds them. ↑ Previous and ↓ Next go from one change
-  to the next.
+  in both"); a click unfolds them. **Previous** and **Next** go from one
+  change to the next.
 - Each side reads as the script does, in its format. A scene's copy button,
   or lines selected on one side and Ctrl+C, copies them, and Ctrl+V in the
   script puts them in with their elements. Esc (or ×) goes back to the
@@ -616,19 +657,27 @@ marks the app's own choice.
   with where you'd scrolled and zoomed. Closing the tab doesn't lose work,
   so it doesn't ask (unless the last change was under a second ago, or the
   browser couldn't keep it; see below).
-- On start: **New project**, **Open project…**, and below them **Your
-  projects**: every project kept in this browser in one list, each shown by
-  its title with what it holds and its file's name underneath (**17 cards ·
-  34 pages · Heist.scenery**: only the parts with something in them, or
-  **Empty**; **No file yet** if it has no file; **In this browser** where
-  the browser can't write files), and when it was last changed. Only the
-  file's name: a web page isn't told which folder a file is in, so a full
-  path can't be shown here or in the top bar. The last one opened is at the
-  top, picked out and labelled **Last opened**; the rest follow, most
-  recently changed first. (If that project has since been removed, none is
-  picked out.) Click one to open it. An **×** takes a project off the list.
-  That asks first: a project with a file only leaves the list (the file
-  stays where it is); one without is gone for good.
+- On start: **New project** and **Open project…** in a painted scene, and
+  below it **Your projects**: every project kept in this browser, each a small
+  picture of it over its title, what it holds and its file's name (**17 cards
+  · 34 pages · Heist.scenery**: only the parts with something in them, or
+  **Empty**; **No file yet** if it has no file; **In this browser** where the
+  browser can't write files), and when it was last changed. Only the file's
+  name: a web page isn't told which folder a file is in, so a full path can't
+  be shown here or in the top bar. The last one opened comes first, labelled
+  **Last opened**; the rest follow, most recently changed first. (If that
+  project has since been removed, none is labelled.) Click one to open it. The
+  button in its corner takes a project off the list (**×** for one with a
+  file, a bin for one that's only in this browser); it shows when you point at
+  the project or reach it with the keyboard, and always on a touch screen.
+  That asks first: a project with a file only leaves the list (the file stays
+  where it is); one without is gone for good.
+- A project's picture is drawn from the project: its first cards in the
+  timeline's order and colours, a new row from each divider (the scratch
+  area's cards if the timeline has none), and the first lines of the script,
+  from the draft it was left on. An empty project is a blank page. With no
+  projects yet, the scene fills the window, the app's name standing in it and
+  the two buttons under that.
 - The website and the page opened from disk are different addresses to the
   browser, so each has its own list of projects.
 - **New project** starts "Untitled" (or "Untitled 2"...) straight away, with
@@ -665,8 +714,8 @@ marks the app's own choice.
   has stopped), it stays on the project until it's saved what it can, since
   leaving may first ask about changes that would be lost.
 - The project's title stands out in the top bar: bigger and bolder than the
-  buttons beside it, in the cards' lettering, set apart from them by a
-  thin rule. Click it to rename the project (undoable).
+  buttons beside it, and set apart from them by a thin rule. Click it to
+  rename the project (undoable); its box grows with what's typed in it.
 - Opening a project from the list opens the copy kept in the browser. For a
   project with a file, Chrome asks once for permission to edit the file (Auto
   save can't ask by itself); clicking the project in the list is what asks,
@@ -705,7 +754,8 @@ Firefox and Safari (and Brave, which turns it off) can't write into a file
 on disk. Projects are kept in the browser all the same and everything above
 works, except what needs a file:
 
-- The start screen says so in one line under the buttons.
+- The start screen says so in one line: beside **Your projects**, or under the
+  buttons when there are none yet.
 - The top bar shows **In this browser** where the file name would be.
   **Auto save** is shown off and greyed out ("Not available in this
   browser").
@@ -723,13 +773,42 @@ works, except what needs a file:
 
 ### Night and day
 - **Dark** (to begin with) or **Light**, switched by the sun-and-moon switch
-  at the right of the top bar, beside **?**, and in the start screen's top
-  right corner: a knob over the sun for day, over the moon for night.
-  Remembered in this browser; other open tabs switch too. Only colours
-  change: cards keep their size and place in both.
+  at the right of the top bar, and in the start screen's top right corner: a
+  knob over the sun for day, over the moon for night. On the start screen the
+  scenery changes with it: the sun goes down behind the hills and the moon
+  comes up, or the other way round. Remembered in this browser; other open
+  tabs switch too. Only colours change: cards keep their size and place in
+  both.
 - Someone who had the old Sketch theme (since taken out) gets Light, which
   is white like it was.
 - The beat sheet and the script print the same either way.
+- In one of Windows' contrast themes the app is in that theme's few colours
+  instead: what's on or chosen is in its highlight colour, and a card's own
+  colour is a strip along its top.
+
+### Tooltips, menus, dialogs and movement
+- Resting the pointer on a button says what it does, with its keys if it has
+  any: after about half a second, then at once along a row of them. On
+  anything else that has something to say (a card whose text is cut off), a
+  second. Never where it would only repeat what can already be read there.
+- A menu opened with the keyboard (Enter or ↓ on its button) has the
+  keyboard: ↑ ↓ go through it, Esc puts it back on the menu's button, Tab
+  closes it and goes on. Opened with a click, it leaves the keyboard where it
+  was: in the script, say.
+- A dialog closes with Esc, its × or a press outside it. While one is open
+  the keyboard is the dialog's: Tab goes round what's in it, and nothing
+  typed reaches what's behind it. Once it's closed, the keyboard (and the
+  caret in the script) is back where it was.
+- What can't simply be put back is asked about first, in a dialog that names
+  what would go: deleting a draft, or a note that has comments; taking a
+  project off the start screen; leaving while the latest changes couldn't be
+  kept. The button says what it does ("Delete draft"). It opens with the
+  keyboard on **Cancel**, so an Enter pressed in passing loses nothing.
+- What moves, moves briefly, to show what changed: a menu or dialog opening,
+  the cards beside the script making room for the one picked out. The one
+  thing that moves by itself is the scenery on the start screen, which slides
+  into place once as the page opens, in under a second. With "reduce motion"
+  set on the computer, nothing does.
 
 ### Print and export
 Ctrl+P, and printing from the browser's own menu, print what the tab

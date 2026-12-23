@@ -1,98 +1,167 @@
 /* Dark: the default theme, and the full list of what a theme sets. Every
-   theme block sets all of these; styles.css uses nothing else for colour. */
+   theme block sets all of these; the stylesheets (src/styles/) use nothing
+   else for colour. */
 :root {
   color-scheme: dark;
 
-  /* Surfaces */
-  --bg: #121418;            /* page and scratch area */
-  --panel: #171a1f;         /* top bar and timeline */
-  --raised: #1d2026;        /* menus and dialogs */
-  --raised-line: #333944;
-  --raised-hover: #2a303a;
-  --hover: #20242b;         /* behind a button under the pointer */
-  --hover-strong: #262b33;
+  /* Surfaces, from the back to the front */
+  --chrome: #0d0f15;         /* behind everything: the top bar, the tabs, the gaps between sheets */
+  --bg: #11141a;             /* behind the script's pages */
+  --board: #161820;          /* the scratch area */
+  --panel: #1c1f28;          /* a sheet: a side's toolbar, the timeline */
+  --raised: #252934;         /* menus and dialogs */
+  --raised-line: #3a3f4d;
+  --raised-hover: rgb(176 196 255 / 0.1);
+  --field: #171a22;          /* a box to type in */
+
+  /* Behind a button under the pointer, and one pressed or open. See-through, so they work on any surface. */
+  --hover: rgb(176 196 255 / 0.07);
+  --hover-strong: rgb(176 196 255 / 0.13);
+  --knob: #59617a;           /* what slides along the theme switch, whose track is one */
 
   /* Lines and outlines */
-  --line: #262a31;
-  --line-strong: #3a404b;   /* button outlines, the Auto save switch when off */
-  --line-hover: #3d4450;
-  --line-stronger: #4a515c;
+  --line: #2a2e39;
+  --line-strong: #3f4553;    /* the outline of a button or a box */
+  --line-hover: #525969;
+  --line-stronger: #70768a;  /* the outline of a box to type in or tick */
 
   /* Text */
-  --text: #e3e5e8;
-  --text-2: #c3c8cf;
-  --muted: #8c94a0;
-  --placeholder: #6b7380;
+  --text: #ebedf2;
+  --text-2: #caced8;
+  --muted: #9ea3b1;
+  --placeholder: #838797;
 
-  --accent: #7aa2f7;
-  --accent-hover: #8fb2f9;
-  --on-accent: #0e1014;     /* text on an accent background */
+  /* What's chosen, on or about to happen; and what deletes */
+  --accent: #81a6fe;
+  --accent-hover: #99b7fe;
+  --on-accent: #0b1228;      /* text on it */
+  --accent-soft: #273760;    /* behind what's chosen or on */
+  --accent-soft-hover: #2e4275;
+  --accent-text: #b3cafe;    /* text on accent-soft */
+  --accent-ring: rgb(129 166 254 / 0.28); /* round the box being typed in */
+  --danger: #f38080;
+  --danger-soft: rgb(243 128 128 / 0.14);
 
-  /* Messages under the top bar */
-  --warn-fg: #f0d9a0;
-  --warn-bg: #3a3220;
-  --error-fg: #f3c1c5;
-  --error-bg: #3d2226;
-  --info-bg: #222a38;
+  /* Messages: what's stopping saving, and passing notices */
+  --warn-fg: #f2d8a2;
+  --warn-bg: #3d3118;
+  --warn-line: #5f4d26;
+  --error-fg: #fac5c4;
+  --error-bg: #482126;
+  --error-line: #6f343a;
+  --info-bg: #252934;
 
-  /* The scratch area's grid, drawn at the grid's spacing (Scratch.tsx sets its size and position). */
-  --grid: #2a2f37;
-  --grid-image: radial-gradient(circle, var(--grid) 1px, transparent 1.3px);
+  /* Tooltips, and scroll bars */
+  --tip-bg: #e9ecf5;
+  --tip-text: #171b28;
+  --tip-key: rgb(23 27 40 / 0.1);
+  --scroll: rgb(158 168 200 / 0.28);
 
-  /* Cards. --c is the card's own colour, when it has one. */
-  --card: #23272e;
-  --card-line: #31363f;
-  --card-tint: 9%;          /* how much of the card's colour shows in its background */
+  /* Shadows */
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-sheet: 0 0 0 1px rgb(176 196 255 / 0.05), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 3px 8px -2px rgb(0 0 0 / 0.35);
+  --shadow-card-hover: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -4px rgb(0 0 0 / 0.55);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.35), 0 14px 34px -6px rgb(0 0 0 / 0.6); /* a card being edited, a comment picked out */
+  --shadow-drag: 0 4px 10px rgb(0 0 0 / 0.35), 0 22px 44px -8px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 40px -8px rgb(0 0 0 / 0.65); /* menus */
+  --shadow-modal: 0 8px 24px rgb(0 0 0 / 0.35), 0 32px 80px -12px rgb(0 0 0 / 0.75);
+  --backdrop: rgb(5 7 12 / 0.62); /* over the app, behind a dialog */
+
+  /* Lettering */
+  --font-ui: "Hanken Grotesk", system-ui, "Segoe UI", sans-serif;
+  --font-script: "Courier Prime", "Courier New", Courier, monospace; /* the script is in Courier, as a screenplay is, in every theme */
+
+  /* Index cards. Each colour, for its swatch and what's drawn in it, and the stock a card of that colour is on:
+     deep enough by night, and pale enough by day, for what's written on it to stand out. A plain card's is
+     one more colour, a grey. */
+  --plain: #798092;
+  --red: #ec6f6f;
+  --orange: #ef9256;
+  --yellow: #ecc250;
+  --green: #69c78b;
+  --teal: #53c0cc;
+  --blue: #6ca7f5;
+  --purple: #b88fe6;
+  --pink: #ed85b9;
+  --plain-card: #303542;
+  --red-card: #642b2d;
+  --orange-card: #6a3a22;
+  --yellow-card: #5f4916;
+  --green-card: #295239;
+  --teal-card: #1f5058;
+  --blue-card: #2c456d;
+  --purple-card: #4d3a68;
+  --pink-card: #66334c;
+  --swatch-edge: transparent;
+  --grid: #2b303c;           /* the dots of the scratch area */
+
+  /* What's written on a card, there or in the margin; and a card in the margin */
   --card-text: var(--text);
   --card-muted: var(--muted);
-  --swatch-edge: transparent;
+  --card: #282c37;
+  --card-line: #3a3f4c;
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
-  --shadow-lift: 0 8px 24px rgb(0 0 0 / 0.5);     /* a card being edited */
-  --shadow-drag: 0 14px 30px rgb(0 0 0 / 0.55);
-  --shadow-pop: 0 12px 30px rgb(0 0 0 / 0.5);     /* menus */
-  --shadow-modal: 0 24px 60px rgb(0 0 0 / 0.6);
-  --backdrop: rgb(0 0 0 / 0.55);
+  /* The script's page */
+  --page: #20232d;
+  --page-text: #e6e8ee;
+  --page-quiet: #8f94a4;     /* on a page, but not typed there: its number, (MORE), what an empty line is */
+  --page-corner: #434959;    /* where the text of an empty script will go */
+  --paper-shadow: 0 0 0 1px #323744, 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -8px rgb(0 0 0 / 0.6); /* a page's edge, and its shadow on the desk: close, as a sheet of paper's is */
 
-  /* The script's page: what's written on it is in Courier, as a screenplay is, in every theme. */
-  --page: #1c1f25;
-  --page-text: #e3e5e8;
-  --page-muted: #6b7380;    /* the empty line's element, page numbers */
-  --page-line: #3a404b;     /* where a new page starts */
-  --page-shadow: 0 0 0 1px #2a2f37, 0 2px 8px rgb(0 0 0 / 0.35);
+  /* Comments, in yellow, and resolved ones in green. A mark is what's behind the text they're on: see-through,
+     but solid for the one picked out, so what's under it doesn't show. */
+  --comment: #d9ae55;        /* round the comment picked out */
+  --mark: rgb(232 190 98 / 0.22);
+  --mark-active: #6b5d41;
+  --resolved: #5ec386;
+  --resolved-text: #8bdda8;
+  --resolved-tint: rgb(94 195 134 / 0.1);
+  --resolved-line: rgb(94 195 134 / 0.42);
+  --resolved-chip: rgb(94 195 134 / 0.18);
+  --mark-resolved: rgb(94 195 134 / 0.28);
+  --mark-resolved-active: #38604f;
 
-  /* Comments: the text they're on marked; resolved ones in green. */
-  --mark: rgb(226 192 122 / 0.2);
-  --mark-active: rgb(226 192 122 / 0.42);
-  --mark-resolved: rgb(140 194 122 / 0.28);
-  --resolved: #8cc27a;
-  --resolved-tint: rgb(140 194 122 / 0.08);
-  --resolved-line: rgb(140 194 122 / 0.45);
-  --resolved-text: #a5d68f;
-  --resolved-chip: rgb(140 194 122 / 0.16);
-  /* Notes: the writer's own, in violet; the text they're on, and the dotted line to them. */
-  --note: #a58ee6;
-  --note-text: #b8a6ee;
-  --note-line: rgb(165 142 230 / 0.6);
-  --mark-note: rgb(165 142 230 / 0.16);
-  --mark-note-active: rgb(165 142 230 / 0.34);
-  /* Text found (Ctrl+F): every place, and the one being looked at. */
+  /* Notes: the writer's own, in violet, with a dotted line to what they're on */
+  --note: #ab92f0;
+  --note-text: #c2b1f8;
+  --note-soft: #2c2840;      /* a note's own card */
+  --note-soft-line: #473f68;
+  --note-line: #7769a8;
+  --mark-note: rgb(171 146 240 / 0.18);
+  --mark-note-active: #4f496e;
+
+  /* In a note or comment: the line down its answers, a few lines of script, a picture, and a picture looked at bigger */
+  --thread: #414654;
+  --slip-edge: #3d4351;
+  --picture-edge: rgb(255 255 255 / 0.1); /* so one as dark (or as white) as its card still has an edge */
+  --viewer: rgb(6 8 13 / 0.88); /* behind it, and what's drawn on that */
+  --on-viewer: #e6e8ee;
+
+  /* Text found (Ctrl+F): every place, and the one being looked at */
   --mark-find: rgb(255 160 70 / 0.26);
   --mark-find-current: rgb(255 150 50 / 0.62);
-  /* Comparing drafts: lines rewritten or new in the newer draft, and what they were in the older. */
-  --ins-bg: rgb(140 194 122 / 0.16);
-  --del-bg: rgb(224 108 117 / 0.14);
 
-  --font-ui: system-ui, "Segoe UI", sans-serif;
-  --font-script: "Courier Prime", "Courier New", Courier, monospace;
+  /* Comparing drafts: lines rewritten or new in the newer draft, and what they were in the older */
+  --ins-bg: rgb(94 195 134 / 0.17);
+  --del-bg: rgb(236 111 111 / 0.16);
 
-  /* Card colours, muted for a dark board. */
-  --red: #e06c75;
-  --orange: #e5945a;
-  --yellow: #e2c07a;
-  --green: #8cc27a;
-  --teal: #56b6c2;
-  --blue: #6fa3ef;
-  --purple: #b48ead;
-  --pink: #e48bb5;
+  /* The start screen's scenery, painted flats one behind another: a clear night. */
+  --sky-top: #0c1230;
+  --sky-mid: #1f2b60;
+  --sky-low: #3a4c9c;
+  --sun: #f6ecd6;            /* the moon */
+  --sun-glow: rgb(190 205 255 / 0.13);
+  --hill-1: #33448c;         /* furthest */
+  --hill-2: #25326c;
+  --hill-3: #19234f;
+  --hill-4: #0f1636;         /* nearest */
+  --hill-shade: rgb(3 6 20 / 0.34); /* each flat's on the one behind it */
+  --edge-light: #f6ecd6;     /* what light there is on their cut edges */
+  --house: #3f51a0;
+  --window: #ffd27a;         /* a lamp lit in it */
+  --on-sky: #f4f6ff;         /* text over the sky */
+  --on-sky-2: #c4cdf0;
+  --on-hill: #f4f6ff;        /* text over the nearest hill */
+  --sky-button: rgb(200 212 255 / 0.14); /* a button on the sky */
 }

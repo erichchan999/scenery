@@ -1,5 +1,6 @@
-// The file parts of the top bar (menu, title, file name, Auto save) and the banner
-// under it for anything that stops saving.
+// The file parts of the top bar (menu, title, file name, Auto save), the banner
+// under it for anything that stops saving, and the notice that comes up at the
+// foot of the window for anything else worth saying.
 
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { board, renameBoard } from "../store";
@@ -26,6 +27,7 @@ import {
 } from "../files";
 import { titleEditing } from "../dialogs";
 import { composing } from "../dom";
+import { CloseIcon, DownloadIcon, InfoIcon, NewIcon, OpenIcon, RevertIcon, SaveAsIcon, SaveIcon, WarningIcon } from "./icons";
 import { Menu, MenuAction, MenuHeading } from "./Menu";
 
 /** Save As, where the browser writes into files; elsewhere, the way to get a file out. */
@@ -35,27 +37,31 @@ export function FileMenu() {
   return (
     <Menu
       class="file-menu"
+      label="File"
       button={(opener) => (
-        <button type="button" class="file-menu-button" {...opener}>
+        <button type="button" class="bar-btn file-menu-button" {...opener}>
           File
         </button>
       )}
     >
       <MenuHeading>Project</MenuHeading>
-      <MenuAction label="New project" run={newBoard} />
-      <MenuAction label="Open project…" keys="Ctrl+O" run={openBoard} />
+      <MenuAction icon={<NewIcon />} label="New project" run={newBoard} />
+      <MenuAction icon={<OpenIcon />} label="Open project…" keys="Ctrl+O" run={openBoard} />
       {downloadsOnly ? (
-        <MenuAction label="Download a copy" keys="Ctrl+S" run={saveNow} />
+        <MenuAction icon={<DownloadIcon />} label="Download a copy" keys="Ctrl+S" run={saveNow} />
       ) : (
         <>
-          <MenuAction label="Save" keys="Ctrl+S" run={saveNow} />
-          <MenuAction label="Save As…" keys="Ctrl+Shift+S" run={saveAs} />
-          <MenuAction label="Revert to saved" run={loadFileVersion} disabled={!fileName.value || !changedSinceSave.value} />
+          <MenuAction icon={<SaveIcon />} label="Save" keys="Ctrl+S" run={saveNow} />
+          <MenuAction icon={<SaveAsIcon />} label="Save As…" keys="Ctrl+Shift+S" run={saveAs} />
+          <MenuAction icon={<RevertIcon />} label="Revert to saved" run={loadFileVersion} disabled={!fileName.value || !changedSinceSave.value} />
         </>
       )}
     </Menu>
   );
 }
+
+/** How many letters wide the title's box is, where a browser can't fit it to what's typed itself. */
+const titleSize = (title: string) => Math.max(title.length, 8);
 
 /** The board's title; click to rename. */
 export function BoardTitle() {
@@ -96,7 +102,8 @@ export function BoardTitle() {
       class="board-title-input"
       aria-label="Project title"
       defaultValue={title}
-      size={Math.max(title.length, 8)}
+      size={titleSize(title)}
+      onInput={(e) => (e.currentTarget.size = titleSize(e.currentTarget.value))}
       onKeyDown={(e) => {
         if (composing(e)) return;
         if (e.key === "Enter") finish(true);
@@ -159,6 +166,7 @@ export function AutoSaveToggle() {
       type="button"
       role="switch"
       class="autosave"
+      aria-label="Auto save"
       aria-checked={on}
       aria-disabled={available ? undefined : "true"}
       title={tip}
@@ -169,7 +177,7 @@ export function AutoSaveToggle() {
         if (e.detail > 0) e.currentTarget.blur();
       }}
     >
-      Auto save
+      <span class="autosave-label">Auto save</span>
       <span class="switch" aria-hidden="true">
         <span class="knob" />
       </span>
@@ -181,7 +189,7 @@ export function AutoSaveToggle() {
 export function FileBanner() {
   const p = problem.value;
   const btn = (label: string, run: () => unknown) => (
-    <button type="button" onClick={() => void run()}>
+    <button type="button" class="btn small" onClick={() => void run()}>
       {label}
     </button>
   );
@@ -200,6 +208,7 @@ export function FileBanner() {
     <>
       {p && (
         <div class={`banner ${p.kind === "conflict" ? "warn" : "error"}`} role="alert" data-place={p.place}>
+          <WarningIcon size={18} />
           <span class="banner-text">
             {p.message} {after}
           </span>
@@ -225,9 +234,10 @@ export function FileBanner() {
       )}
       {notice.value && (
         <div class="banner info" role="status">
+          <InfoIcon size={18} />
           <span class="banner-text">{notice.value}</span>
-          <button type="button" aria-label="Dismiss" onClick={() => (notice.value = null)}>
-            ×
+          <button type="button" class="icon-btn small" aria-label="Dismiss" title="Dismiss" onClick={() => (notice.value = null)}>
+            <CloseIcon />
           </button>
         </div>
       )}

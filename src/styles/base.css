@@ -1,0 +1,181 @@
+/* What everything else is built on: sizes, motion, and the plain controls
+   (buttons, boxes to type in, key caps). Colours, shadows and fonts come from
+   the theme (src/themes/): every colour in these files is one of its
+   variables. Card sizes (--tl-w, --tl-h, --sc-w, --sc-h) and the timeline's
+   gap (--tl-gap) are set from model.ts at start-up: see main.tsx. */
+
+:root {
+  /* Lettering */
+  --fs-xs: 11.5px;     /* counts, times */
+  --fs-sm: 12.5px;     /* what's said in passing: hints, shortcuts, file names */
+  --fs-md: 13.5px;     /* controls */
+  --fs-base: 14px;     /* reading */
+  --fs-lg: 17px;       /* the project's title, a section's heading */
+  --fs-xl: 20px;       /* a dialog's title */
+
+  /* Corners: the bigger the thing, the rounder; what sits inside something rounder than itself is less round than it. */
+  --r-xs: 4px;         /* a mark or key cap */
+  --r-sm: 6px;         /* a menu's item, a small button inside a bar */
+  --r-md: 8px;         /* buttons, boxes to type in, cards */
+  --r-lg: 12px;        /* menus, sheets, notes and comments */
+  --r-xl: 18px;        /* dialogs */
+  --r-full: 999px;
+
+  /* How tall controls are */
+  --h-sm: 28px;        /* inside a card or a tight bar */
+  --h-md: 32px;        /* bars */
+  --h-lg: 38px;        /* dialogs */
+
+  /* Motion: quick answers to what you do, never on its own. */
+  --quick: 120ms;      /* a colour or shadow changing under the pointer */
+  --smooth: 200ms;     /* something opening, sliding or settling */
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --spring: cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  background: var(--chrome);
+  color: var(--text);
+  font: var(--fs-base)/1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+svg { flex: none; }
+
+/* A button before it's given a look: just its words or icon. */
+button {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background-color var(--quick), color var(--quick), border-color var(--quick), box-shadow var(--quick), opacity var(--quick);
+}
+button:disabled { opacity: 0.4; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* What scrolls, or fills a sheet to its edge, has its ring inside: round it, it would be cut off. */
+:is(.timeline, .script-scroll, .compare-body, .draft-list, .snippet):focus-visible { outline-offset: -2px; }
+
+/* The app's button. "primary": the one thing most likely wanted; "danger":
+   what deletes; "quiet": no outline till it's pointed at; "small": inside a
+   note or a banner. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--h-lg);
+  padding: 0 16px;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-button);
+}
+.btn:hover:not(:disabled) { background: linear-gradient(var(--hover), var(--hover)), var(--raised); border-color: var(--line-hover); }
+.btn:active:not(:disabled) { background: linear-gradient(var(--hover-strong), var(--hover-strong)), var(--raised); box-shadow: none; }
+.btn.primary { color: var(--on-accent); background: var(--accent); border-color: transparent; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: transparent; }
+.btn.primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent-hover) 88%, var(--text)); }
+.btn.danger { color: var(--on-accent); background: var(--danger); border-color: transparent; }
+.btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 90%, var(--text)); border-color: transparent; }
+.btn.danger:active:not(:disabled) { background: color-mix(in srgb, var(--danger) 80%, var(--text)); }
+.btn.quiet { background: transparent; border-color: transparent; box-shadow: none; }
+.btn.quiet:hover:not(:disabled) { background: var(--hover); }
+.btn.quiet:active:not(:disabled) { background: var(--hover-strong); }
+.btn.small { gap: 6px; height: var(--h-sm); padding: 0 11px; font-size: var(--fs-sm); border-radius: var(--r-sm); }
+
+/* A square button of just an icon (its name in title or aria-label). */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-md);
+  height: var(--h-md);
+  padding: 0;
+  color: var(--muted);
+}
+.icon-btn:hover:not(:disabled), .icon-btn[aria-expanded="true"] { color: var(--text); background: var(--hover); }
+.icon-btn:active:not(:disabled), .icon-btn[aria-expanded="true"] { background: var(--hover-strong); }
+.icon-btn.small { width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-sm); }
+
+/* A button in a bar: an icon and a word, plain until it's pointed at, or its menu is open. */
+.bar-btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  height: var(--h-md);
+  padding: 0 10px;
+  font-size: var(--fs-md);
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.bar-btn:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.bar-btn:active:not(:disabled), .bar-btn[aria-expanded="true"] { color: var(--text); background: var(--hover-strong); }
+.bar-btn[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+.bar-btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent-soft-hover); }
+.bar-btn > svg:not(.caret) { color: var(--muted); }
+.bar-btn:hover:not(:disabled) > svg:not(.caret), .bar-btn[aria-pressed="true"] > svg { color: inherit; }
+.caret { margin-left: -2px; color: var(--muted); }
+
+/* A box to type in. */
+.field {
+  width: 100%;
+  min-height: var(--h-lg);
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-stronger);
+  border-radius: var(--r-md);
+  outline: none;
+  transition: border-color var(--quick), box-shadow var(--quick);
+}
+.field:hover:not(:focus, :disabled) { border-color: var(--muted); }
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+::placeholder { color: var(--placeholder); opacity: 1; }
+
+/* A key, as on a keyboard. */
+.key {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 6px;
+  font: 600 var(--fs-xs)/20px var(--font-ui);
+  text-align: center;
+  color: var(--text-2);
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+}
+
+/* Something opening in place: a menu, a dialog, a notice. */
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* Less movement asked for: everything's simply there. (None, not very short
+   ones: those would have every property change a frame late, and what's
+   measured straight after a change would be measured as it was.) */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

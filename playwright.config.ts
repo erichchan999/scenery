@@ -15,6 +15,8 @@ export default defineConfig({
     channel: "chrome",
     headless: true,
     viewport: { width: 1440, height: 900 },
+    // Nothing slides or fades, so nothing's measured on its way.
+    contextOptions: { reducedMotion: "reduce" },
   },
   webServer: {
     command: `npx vite preview --port ${SERVED_PORT} --strictPort`,

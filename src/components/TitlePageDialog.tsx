@@ -119,12 +119,13 @@ export function TitlePageDialog() {
               <span class="title-label">
                 Title <span class="title-hint">The project's name too</span>
               </span>
-              <input ref={first} value={title} onInput={(e) => setTitle(e.currentTarget.value)} onFocus={() => setFocused("title")} onBlur={() => setFocused(null)} />
+              <input ref={first} class="field" value={title} onInput={(e) => setTitle(e.currentTarget.value)} onFocus={() => setFocused("title")} onBlur={() => setFocused(null)} />
             </label>
             <div class="title-form-row">
               <label class="title-field title-credit">
                 <span class="title-label">Credit</span>
                 <input
+                  class="field"
                   {...field("credit")}
                   onBlur={() => {
                     setFocused(null);
@@ -137,17 +138,17 @@ export function TitlePageDialog() {
                 <span class="title-label">
                   Author <span class="title-hint">One name a line</span>
                 </span>
-                <textarea rows={2} {...field("authors")} />
+                <textarea class="field" rows={2} {...field("authors")} />
               </label>
             </div>
             <label class="title-field">
               <span class="title-label">Based on</span>
-              <textarea rows={2} {...field("source")} />
+              <textarea class="field" rows={2} {...field("source")} />
             </label>
             <div class="title-form-row">
               <label class="title-field">
                 <span class="title-label">Contact</span>
-                <textarea rows={4} {...field("contact")} />
+                <textarea class="field" rows={4} {...field("contact")} />
               </label>
               <div class="title-field">
                 <span class="title-label">
@@ -156,7 +157,7 @@ export function TitlePageDialog() {
                     + Today's date
                   </button>
                 </span>
-                <textarea id="title-page-draft" rows={4} ref={draftBox} {...field("draft")} />
+                <textarea id="title-page-draft" class="field" rows={4} ref={draftBox} {...field("draft")} />
               </div>
             </div>
           </div>
@@ -167,10 +168,10 @@ export function TitlePageDialog() {
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" onClick={close}>
+          <button type="button" class="btn" onClick={close}>
             Cancel
           </button>
-          <button type="submit" class="primary">
+          <button type="submit" class="btn primary">
             Save
           </button>
         </div>

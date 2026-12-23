@@ -1,9 +1,17 @@
+import type { JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { exportOpen } from "../dialogs";
-import { EXPORT_FORMATS, FORMATS, exportScript, lastExportFormat } from "../exportScriptFile";
+import { EXPORT_FORMATS, FORMATS, exportScript, lastExportFormat, type ExportFormat } from "../exportScriptFile";
+import { FinalDraftIcon, PlainTextIcon, WordIcon } from "./icons";
 import { Modal } from "./Modal";
 
 const close = () => (exportOpen.value = false);
+
+const ICONS: Record<ExportFormat, JSX.Element> = {
+  fdx: <FinalDraftIcon size={22} />,
+  fountain: <PlainTextIcon size={22} />,
+  docx: <WordIcon size={22} />,
+};
 
 /**
  * The drafts menu → Export…: which kind of file (the title page always goes
@@ -27,16 +35,19 @@ export function ExportDialog() {
                 void exportScript(f);
               }}
             >
-              <span class="export-name">
-                {FORMATS[f].name} <span class="export-ext">{FORMATS[f].extension}</span>
+              <span class="export-icon">{ICONS[f]}</span>
+              <span class="export-what">
+                <span class="export-name">
+                  {FORMATS[f].name} <span class="export-ext">{FORMATS[f].extension}</span>
+                </span>{" "}
+                <span class="export-use">{FORMATS[f].use}</span>
               </span>
-              <span class="export-use">{FORMATS[f].use}</span>
             </button>
           </li>
         ))}
       </ul>
       <div class="modal-actions">
-        <button type="button" onClick={close}>
+        <button type="button" class="btn" onClick={close}>
           Cancel
         </button>
       </div>

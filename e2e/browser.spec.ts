@@ -8,7 +8,7 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { SERVED } from "./fakeFiles";
-import { addSceneAtEnd as addScene } from "./fixtures";
+import { addSceneAtEnd as addScene, answer } from "./fixtures";
 import { serialize } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 
@@ -168,14 +168,13 @@ test("several boards: all in one list on the start screen, the last one opened f
   await expect(boardNames(page)).toHaveText(["Untitled", "Untitled 2"]);
 
   // Removing asks first; saying no keeps it.
-  page.once("dialog", (d) => void d.dismiss());
-  await page.getByRole("button", { name: "Remove Untitled 2 from this browser" }).click();
+  const remove = page.getByRole("button", { name: "Remove Untitled 2 from this browser" });
+  const asks = ["Remove “Untitled 2” from this browser?", "This can't be undone. Download a copy first if you want to keep it."] as const;
+  await remove.click();
+  await answer(page, ...asks, "Cancel");
   await expect(boardNames(page)).toHaveText(["Untitled", "Untitled 2"]);
-  page.once("dialog", (d) => {
-    expect(d.message()).toContain("Remove “Untitled 2” from this browser?");
-    void d.accept();
-  });
-  await page.getByRole("button", { name: "Remove Untitled 2 from this browser" }).click();
+  await remove.click();
+  await answer(page, ...asks, "Remove");
   await expect(boardNames(page)).toHaveText(["Untitled"]);
   expect((await stored(page)).map((s) => s.title)).toEqual(["Untitled"]);
 });

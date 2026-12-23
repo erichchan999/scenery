@@ -77,7 +77,7 @@ base("opened straight from disk, it still works, without the website extras", as
 
 base("the built site has everything Cloudflare Pages needs", () => {
   expect(readdirSync("dist").sort()).toEqual(
-    ["_headers", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "manifest.webmanifest", "sw.js"].sort(),
+    ["_headers", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "licenses.txt", "manifest.webmanifest", "sw.js"].sort(),
   );
   const headers = readFileSync("dist/_headers", "utf8");
   expect(headers).toContain("frame-ancestors 'none'");

@@ -163,7 +163,7 @@ export interface Board {
   deleted: readonly string[];
 }
 
-// The layout sizes below reach styles.css as CSS variables (see main.tsx).
+// The layout sizes below reach the stylesheets as CSS variables (see main.tsx).
 
 /** Size of a card in the scratch area at 100% zoom. */
 export const SCRATCH_CARD = { w: 200, h: 132 };

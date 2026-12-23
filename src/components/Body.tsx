@@ -4,6 +4,7 @@
 // player. See SCOPE.md, "Comments" and "Notes".
 
 import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Block } from "../model";
 import { caretAt, clampSel, type ElementType, type Script, type Sel } from "../script";
@@ -15,9 +16,10 @@ import { notice } from "../files";
 import { pictureOpen } from "../dialogs";
 import { TYPING_PAUSE } from "../store";
 import { keep } from "../dom";
-import { CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
+import { CheckIcon, CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
 import { Marked } from "./Marked";
 import { useEscape } from "./Menu";
+import { useKeyboardIn } from "./Modal";
 
 /**
  * The script in a comment or note that has the keyboard, and the element of
@@ -175,8 +177,8 @@ export function CopyScript({ lines, class: cls, title, label, idle }: { lines: S
   };
   const said = copied ? "Copied" : idle;
   return (
-    <button type="button" class={cls} title={title} aria-label={label} onClick={copy}>
-      <CopyIcon />
+    <button type="button" class={cls} title={copied ? undefined : title} aria-label={label} onClick={copy}>
+      {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
       {said && <span>{said}</span>}
     </button>
   );
@@ -201,11 +203,16 @@ function ScriptView({ lines }: { lines: Script }) {
 
 type Picture = Extract<Block, { type: "image" }>;
 
-/** A picture: bigger, on a click. */
+/** The tallest a picture is shown in a card, in pixels. */
+const PICTURE_TALL = 260;
+
+/** A picture, its own size or as big as the card lets it be: bigger, on a click. */
 function PictureView({ b }: { b: Picture }) {
+  // Its size is said before it's drawn, so the cards below don't move as it is.
+  const scale = Math.min(1, PICTURE_TALL / (b.height || PICTURE_TALL));
   return (
     <button type="button" class="block-picture" title="Look at it bigger" onClick={() => (pictureOpen.value = { src: b.src, alt: b.alt })}>
-      <img src={b.src} alt={b.alt} width={b.width || undefined} height={b.height || undefined} decoding="async" draggable={false} />
+      <img src={b.src} alt={b.alt} width={Math.round(b.width * scale) || undefined} height={Math.round(b.height * scale) || undefined} decoding="async" draggable={false} />
     </button>
   );
 }
@@ -297,7 +304,8 @@ function Remove({ label, run }: { label: string; run: () => void }) {
  * buttons to put in some script, a picture or a song where the caret is
  * (each with text after it, to go on writing). A picture can be pasted or
  * dropped in too; lines copied from a script, pasted, come in as script;
- * a Spotify link, pasted, as its player.
+ * a Spotify link, pasted, as its player. `children` go at the end of the
+ * row of buttons: what posts it.
  */
 export function BodyEditor({
   initial,
@@ -306,6 +314,7 @@ export function BodyEditor({
   label,
   focus,
   startScript,
+  children,
 }: {
   initial: readonly Block[];
   set: (body: Block[]) => void;
@@ -314,6 +323,7 @@ export function BodyEditor({
   focus?: boolean;
   /** What the first script put in starts as (the lines a comment's on); a blank line of action, otherwise. */
   startScript?: () => Script | null;
+  children: ComponentChildren;
 }) {
   const [items, setItems] = useState<Item[]>(() => normalize(initial.map(item)));
   const current = useRef(items);
@@ -567,55 +577,69 @@ export function BodyEditor({
         const pick = armed === x.key ? " armed" : "";
         if (b.type === "script") {
           return (
-            <div key={x.key} class={`body-embed block-script editing${pick}`}>
-              <div class="block-head">
-                <ScriptIcon />
-                <span>Script</span>
-                <Remove label="Take out this script" run={() => remove(x.key)} />
-              </div>
+            <div key={x.key} class={`body-embed${pick}`}>
               <SnippetEditor lines={b.lines} set={(lines) => setBlock(x.key, { type: "script", lines })} focus={x.key === fresh} />
+              <Remove label="Take out this script" run={() => remove(x.key)} />
             </div>
           );
         }
         if (b.type === "spotify" && !b.url) {
           return (
-            <div key={x.key} class={`body-embed block-removable spotify-waiting${pick}`}>
+            <div key={x.key} class={`body-embed spotify-waiting${pick}`}>
               <SpotifyAsk add={(url) => setSong(x.key, url)} close={() => dropSong(x.key)} typed={(text) => typeSong(x.key, text)} />
               <Remove label="Take out this song" run={() => remove(x.key)} />
             </div>
           );
         }
         return (
-          <div key={x.key} class={`body-embed block-removable${pick}`}>
+          <div key={x.key} class={`body-embed${pick}`}>
             {b.type === "image" ? <PictureView b={b} /> : <SpotifyFrame url={b.url} />}
             <Remove label={b.type === "image" ? "Take out this picture" : "Take out this song"} run={() => remove(x.key)} />
           </div>
         );
       })}
-      <div class="block-add" role="group" aria-label="Put in">
-        <button type="button" aria-label="Script" title="Some script, where the caret is: a change you'd make, a scene, lines of dialogue" onMouseDown={keep} onClick={addScript}>
-          <ScriptIcon />
-        </button>
-        <button type="button" aria-label="Image" title="A picture, where the caret is (or paste one, or drop it here)" onMouseDown={keep} onClick={() => files.current?.click()}>
-          <PictureIcon />
-        </button>
-        <button type="button" aria-label="Spotify" title="A song, album or playlist on Spotify, where the caret is" onMouseDown={keep} onClick={addSpotify}>
-          <SpotifyIcon />
-        </button>
-        <input
-          ref={files}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          aria-label="Pictures"
-          onChange={(e) => {
-            const chosen = pictureFiles(e.currentTarget.files);
-            e.currentTarget.value = "";
-            if (chosen.length) void addPictures(chosen);
-          }}
-        />
+      {/* Pressing anything along the foot leaves the keyboard, and the caret, in what's being written. */}
+      <div class="body-foot" onMouseDown={keep}>
+        <div class="block-add" role="group" aria-label="Put in">
+          <button type="button" class="icon-btn small" aria-label="Script" title="Some script, where the caret is: a change you'd make, a scene, lines of dialogue" onClick={addScript}>
+            <ScriptIcon />
+          </button>
+          <button type="button" class="icon-btn small" aria-label="Image" title="A picture, where the caret is (or paste one, or drop it here)" onClick={() => files.current?.click()}>
+            <PictureIcon />
+          </button>
+          <button type="button" class="icon-btn small" aria-label="Spotify" title="A song, album or playlist on Spotify, where the caret is" onClick={addSpotify}>
+            <SpotifyIcon />
+          </button>
+          <input
+            ref={files}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            aria-label="Pictures"
+            onChange={(e) => {
+              const chosen = pictureFiles(e.currentTarget.files);
+              e.currentTarget.value = "";
+              if (chosen.length) void addPictures(chosen);
+            }}
+          />
+        </div>
+        {children}
       </div>
+    </div>
+  );
+}
+
+/** What ends the writing: posting it (`action`, or Ctrl+Enter), once it says something, or not (Cancel, or Esc). */
+export function PostOrCancel({ action, ready, post, cancel }: { action: string; ready: boolean; post: () => void; cancel: () => void }) {
+  return (
+    <div class="comment-actions">
+      <button type="button" class="btn small primary" disabled={!ready} title={`${action} (Ctrl+Enter)`} onClick={post}>
+        {action}
+      </button>
+      <button type="button" class="btn small quiet" onClick={cancel}>
+        Cancel
+      </button>
     </div>
   );
 }
@@ -646,15 +670,9 @@ export function WriteBody({
   };
   return (
     <div class="comment-edit" onKeyDownCapture={postKeys(run, cancel)}>
-      <BodyEditor initial={initial} set={setBody} placeholder={label} label={label} focus startScript={startScript} />
-      <div class="comment-actions">
-        <button type="button" class="primary" disabled={!ready} title="Ctrl+Enter" onClick={run}>
-          {action}
-        </button>
-        <button type="button" onClick={cancel}>
-          Cancel
-        </button>
-      </div>
+      <BodyEditor initial={initial} set={setBody} placeholder={label} label={label} focus startScript={startScript}>
+        <PostOrCancel action={action} ready={ready} post={run} cancel={cancel} />
+      </BodyEditor>
     </div>
   );
 }
@@ -704,9 +722,11 @@ function SpotifyAsk({ add, close, typed }: { add: (url: string) => void; close: 
           }
         }}
       />
-      <button type="button" onClick={() => take(link)}>
-        Add
-      </button>
+      {link && (
+        <button type="button" class="btn small" onClick={() => take(link)}>
+          Add
+        </button>
+      )}
       {bad && <p class="comment-hint">That isn't a link to Spotify: in Spotify, Share → Copy link.</p>}
     </div>
   );
@@ -714,12 +734,19 @@ function SpotifyAsk({ add, close, typed }: { add: (url: string) => void; close: 
 
 /** A picture, as big as the window lets it be: Esc or a click puts it away. */
 export function PictureViewer() {
-  const p = pictureOpen.value;
-  useEscape(p !== null, () => (pictureOpen.value = null));
-  if (!p) return null;
+  const p = pictureOpen.value!;
+  const viewer = useRef<HTMLDivElement>(null);
+  const shut = useRef<HTMLButtonElement>(null);
+  const close = () => (pictureOpen.value = null);
+  useEscape(true, close);
+  useLayoutEffect(() => shut.current!.focus(), []);
+  useKeyboardIn(viewer);
   return (
-    <div class="picture-viewer" role="dialog" aria-modal="true" aria-label={p.alt || "Picture"} onClick={() => (pictureOpen.value = null)}>
+    <div ref={viewer} class="picture-viewer" role="dialog" aria-modal="true" aria-label={p.alt || "Picture"} tabIndex={-1} onClick={close}>
       <img src={p.src} alt={p.alt} />
+      <button ref={shut} type="button" class="icon-btn" aria-label="Close" title="Close (Esc)">
+        <CloseIcon size={20} />
+      </button>
     </div>
   );
 }

@@ -3,85 +3,144 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f3f4f6;
+  --chrome: #e4e7f0;
+  --bg: #eef0f6;
+  --board: #f6f7fb;
   --panel: #ffffff;
   --raised: #ffffff;
-  --raised-line: #d9dce1;
-  --raised-hover: #eef1f5;
-  --hover: #f0f2f5;
-  --hover-strong: #e8ebef;
+  --raised-line: #dadee8;
+  --raised-hover: rgb(20 40 110 / 0.06);
+  --field: #ffffff;
 
-  --line: #e3e5e9;
-  --line-strong: #cdd1d7;
-  --line-hover: #b9bec6;
-  --line-stronger: #a4aab3;
+  --hover: rgb(20 40 110 / 0.06);
+  --hover-strong: rgb(20 40 110 / 0.11);
+  --knob: #ffffff;
 
-  --text: #1f2328;
-  --text-2: #3d434b;
-  --muted: #6b7280;
-  --placeholder: #9aa1ab;
+  --line: #e2e5ed;
+  --line-strong: #c9ceda;
+  --line-hover: #aeb4c4;
+  --line-stronger: #8b91a1;
 
-  --accent: #2f6fde;
-  --accent-hover: #255fc4;
+  --text: #1b202e;
+  --text-2: #3e4353;
+  --muted: #595f6e;
+  --placeholder: #717685;
+
+  --accent: #2c60e2;
+  --accent-hover: #1d4eca;
   --on-accent: #ffffff;
+  --accent-soft: #e4edff;
+  --accent-soft-hover: #d6e3ff;
+  --accent-text: #1c49be;
+  --accent-ring: rgb(44 96 226 / 0.2);
+  --danger: #c51d28;
+  --danger-soft: rgb(197 29 40 / 0.08);
 
-  --warn-fg: #6b4e00;
-  --warn-bg: #fff3d1;
-  --error-fg: #8c1d26;
-  --error-bg: #fde4e6;
-  --info-bg: #e7effd;
+  --warn-fg: #684507;
+  --warn-bg: #fff1cd;
+  --warn-line: #f1d793;
+  --error-fg: #942124;
+  --error-bg: #fee6e6;
+  --error-line: #f6c2c3;
+  --info-bg: #ffffff;
 
-  --grid: #d3d7dd;
-  --grid-image: radial-gradient(circle, var(--grid) 1px, transparent 1.3px);
+  --tip-bg: #1b202e;
+  --tip-text: #ffffff;
+  --tip-key: rgb(255 255 255 / 0.16);
+  --scroll: rgb(70 82 120 / 0.28);
 
-  --card: #ffffff;
-  --card-line: #d9dce1;
-  --card-tint: 10%;
-  --card-text: var(--text);
-  --card-muted: var(--muted);
-  --swatch-edge: rgb(0 0 0 / 0.08);
+  --shadow-button: 0 1px 2px rgb(20 30 70 / 0.06);
+  --shadow-sheet: 0 0 0 1px rgb(20 30 70 / 0.05), 0 1px 3px rgb(20 30 70 / 0.06);
+  --shadow-card: 0 1px 1px rgb(20 30 70 / 0.05), 0 2px 6px -1px rgb(20 30 70 / 0.09);
+  --shadow-card-hover: 0 1px 2px rgb(20 30 70 / 0.06), 0 8px 18px -4px rgb(20 30 70 / 0.2);
+  --shadow-lift: 0 2px 6px rgb(20 30 70 / 0.08), 0 14px 34px -6px rgb(20 30 70 / 0.26);
+  --shadow-drag: 0 4px 10px rgb(20 30 70 / 0.1), 0 22px 44px -8px rgb(20 30 70 / 0.34);
+  --shadow-pop: 0 2px 6px rgb(20 30 70 / 0.07), 0 16px 40px -8px rgb(20 30 70 / 0.22);
+  --shadow-modal: 0 8px 24px rgb(20 30 70 / 0.1), 0 32px 80px -12px rgb(20 30 70 / 0.35);
+  --backdrop: rgb(24 32 64 / 0.38);
 
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.08);
-  --shadow-lift: 0 8px 24px rgb(16 24 40 / 0.16);
-  --shadow-drag: 0 14px 30px rgb(16 24 40 / 0.2);
-  --shadow-pop: 0 12px 30px rgb(16 24 40 / 0.14);
-  --shadow-modal: 0 24px 60px rgb(16 24 40 / 0.22);
-  --backdrop: rgb(16 24 40 / 0.35);
-
-  --page: #ffffff;
-  --page-text: #1f2328;
-  --page-muted: #9aa1ab;
-  --page-line: #cdd1d7;
-  --page-shadow: 0 0 0 1px #dde0e5, 0 2px 8px rgb(16 24 40 / 0.08);
-
-  --mark: rgb(244 196 48 / 0.26);
-  --mark-active: rgb(244 196 48 / 0.55);
-  --mark-resolved: rgb(48 164 108 / 0.26);
-  --resolved: #30a46c;
-  --resolved-tint: rgb(48 164 108 / 0.07);
-  --resolved-line: rgb(48 164 108 / 0.45);
-  --resolved-text: #18794e;
-  --resolved-chip: rgb(48 164 108 / 0.13);
-  --note: #7c5cd6;
-  --note-text: #6446c0;
-  --note-line: rgb(124 92 214 / 0.55);
-  --mark-note: rgb(124 92 214 / 0.14);
-  --mark-note-active: rgb(124 92 214 / 0.24);
-  --mark-find: rgb(255 150 50 / 0.3);
-  --mark-find-current: rgb(255 130 20 / 0.7);
-  --ins-bg: rgb(48 164 108 / 0.13);
-  --del-bg: rgb(229 72 77 / 0.1);
-
-  --font-ui: system-ui, "Segoe UI", sans-serif;
+  --font-ui: "Hanken Grotesk", system-ui, "Segoe UI", sans-serif;
   --font-script: "Courier Prime", "Courier New", Courier, monospace;
 
-  /* Card colours, strong enough to read as a strip on white. */
-  --red: #e5484d;
-  --orange: #f2771c;
-  --yellow: #e4ab12;
-  --green: #30a46c;
-  --teal: #12a594;
-  --blue: #2f80ed;
-  --purple: #8e4ec6;
-  --pink: #d6409f;
+  --plain: #848c9f;
+  --red: #e64246;
+  --orange: #f07813;
+  --yellow: #f0bb00;
+  --green: #22a566;
+  --teal: #0ba3a9;
+  --blue: #317de9;
+  --purple: #9455d3;
+  --pink: #e24ea0;
+  --plain-card: #ffffff;
+  --red-card: #ffdddc;
+  --orange-card: #ffe4ce;
+  --yellow-card: #fff2b6;
+  --green-card: #d4f3db;
+  --teal-card: #ccf0f3;
+  --blue-card: #d6e8ff;
+  --purple-card: #eadefc;
+  --pink-card: #fedbec;
+  --swatch-edge: rgb(0 0 0 / 0.08);
+  --grid: #d3d8e4;
+
+  --card-text: var(--text);
+  --card-muted: var(--muted);
+  --card: #ffffff;
+  --card-line: #d7dbe6;
+
+  --page: #ffffff;
+  --page-text: #1b1e27;
+  --page-quiet: #6b7080;
+  --page-corner: #c9ceda;
+  --paper-shadow: 0 0 0 1px #dadfe9, 0 1px 2px rgb(20 30 70 / 0.06), 0 8px 18px -8px rgb(20 30 70 / 0.2);
+
+  --comment: #b38000;
+  --mark: rgb(244 190 40 / 0.28);
+  --mark-active: #fadb88;
+  --resolved: #269e5f;
+  --resolved-text: #0a693c;
+  --resolved-tint: rgb(38 158 95 / 0.07);
+  --resolved-line: rgb(38 158 95 / 0.42);
+  --resolved-chip: rgb(38 158 95 / 0.14);
+  --mark-resolved: rgb(38 158 95 / 0.24);
+  --mark-resolved-active: #a9d9c0;
+
+  --note: #7d51d2;
+  --note-text: #653eae;
+  --note-soft: #f6f3ff;
+  --note-soft-line: #dcd2f7;
+  --note-line: #9a77dc;
+  --mark-note: rgb(125 81 210 / 0.14);
+  --mark-note-active: #ddd2f4;
+
+  --thread: #dfe3ec;
+  --slip-edge: #dfe3ec;
+  --picture-edge: rgb(20 30 70 / 0.12);
+  --viewer: rgb(19 24 42 / 0.9);
+  --on-viewer: #ffffff;
+
+  --mark-find: rgb(255 150 50 / 0.3);
+  --mark-find-current: rgb(255 130 20 / 0.7);
+
+  --ins-bg: rgb(38 158 95 / 0.14);
+  --del-bg: rgb(230 66 70 / 0.11);
+
+  /* A clear morning. */
+  --sky-top: #bad7ff;
+  --sky-mid: #efdff0;
+  --sky-low: #ffe0c6;
+  --sun: #ff8f5e;
+  --sun-glow: rgb(255 178 120 / 0.28);
+  --hill-1: #a4b9f8;
+  --hill-2: #7493f1;
+  --hill-3: #4469e4;
+  --hill-4: #1e3796;
+  --hill-shade: rgb(24 44 120 / 0.2);
+  --edge-light: #ffffff;
+  --house: #f2ded6;
+  --window: #4469e4;
+  --on-sky: #1b2350;
+  --on-sky-2: #46507e;
+  --on-hill: #ffffff;
+  --sky-button: #ffffff;
 }

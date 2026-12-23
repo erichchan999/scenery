@@ -716,16 +716,11 @@ test.describe("import", () => {
   test("the drafts menu → Import new draft…: a new draft, named after the file, nothing asked or replaced; Ctrl+Z takes it out", async ({ app: page }) => {
     await writeFile(page, "Brick.fountain", BRICK);
     await controls(page, { open: "Brick.fountain" });
-    const asked: string[] = [];
-    page.on("dialog", (d) => {
-      asked.push(d.message());
-      void d.dismiss();
-    });
     await openScript(page);
     await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Import new draft…" }).click();
     await expect.poll(() => lines(page)).toEqual(BRICK_LINES);
-    expect(asked).toEqual([]);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(page.locator(".script-toolbar .draft-label")).toHaveText("Brick");
     await expect(page.locator(".banner")).toContainText("Imported “Brick.fountain” as a new draft, “Brick”. Ctrl+Z on the Script tab takes it back.");
     // Its title page came with it; the project already had a name, so it keeps it. The draft it was on is as it was.

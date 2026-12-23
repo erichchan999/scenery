@@ -92,9 +92,11 @@ test("clicking Card adds it; pressing elsewhere closes the menu and adds nothing
 });
 
 test("near the window's edge the menu stays inside it", async ({ app: page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" }); // it measures itself as it's still opening
   const vp = await box(page, ".viewport");
   await page.mouse.move(vp.x + vp.width - 4, vp.y + vp.height - 4);
   await page.keyboard.press("Tab");
+  await page.locator(".add-menu").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const m = await box(page, ".add-menu");
   const size = page.viewportSize()!;
   expect(m.x + m.width).toBeLessThanOrEqual(size.width);

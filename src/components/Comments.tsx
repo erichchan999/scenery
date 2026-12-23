@@ -4,6 +4,7 @@
 // say more than text: some script (a change suggested, written as script,
 // to copy into the script), a picture, a song. See SCOPE.md, "Comments".
 
+import { batch } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
@@ -36,11 +37,11 @@ import type { ScriptEditor } from "../scriptEditor";
 import { backToScript, scriptEditor } from "../scriptHandle";
 import type { Block, Comment, Draft, Reply } from "../model";
 import { keep } from "../dom";
-import { BodyEditor, BodyView, OnNothing, WriteBody, postKeys } from "./Body";
-import { CheckIcon, CommentIcon, NoteIcon } from "./icons";
+import { BodyEditor, BodyView, OnNothing, PostOrCancel, WriteBody, postKeys } from "./Body";
+import { CheckIcon, CommentIcon, CommentsIcon, DeleteIcon, NoteIcon, RenameIcon, ReopenIcon, ResolveIcon } from "./icons";
 import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
 import { When } from "./When";
-import { NEW, afterLayout, startComposing } from "./margins";
+import { NEW, afterLayout, backToCard, bringInSight, startComposing } from "./margins";
 
 /** The comments the margin shows, in the order of what they're on. */
 const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.filter((c) => resolved || isOpen(c)).sort(byPlace(d));
@@ -50,24 +51,23 @@ const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.fil
 const HUES = ["blue", "green", "orange", "purple", "teal", "pink", "red", "yellow"];
 
 /** Someone's initial, in a colour of their own. */
-function Avatar({ id, name }: { id: string; name: string }) {
+function Avatar({ id }: { id: string }) {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return (
     <span class="avatar" style={{ "--who": `var(--${HUES[h % HUES.length]})` }} aria-hidden="true">
-      {(name.trim()[0] ?? "?").toUpperCase()}
+      {personName(board.value, id).charAt(0).toUpperCase()}
     </span>
   );
 }
 
 /** Who wrote it and when, with what can be done to it. */
 function Byline({ by, at, children }: { by: string; at: string; children?: ComponentChildren }) {
-  const name = personName(board.value, by);
   return (
     <header class="comment-head">
-      <Avatar id={by} name={name} />
+      <Avatar id={by} />
       <div class="comment-who">
-        <span class="comment-name">{name}</span>
+        <span class="comment-name">{personName(board.value, by)}</span>
         <When at={at} />
       </div>
       {children}
@@ -82,7 +82,7 @@ function OnNote({ d, note }: { d: Draft; note: string }) {
   const said = bodySummary(n.body, 48);
   return (
     <p class="comment-on-note">
-      <NoteIcon />
+      <NoteIcon size={13} />
       <span>On a note{said ? `: ${said}` : ""}</span>
     </p>
   );
@@ -99,13 +99,15 @@ function NewCard({ pending }: { pending: Composer }) {
   const post = (body: Block[]) => {
     addComment(pending.note === null ? { from: pending.from, to: pending.to } : { note: pending.note }, body);
     if (pending.note === null) backToScript(caretAt(pending.to.line, pending.to.offset));
+    else backToCard(pending.note);
   };
   const cancel = () => {
     composer.value = null;
     if (pending.note === null) backToScript({ anchor: pending.from, focus: pending.to });
+    else backToCard(pending.note);
   };
   return (
-    <article class="comment-card active composing" data-id={NEW} aria-label="New comment">
+    <article class="comment-card active writing" data-id={NEW} aria-label="New comment">
       <Byline by={me()} at="" />
       {pending.note !== null && <OnNote d={d} note={pending.note} />}
       <WriteBody label="Comment" action="Comment" post={post} cancel={cancel} startScript={linesUnder(pending)} />
@@ -114,14 +116,16 @@ function NewCard({ pending }: { pending: Composer }) {
 }
 
 function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<boolean | null>(null); // null: it hasn't been yet
   return (
     <li class="comment-reply">
       <Byline by={r.by} at={r.at}>
-        <MoreMenu label="More for this reply">
-          <MenuAction label="Edit" run={() => setEditing(true)} />
-          <MenuAction label="Delete" run={() => deleteReply(c.id, r.id)} />
-        </MoreMenu>
+        {!editing && (
+          <MoreMenu label="More for this reply" back={editing === false}>
+            <MenuAction label="Edit" icon={<RenameIcon />} run={() => setEditing(true)} />
+            <MenuAction label="Delete" icon={<DeleteIcon />} run={() => deleteReply(c.id, r.id)} danger />
+          </MoreMenu>
+        )}
       </Byline>
       {editing ? (
         <WriteBody
@@ -141,20 +145,29 @@ function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
   );
 }
 
-/** Under the card picked out: a reply to it. Its buttons for script, a picture or a song show once it's being written. */
+/** Replies half written, by the comment they're to. Their box goes when another card's picked out: what's in it is there again when it's back. */
+const halfWritten = new Map<string, Block[]>();
+
+/** Under the card picked out: a reply to it. One line to begin with; what's along its foot shows once it's being written. */
 function ReplyBox({ id }: { id: string }) {
   const [round, setRound] = useState(0);
-  const [body, setBody] = useState<Block[]>([]);
+  const [body, setBody] = useState(halfWritten.get(id) ?? []);
   const [typing, setTyping] = useState(false);
+  const write = (b: Block[]) => {
+    halfWritten.set(id, b);
+    setBody(b);
+  };
+  const startAfresh = () => {
+    write([]);
+    setRound(round + 1);
+  };
   const post = () => {
     if (isEmptyBody(body)) return;
     addReply(id, body);
-    setBody([]);
-    setRound(round + 1); // a fresh box
+    startAfresh();
   };
   const cancel = () => {
-    setBody([]);
-    setRound(round + 1);
+    startAfresh();
     setTyping(false);
     (document.activeElement as HTMLElement | null)?.blur();
   };
@@ -168,47 +181,46 @@ function ReplyBox({ id }: { id: string }) {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setTyping(false);
       }}
     >
-      <BodyEditor key={round} initial={[]} set={setBody} placeholder="Reply" label="Reply" />
-      {writing && (
-        <div class="comment-actions">
-          <button type="button" class="primary" disabled={isEmptyBody(body)} title="Ctrl+Enter" onMouseDown={keep} onClick={post}>
-            Reply
-          </button>
-          <button type="button" onMouseDown={keep} onClick={cancel}>
-            Cancel
-          </button>
-        </div>
-      )}
+      <Avatar id={me()} />
+      <BodyEditor key={round} initial={body} set={write} placeholder="Reply" label="Reply">
+        <PostOrCancel action="Reply" ready={!isEmptyBody(body)} post={post} cancel={cancel} />
+      </BodyEditor>
     </div>
   );
 }
 
 function CommentCard({ c, d, active }: { c: Comment; d: Draft; active: boolean }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<boolean | null>(null); // null: it hasn't been yet
   const open = isOpen(c);
-  const classes = ["comment-card", active && "active", !open && "resolved"].filter(Boolean).join(" ");
+  /** Picked out: with the note it's on, if it's on one. */
+  const pick = (e: MouseEvent) => {
+    if (!active) bringInSight(e.currentTarget as HTMLElement);
+    batch(() => {
+      activeComment.value = c.id;
+      activeNote.value = c.note;
+    });
+  };
+  const classes = ["comment-card", active && "active", !open && "resolved", editing && "writing"].filter(Boolean).join(" ");
   return (
-    <article
-      class={classes}
-      data-id={c.id}
-      aria-label={open ? "Comment" : "Resolved comment"}
-      onPointerDown={() => {
-        if (activeComment.peek() !== c.id) activeComment.value = c.id;
-        if (c.note !== null && activeNote.peek() !== c.note) activeNote.value = c.note;
-      }}
-    >
+    <article class={classes} data-id={c.id} aria-label={open ? "Comment" : "Resolved comment"} onClickCapture={pick}>
       <Byline by={c.by} at={c.at}>
         {!open && (
           <span class="resolved-badge" title="Resolved: Reopen it from ⋯">
-            <CheckIcon />
+            <CheckIcon size={12} />
             Resolved
           </span>
         )}
-        <MoreMenu label="More for this comment">
-          <MenuAction label="Edit" run={() => setEditing(true)} />
-          {open ? <MenuAction label="Resolve" run={() => setCommentStatus(c.id, "resolved")} /> : <MenuAction label="Reopen" run={() => setCommentStatus(c.id, "open")} />}
-          <MenuAction label="Delete" run={() => deleteComment(c.id)} />
-        </MoreMenu>
+        {!editing && (
+          <MoreMenu label="More for this comment" back={editing === false}>
+            <MenuAction label="Edit" icon={<RenameIcon />} run={() => setEditing(true)} />
+            {open ? (
+              <MenuAction label="Resolve" icon={<ResolveIcon />} run={() => setCommentStatus(c.id, "resolved")} />
+            ) : (
+              <MenuAction label="Reopen" icon={<ReopenIcon />} run={() => setCommentStatus(c.id, "open")} />
+            )}
+            <MenuAction label="Delete" icon={<DeleteIcon />} run={() => deleteComment(c.id)} danger />
+          </MoreMenu>
+        )}
       </Byline>
       {c.note !== null && <OnNote d={d} note={c.note} />}
       {editing ? (
@@ -261,7 +273,7 @@ export function SelectionActions() {
       const sheet = spread?.querySelector<HTMLElement>(".script-sheet");
       const y = now && ed.topOf(ordered(now)[0]);
       if (!spread || !sheet || y == null) return;
-      el.style.top = `${Math.max(0, Math.round(y - spread.getBoundingClientRect().top - 4))}px`;
+      el.style.top = `${Math.max(0, Math.round(y - spread.getBoundingClientRect().top - 10))}px`;
       el.style.left = `${sheet.offsetLeft + sheet.offsetWidth - el.offsetWidth - 8}px`;
     };
     if (scriptEditor) place(scriptEditor);
@@ -269,14 +281,14 @@ export function SelectionActions() {
   });
   if (!showing) return null;
   return (
-    <div ref={ref} class="selection-actions" role="toolbar" aria-label="The selection">
+    <div ref={ref} class="selection-actions" role="toolbar" aria-label="The selection" aria-orientation="vertical">
       {/* A locked draft takes no more notes: only comments. */}
       {!locked && (
-        <button type="button" title="Note (Ctrl+Alt+N)" aria-label="Note" onMouseDown={keep} onClick={() => startComposing("note")}>
+        <button type="button" class="icon-btn small" title="Note (Ctrl+Alt+N)" aria-label="Note" onMouseDown={keep} onClick={() => startComposing("note")}>
           <NoteIcon />
         </button>
       )}
-      <button type="button" title="Comment (Ctrl+Alt+M)" aria-label="Comment" onMouseDown={keep} onClick={() => startComposing("comment")}>
+      <button type="button" class="icon-btn small" title="Comment (Ctrl+Alt+M)" aria-label="Comment" onMouseDown={keep} onClick={() => startComposing("comment")}>
         <CommentIcon />
       </button>
     </div>
@@ -290,8 +302,8 @@ export function CommentsMenu() {
   const shown = showComments.value;
   const resolved = showResolved.value;
   return (
-    <MarginMenu label="Comments" icon={<CommentIcon />} count={count} countLabel={`${count} open`}>
-      <MenuAction label="Comment" keys="Ctrl+Alt+M" run={() => startComposing("comment")} />
+    <MarginMenu label="Comments" icon={<CommentsIcon class="for-comments" />} count={count} countLabel={`${count} open`}>
+      <MenuAction label="Comment" icon={<CommentIcon />} keys="Ctrl+Alt+M" run={() => startComposing("comment")} />
       <hr />
       <MenuCheck label="Show comments" on={shown} run={() => setShown({ comments: !shown })} />
       <MenuCheck label="Show resolved" on={resolved} run={() => setShown({ resolved: !resolved })} disabled={!shown} />

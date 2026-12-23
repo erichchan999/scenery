@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, controls, getControls, openSampleBoard, readBoard, writeFile } from "./fakeFiles";
-import { APP, addSceneAtEnd as addScene } from "./fixtures";
+import { APP, addSceneAtEnd as addScene, answer } from "./fixtures";
 import { serialize } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 
@@ -36,6 +36,12 @@ async function newBoard(page: Page, name: string) {
 async function openFile(page: Page, name: string) {
   await controls(page, { open: name });
   await page.getByRole("button", { name: "Open project…" }).click();
+}
+
+/** File → Open project…, with a project open. */
+async function openProject(page: Page) {
+  await page.getByRole("button", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: /Open project/ }).click();
 }
 
 const appName = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true });
@@ -217,14 +223,9 @@ test.describe("Auto save", () => {
     await kept(page);
     expect(await wouldWarn(page)).toBe(false);
 
-    const asked: string[] = [];
-    page.on("dialog", (d) => {
-      asked.push(d.message());
-      void d.dismiss();
-    });
     await appName(page).click();
     await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
-    expect(asked).toEqual([]);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(0);
 
     await page.reload();
@@ -295,8 +296,15 @@ test.describe("Auto save", () => {
   });
 });
 
+/**
+ * Milliseconds after which a click no longer lets the page show a file
+ * dialog. (Nothing's looked up in the page while waiting for it: to Chrome,
+ * that's as good as a click.)
+ */
+const LONG_AGO = 5500;
+
 test.describe("when the browser can't keep changes", () => {
-  test("says so; leaving asks first, and a slow answer costs one more click, not a second question", async ({ served: page }) => {
+  test("says so; leaving asks first, and once you've said to, it doesn't ask about the same changes again", async ({ served: page }) => {
     await writeFile(page, "Fare.scenery", fare());
     await untitledBoard(page, "Heist");
     await kept(page);
@@ -307,27 +315,36 @@ test.describe("when the browser can't keep changes", () => {
     await expect(status(page)).toHaveAttribute("data-kept", "stopped");
     expect(await wouldWarn(page)).toBe(true);
 
-    const asked: string[] = [];
-    page.on("dialog", async (d) => {
-      asked.push(d.message());
-      // Longer than Chrome lets a click count for showing a file dialog.
-      await new Promise((r) => setTimeout(r, 5500));
-      await d.accept();
-    });
-    await controls(page, { open: "Fare.scenery" });
-    const openBoard = async () => {
-      await page.getByRole("button", { name: "File" }).click();
-      await page.getByRole("menuitem", { name: /Open project/ }).click();
-    };
-    await openBoard();
-    await expect(page.getByRole("status")).toContainText("The browser only shows the file dialog straight after a click", { timeout: 10_000 });
-    expect(asked).toEqual(["Your latest changes to Heist couldn't be kept in this browser and will be lost. Continue anyway?"]);
+    const asks = ["Leave without your latest changes?", "They couldn't be kept in this browser: leave Heist now and they're lost."] as const;
+    await openProject(page);
+    await answer(page, ...asks, "Cancel");
     await expect(page.locator(".board-title")).toHaveText("Heist");
 
-    await controls(page, { failKeep: undefined });
-    await openBoard();
+    await controls(page, { cancel: true });
+    await openProject(page);
+    // A slow answer: longer than Chrome lets a click count for showing a file dialog. The click that answers counts itself.
+    const yes = (await page.getByRole("alertdialog").getByRole("button", { name: "Leave anyway" }).boundingBox())!;
+    await page.waitForTimeout(LONG_AGO);
+    await page.mouse.click(yes.x + yes.width / 2, yes.y + yes.height / 2);
+    await expect.poll(async () => (await getControls(page)).cancel).toBe(false); // shown, and cancelled
+    await expect(page.locator(".board-title")).toHaveText("Heist");
+
+    await controls(page, { failKeep: undefined, open: "Fare.scenery" });
+    await openProject(page);
     await expect(page.locator(".board-title")).toHaveText("The Last Fare");
-    expect(asked).toHaveLength(1);
+  });
+
+  test("a file dialog the browser won't show, as saving first took too long, says to try again", async ({ served: page }) => {
+    await writeFile(page, "Fare.scenery", fare());
+    await newBoard(page, "Heist.scenery");
+    await controls(page, { slowWrite: LONG_AGO, open: "Fare.scenery" });
+    await addScene(page, "INT. BANK - DAY");
+    await openProject(page);
+    await page.waitForTimeout(LONG_AGO + 2500); // till it's surely written
+    await expect(page.getByRole("status")).toHaveText("The browser only shows the file dialog straight after a click, and saving took longer than that. Try again.");
+    await expect(page.locator(".board-title")).toHaveText("Heist");
+    await openProject(page);
+    await expect(page.locator(".board-title")).toHaveText("The Last Fare");
   });
 
   test("Try again keeps them once the browser lets it", async ({ served: page }) => {
@@ -425,14 +442,9 @@ test("the start screen lists the boards in this browser; × takes one off the li
   await expect(reopenButton(page)).toContainText("Sketch");
   const list = boardList(page);
 
-  const asked: string[] = [];
-  page.once("dialog", (d) => {
-    asked.push(d.message());
-    void d.accept();
-  });
   await list.getByRole("button", { name: "Remove Heist.scenery from this list" }).click();
+  await answer(page, "Remove “Heist.scenery” from this list?", "The file itself stays where it is.", "Remove");
   await expect(boardNames(page)).toHaveText(["Sketch"]);
-  expect(asked).toEqual(["Remove “Heist.scenery” from this list? The file itself stays where it is."]);
   expect((await readBoard(page, "Heist.scenery")).title).toBe("Heist");
 });
 

@@ -10,35 +10,11 @@ import { board, newDivider, newScratchCard, newTimelineCard } from "../store";
 import { timelineIndexAt } from "../drag";
 import type { Area } from "../pointer";
 import { composing } from "../dom";
+import { CardIcon, DividerIcon, SearchIcon } from "./icons";
 import { scratchSpotAt } from "./Scratch";
 
 /** Where the new thing goes, worked out when the menu opens (so scrolling meanwhile doesn't move it). */
 type Target = { area: "scratch"; spot: Point } | { area: "timeline"; index: number };
-
-/** A 16px line drawing, in the text's colour. */
-const Icon = ({ children }: { children: ComponentChildren }) => (
-  <svg class="add-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
-    {children}
-  </svg>
-);
-
-/** An index card with a couple of lines written on it. */
-const CARD_ICON = (
-  <Icon>
-    <rect x="1.75" y="3" width="12.5" height="10" rx="1.75" />
-    <path d="M4.5 6.75h7M4.5 9.5h4.5" />
-  </Icon>
-);
-
-/** A divider as the timeline shows it: its name and a rule across, over its row of scenes. */
-const DIVIDER_ICON = (
-  <Icon>
-    <rect x="1.5" y="1.75" width="6" height="2.5" rx="0.75" fill="currentColor" stroke="none" />
-    <path d="M9.25 3h5.25" />
-    <rect x="1.75" y="7" width="5.5" height="6.75" rx="1.25" />
-    <rect x="8.75" y="7" width="5.5" height="6.75" rx="1.25" />
-  </Icon>
-);
 
 interface Item {
   name: string;
@@ -53,14 +29,14 @@ interface Item {
 const ITEMS: Item[] = [
   {
     name: "Card",
-    icon: CARD_ICON,
+    icon: <CardIcon />,
     also: ["scene", "note", "beat", "idea"],
     areas: ["timeline", "scratch"],
     add: (t) => (t.area === "scratch" ? newScratchCard(t.spot) : newTimelineCard(t.index)),
   },
   {
     name: "Divider",
-    icon: DIVIDER_ICON,
+    icon: <DividerIcon />,
     also: ["act", "break", "section", "chapter", "sequence"],
     areas: ["timeline"], // dividers only go in the timeline
     add: (t) => t.area === "timeline" && newDivider(t.index),
@@ -134,9 +110,10 @@ function Menu({ at, target }: { at: Point; target: Target }) {
   // At the pointer, but inside the window: above it if there's no room below.
   const [pos, setPos] = useState(at);
   useLayoutEffect(() => {
-    const r = ref.current!.getBoundingClientRect();
-    const left = Math.max(EDGE, Math.min(at.x, innerWidth - r.width - EDGE));
-    const top = at.y + r.height + EDGE <= innerHeight ? at.y : Math.max(EDGE, at.y - r.height);
+    // Its size once it's open: it's still growing into it here.
+    const { offsetWidth: width, offsetHeight: height } = ref.current!;
+    const left = Math.max(EDGE, Math.min(at.x, innerWidth - width - EDGE));
+    const top = at.y + height + EDGE <= innerHeight ? at.y : Math.max(EDGE, at.y - height);
     setPos({ x: left, y: top });
     input.current!.focus();
   }, [at]);
@@ -191,24 +168,26 @@ function Menu({ at, target }: { at: Point; target: Target }) {
       // A press anywhere in it but the search box mustn't take the focus from the box.
       onMouseDown={(e) => e.target !== input.current && e.preventDefault()}
     >
-      <input
-        ref={input}
-        class="add-search"
-        role="combobox"
-        aria-label="Search what to add"
-        aria-expanded="true"
-        aria-controls="add-menu-list"
-        aria-activedescendant={items.length ? `add-item-${current}` : undefined}
-        placeholder="Search"
-        autocomplete="off"
-        spellcheck={false}
-        value={query}
-        onInput={(e) => {
-          setQuery(e.currentTarget.value);
-          setActive(0);
-        }}
-        onKeyDown={onKeyDown}
-      />
+      <div class="add-search">
+        <SearchIcon />
+        <input
+          ref={input}
+          role="combobox"
+          aria-label="Search what to add"
+          aria-expanded="true"
+          aria-controls="add-menu-list"
+          aria-activedescendant={items.length ? `add-item-${current}` : undefined}
+          placeholder="Search"
+          autocomplete="off"
+          spellcheck={false}
+          value={query}
+          onInput={(e) => {
+            setQuery(e.currentTarget.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
       <ul id="add-menu-list" role="listbox" aria-label="What to add">
         {items.map((item, i) => (
           <li
@@ -220,8 +199,8 @@ function Menu({ at, target }: { at: Point; target: Target }) {
             onMouseMove={() => i !== current && setActive(i)}
             onClick={() => choose(item)}
           >
-            {item.name}
             {item.icon}
+            {item.name}
           </li>
         ))}
         {items.length === 0 && <li class="add-none">{onlyElsewhere(query, target.area) ?? "Nothing called that yet"}</li>}

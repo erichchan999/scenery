@@ -1,0 +1,417 @@
+/* The app's frame: the top bar and the tabs, on one surface with nothing
+   between them; under them each side of the board, a sheet standing on it.
+   And what opens over it all: menus, tooltips, messages. */
+
+.app { height: 100%; display: flex; flex-direction: column; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 14px 0 10px;
+}
+.logo { display: block; flex: none; }
+.app-name {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 9px;
+  height: 36px;
+  padding: 0 10px 0 6px;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.app-name:hover { background: var(--hover); }
+.app-name:active { background: var(--hover-strong); }
+.topbar-rule { flex: none; width: 1px; height: 20px; margin: 0 2px; background: var(--line-strong); }
+/* The project's title: what you're working on, so it stands out from the app's own buttons beside it. */
+.board-title,
+.board-title-input {
+  height: 34px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  letter-spacing: -0.012em;
+}
+.board-title {
+  flex: 0 1 auto;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-title:hover { background: var(--hover); }
+.board-title-input {
+  flex: 0 1 auto;
+  field-sizing: content; /* as wide as what's typed */
+  min-width: 96px;
+  max-width: 360px;
+  color: var(--text);
+  background: var(--field);
+  border: 0;
+  border-radius: var(--r-md);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-ring);
+}
+/* What's selected goes in the middle. (How the rest makes room for it: cards.css.) */
+.topbar-middle { flex: 1; display: flex; justify-content: center; min-width: 0; }
+
+/* The file it's in, and whether that has everything. */
+.file-status { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 320px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+.file-status .file-name { overflow: hidden; text-overflow: ellipsis; }
+/* Always takes its space, so showing it moves nothing. */
+.unsaved-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(0.4); transition: opacity var(--smooth), transform var(--smooth) var(--spring); }
+.unsaved-dot.shown { opacity: 1; transform: none; }
+.file-status[data-state="stopped"] .unsaved-dot { background: var(--red); }
+
+/* Auto save switch */
+.autosave { flex: none; display: flex; align-items: center; gap: 9px; height: var(--h-md); padding: 0 10px; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; }
+.autosave:hover { color: var(--text); background: var(--hover); }
+.autosave .switch { position: relative; width: 32px; height: 18px; border-radius: var(--r-full); background: var(--line-stronger); transition: background-color var(--smooth); }
+.autosave .knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--on-accent); box-shadow: var(--shadow-button); transition: transform var(--smooth) var(--ease); }
+.autosave[aria-checked="true"] .switch { background: var(--accent); }
+.autosave[aria-checked="true"] .knob { transform: translateX(14px); }
+.autosave:active:not([aria-disabled="true"]) .knob { width: 17px; }
+.autosave[aria-checked="true"]:active:not([aria-disabled="true"]) .knob { transform: translateX(11px); }
+/* Not available (no file yet, or a browser that can't write into files): greyed out, but its tooltip still shows. */
+.autosave[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+.autosave[aria-disabled="true"]:hover { color: var(--muted); background: none; }
+
+/* Day or night: a sun and a moon, with a knob behind the one in use. */
+.theme-toggle {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  width: 60px;
+  height: var(--h-md);
+  padding: 3px;
+  background: var(--hover-strong);
+  border-radius: var(--r-full);
+}
+.theme-toggle svg { position: relative; width: 27px; height: 16px; color: var(--muted); transition: color var(--smooth); }
+.theme-toggle:hover svg { color: var(--text); }
+.theme-toggle[aria-checked="false"] .sun,
+.theme-toggle[aria-checked="true"] .moon { color: var(--text); }
+.theme-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 27px;
+  height: 26px;
+  border-radius: var(--r-full);
+  background: var(--knob);
+  box-shadow: var(--shadow-card);
+  transition: transform var(--smooth) var(--ease);
+}
+.theme-toggle[aria-checked="true"] .theme-knob { transform: translateX(27px); }
+
+/* In a narrow window, words that have a picture beside them go. */
+@media (max-width: 900px) {
+  .autosave-label { display: none; }
+}
+@media (max-width: 700px) {
+  .app-name span { display: none; }
+}
+
+/* ---------- Tabs ---------- */
+/* A tab bar over each side. The tab showing is one piece with the sheet under it. */
+.view {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 0 8px 8px;
+}
+.tabbar {
+  grid-row: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 4px 0 20px;
+  user-select: none;
+}
+.tabbar [role="tab"] {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 14px 0 12px;
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  touch-action: none;
+}
+.tabbar [role="tab"]:hover { color: var(--text); background: var(--hover); }
+.tabbar [role="tab"][aria-selected="true"] {
+  z-index: 1; /* over the line round the sheet, which would cross its foot */
+  height: 36px;
+  margin-bottom: 0;
+  padding-bottom: 4px; /* so its name doesn't move as it's picked */
+  color: var(--text);
+  background: var(--panel);
+  border-radius: 10px 10px 0 0;
+}
+/* It runs into the sheet with a curve either side. */
+.tabbar [role="tab"][aria-selected="true"]::before,
+.tabbar [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle at 0 0, transparent 7.5px, var(--panel) 8px);
+}
+.tabbar [role="tab"][aria-selected="true"]::before { right: 100%; }
+.tabbar [role="tab"][aria-selected="true"]::after { left: 100%; transform: scaleX(-1); }
+/* The one being worked in: its icon in the accent. Side by side, the other's quieter. */
+.tab-icon { transition: color var(--quick); }
+.tabbar [role="tab"][data-active="true"] .tab-icon { color: var(--accent); }
+.tabbar [role="tab"][aria-selected="true"][data-active="false"]:not(:hover) { color: var(--muted); }
+.tabbar [role="tab"][data-dragging="true"] { opacity: 0.4; }
+.tabbar-split { margin: 0 0 5px auto; }
+
+/* A tab being dragged: under the pointer, with where it would go. */
+.tab-ghost {
+  position: fixed;
+  z-index: 300;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 14px;
+  border: 1px solid var(--raised-line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  box-shadow: var(--shadow-drag);
+  pointer-events: none;
+}
+.tab-ghost .tab-icon { color: var(--accent); }
+.tab-drop-zone {
+  position: fixed;
+  z-index: 250;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  pointer-events: none;
+  transition: left var(--smooth) var(--ease), width var(--smooth) var(--ease);
+  animation: fade-in var(--quick);
+}
+.tab-drop-marker { position: fixed; z-index: 250; width: 3px; margin-left: -0.5px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.dragging-tab, .dragging-tab * { cursor: grabbing !important; }
+
+/* ---------- Sheets ---------- */
+.side {
+  grid-row: 2;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sheet);
+}
+/* What scrolls along its foot is cut to its corners. (Not the sheet itself: a menu can reach past it.) */
+.side > .panes, .side > .script-pane { flex: 1; min-height: 0; }
+.side > .panes, .side .script-scroll { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.side > .panes { overflow: hidden; }
+
+/* A tab's own bar, along the top of its sheet. */
+.cards-toolbar, .script-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 45px; /* and its line, 1px: what's in it, 32px tall or 28px, then sits on whole pixels, its words all on one level */
+  padding: 6px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+.tab-menu { position: relative; }
+.tab-menu-button { font-weight: 650; color: var(--text); }
+
+/* The bar between the two sides: drag it to share the width out. */
+.side-divider { grid-row: 1 / 3; grid-column: 2; position: relative; cursor: col-resize; touch-action: none; outline: none; }
+.splitbar { position: relative; cursor: row-resize; touch-action: none; outline: none; background: linear-gradient(var(--panel) 3px, var(--line) 3px 4px, var(--board) 4px); }
+.side-divider::after, .splitbar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: var(--r-full);
+  background: var(--line-strong);
+  translate: -50% -50%;
+  transition: width var(--smooth) var(--ease), height var(--smooth) var(--ease), background-color var(--quick);
+}
+.side-divider::after { width: 3px; height: 36px; margin-top: 20px; }
+.splitbar::after { width: 36px; height: 3px; }
+.side-divider:is(:hover, :focus-visible, :active)::after { height: 64px; background: var(--accent); }
+.splitbar:is(:hover, :focus-visible, :active)::after { width: 64px; background: var(--accent); }
+
+/* The divider dragged right up to an edge: letting go hides the side there. */
+.side[data-hiding]::before {
+  content: attr(data-hiding);
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  text-align: center;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--chrome) 93%, transparent);
+  border-radius: inherit;
+}
+
+/* ---------- Zoom, and help ---------- */
+.zoom-controls { display: flex; align-items: center; gap: 1px; }
+.zoom-controls button {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--h-sm);
+  height: var(--h-sm);
+  padding: 0 7px;
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  color: var(--muted);
+  border-radius: var(--r-sm);
+}
+.zoom-controls button:hover { color: var(--text); background: var(--hover); }
+.zoom-controls button:active { background: var(--hover-strong); }
+.zoom-controls .pct { min-width: 46px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.help-button {
+  flex: none;
+  width: var(--h-sm);
+  height: var(--h-sm);
+  padding: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.help-button:hover { color: var(--text); background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--line-hover); }
+
+/* ---------- Menus ---------- */
+.file-menu { position: relative; }
+.file-menu-button { font-size: var(--fs-base); color: var(--muted); }
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  min-width: 248px;
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  transform-origin: 24px 0;
+  animation: pop-in var(--quick) var(--ease);
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  border-radius: var(--r-sm);
+}
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--raised-hover); }
+.menu button:focus-visible { outline-offset: -2px; }
+.menu button > svg { color: var(--muted); }
+.menu button:hover:not(:disabled) > svg { color: var(--text); }
+.menu button.danger:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.menu button.danger:hover:not(:disabled) > svg { color: inherit; }
+.menu kbd { margin-left: auto; padding-left: 28px; font: inherit; font-size: var(--fs-sm); color: var(--muted); }
+.menu hr { margin: 6px 10px; border: 0; border-top: 1px solid var(--line-strong); opacity: 0.7; }
+.menu-heading { padding: 6px 10px 4px; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+/* The tick on what's on; its space is always there, so the names line up. */
+.menu .check { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; color: var(--accent); }
+
+/* ---------- Tooltips ---------- */
+.tooltip {
+  position: fixed;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 320px;
+  padding: 6px 10px;
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  line-height: 1.35;
+  white-space: pre-line;
+  color: var(--tip-text);
+  background: var(--tip-bg);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  animation: fade-in var(--quick);
+}
+.tip-keys { display: inline-flex; flex: none; gap: 3px; margin-right: -4px; }
+.tip-keys kbd { min-width: 19px; padding: 0 5px; font: 600 11px/18px var(--font-ui); text-align: center; background: var(--tip-key); border-radius: var(--r-xs); }
+
+/* ---------- Messages ---------- */
+/* What's stopping saving, under the top bar till it's sorted out. */
+.banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 8px 8px;
+  padding: 8px 10px 8px 14px;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: var(--r-lg);
+  animation: fade-in var(--smooth);
+}
+.banner-text { flex: 1; min-width: 0; }
+.banner .btn { color: inherit; background: transparent; border-color: color-mix(in srgb, currentColor 45%, transparent); box-shadow: none; }
+.banner .btn:hover { background: color-mix(in srgb, currentColor 10%, transparent); border-color: currentColor; }
+.banner.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-line); }
+.banner.error { color: var(--error-fg); background: var(--error-bg); border-color: var(--error-line); }
+/* Anything else worth saying: at the foot of the window, over what's there, till it's dismissed. */
+.banner.info {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 260;
+  width: max-content;
+  max-width: min(660px, calc(100vw - 48px));
+  margin: 0;
+  padding: 10px 8px 10px 14px;
+  color: var(--text);
+  background: var(--info-bg);
+  border-color: var(--raised-line);
+  box-shadow: var(--shadow-pop);
+  translate: -50% 0;
+  animation: rise-in var(--smooth) var(--ease);
+}
+.banner.info > svg { color: var(--accent); }

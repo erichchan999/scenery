@@ -134,7 +134,7 @@ test("the button and Ctrl+\\ split the tabs and put them back", async ({ app: pa
   await expect(editor(page)).toBeFocused();
 });
 
-test("side by side, the page fits its half, and the toolbar says less", async ({ app: page }) => {
+test("side by side, the page fits its half, and the toolbar goes on to a second row, then says less", async ({ app: page }) => {
   await sideBySide(page);
   const zoom = page.locator(".script-toolbar .pct");
   await expect(zoom).not.toHaveText("100%");
@@ -142,17 +142,34 @@ test("side by side, the page fits its half, and the toolbar says less", async ({
   const sheet = await box(page, ".script-sheet");
   expect(sheet.width).toBeLessThanOrEqual(scroller.width);
   await expect(page.locator(".script-toolbar .elements button").first()).toHaveAccessibleName("Scene");
-  await expect(page.locator(".script-toolbar .elements .short").nth(2)).toBeVisible(); // "Char."
-  await expect(page.locator(".script-toolbar .elements .long").nth(2)).toBeHidden();
+  // The elements on a row of their own, where there's room for their names in full.
+  const long = page.locator(".script-toolbar .elements .long").nth(2);
+  const short = page.locator(".script-toolbar .elements .short").nth(2); // "Char."
+  const drafts = await box(page, ".draft-switcher");
+  expect((await box(page, ".script-toolbar .elements")).y).toBeGreaterThan(drafts.y + drafts.height);
+  await expect(long).toBeVisible();
+  await expect(short).toBeHidden();
+
+  // Less room: their names are shortened, then left out, and it's no more than two rows still.
+  await page.locator(".side-divider").focus();
+  const { height } = await box(page, ".script-toolbar");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  await expect(short).toBeVisible();
+  await expect(long).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(short).toBeHidden();
+  await expect(long).toBeHidden();
+  await expect(page.locator(".script-toolbar .elements button").nth(2)).toHaveAccessibleName("Character");
+  expect((await box(page, ".script-toolbar")).height).toBe(height);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
 
   // More room: it grows with it, but never past the zoom it had.
-  await page.locator(".side-divider").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await expect(zoom).toHaveText("100%");
   // Room for the drafts, every element's name and the comments in one row: the names in full.
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await expect(zoom).toHaveText("100%");
-  await expect(page.locator(".script-toolbar .elements .long").nth(2)).toBeVisible();
+  await expect(long).toBeVisible();
   expect((await box(page, ".script-toolbar")).height).toBeLessThan(48); // one row
 });
 
@@ -163,6 +180,26 @@ const caretLine = (page: Page) =>
     const ln = (n instanceof Element ? n : n?.parentElement)?.closest(".ln");
     return [...document.querySelectorAll(".script-text .ln")].indexOf(ln as Element);
   });
+
+test("in a narrow side the cards' bar goes on in a second row, all of it in reach", async ({ app: page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  const oneRow = (await box(page, ".cards-toolbar")).height;
+  await sideBySide(page);
+  const divider = await box(page, ".side-divider");
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(290, divider.y + 300, { steps: 6 });
+  await page.mouse.up();
+  const bar = await box(page, ".cards-toolbar");
+  expect(bar.width).toBeLessThan(300);
+  expect(bar.height).toBeGreaterThan(oneRow + 20);
+  for (const button of await page.locator(".cards-toolbar button").all()) {
+    const b = (await button.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(bar.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(bar.x + bar.width);
+    expect(b.y + b.height).toBeLessThanOrEqual(bar.y + bar.height);
+  }
+});
 
 test("the script takes the keyboard when it's chosen, not after an old undo, nor while going from tab to tab", async ({ app: page }) => {
   await tab(page, "Script").click();

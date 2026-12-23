@@ -17,6 +17,7 @@ import { MAX_SCRIPT_ZOOM, clampScriptZoom, wheelPixels } from "../geometry";
 import { ZoomControls } from "./ZoomControls";
 import { ElementIcon } from "./ElementIcon";
 import { FindBar } from "./FindBar";
+import { LockedIcon, RenameIcon } from "./icons";
 import { MenuCheck, TabMenu } from "./Menu";
 import { HelpButton } from "./HelpDialog";
 import { titlePageOpen } from "../dialogs";
@@ -78,10 +79,11 @@ function setZoom(zoom: number, at?: { x: number; y: number }) {
   const r = scroller.getBoundingClientRect();
   const px = at ? at.x - r.left : r.width / 2;
   const py = at ? at.y - r.top : r.height / 2;
-  const sheet = scroller.querySelector<HTMLElement>(".script-sheet");
-  if (sheet) sheet.style.setProperty("--script-zoom", String(z)); // lay it out at once, to scroll
-  scroller.scrollLeft = ((scroller.scrollLeft + px) * z) / old - px;
-  scroller.scrollTop = ((scroller.scrollTop + py) * z) / old - py;
+  // Lay the pages out at once, to scroll (from where it was: smaller, they may not reach that far).
+  const { scrollLeft, scrollTop } = scroller;
+  for (const page of scroller.querySelectorAll<HTMLElement>(".screen-title-page, .script-sheet")) page.style.setProperty("--script-zoom", String(z));
+  scroller.scrollLeft = ((scrollLeft + px) * z) / old - px;
+  scroller.scrollTop = ((scrollTop + py) * z) / old - py;
 }
 
 /** Zoom so the page fills the width it has, and keep it so. */
@@ -216,7 +218,7 @@ export function ScriptTab() {
     setScriptEditor(ed);
     ed.render(currentDraft(board.peek()).script);
     // Side by side with the cards being worked in, it waits for a click.
-    if (tab.peek() === "script" && !onTabs()) ed.select(lastSel());
+    if (tab.peek() === "script" && !onTabs()) ed.select(lastSel(), false);
     return () => {
       ed.destroy();
       if (scriptEditor === ed) {
@@ -267,10 +269,13 @@ export function ScriptTab() {
   // while it's on screen: the last one before it showed again was dealt with then.
   const request = scriptCaretRequest.value;
   const handled = useRef(request);
+  /** Where the view was when the caret was put somewhere (-1, just opened: nowhere yet); null once that's seen to. */
+  const viewed = useRef<number | null>(-1);
   useLayoutEffect(() => {
     const ed = scriptEditor;
     if (!request || request === handled.current || !ed) return;
     handled.current = request;
+    viewed.current = scroller.current!.scrollTop;
     ed.render(currentDraft(board.peek()).script);
     ed.select(request.sel ?? lastSel());
   }, [request]);
@@ -278,6 +283,16 @@ export function ScriptTab() {
   // Last, once the lines are drawn.
   const asides = usePageLayout(pages, sheet, scroller);
   const count = Math.max(1, pages.length);
+
+  // Opened, or gone to where the caret was put out of sight (another draft, an undo), the view has its
+  // line a third of the way down, with what comes before it: not at the window's edge.
+  useLayoutEffect(() => {
+    const view = scroller.current!;
+    const moved = viewed.current !== null && viewed.current !== view.scrollTop;
+    viewed.current = null;
+    const line = moved && view.querySelector(".script-text:focus .ln.current");
+    if (line) view.scrollTop += line.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientHeight / 3;
+  });
 
   // And after them, the marks on the text, and the notes and comments beside it.
   useLayoutEffect(() => refreshMargins());
@@ -316,7 +331,7 @@ export function ScriptTab() {
       <FindBar />
       <div ref={scroller} class="script-scroll" onWheel={onWheel} onScroll={() => (picker.peek()?.editor ?? completion.peek()?.editor)?.reposition()}>
         <div class="script-spread">
-          <div class="script-column">
+          <div class="script-column" data-locked={locked} data-empty={isEmptyScript(script)}>
             {showTitlePage.value && <ScreenTitlePage zoom={zoom} />}
             <div
               ref={sheet}
@@ -336,6 +351,11 @@ export function ScriptTab() {
                   </div>
                 ))}
               </div>
+              {locked && (
+                <div class="page-locked" aria-hidden="true">
+                  <LockedIcon />
+                </div>
+              )}
               <div ref={holder} class="script-holder" />
             </div>
           </div>
@@ -351,27 +371,46 @@ export function ScriptTab() {
 }
 
 /**
- * How much the toolbar says: as much as fits on one row. "full": all of it;
- * "tight": Notes and Comments their icons alone, a long draft name cut short
- * and the page count without "Page"; "narrow", where even that takes two
- * rows: the elements' names shortened too (and narrower still, their icons
- * alone: see styles.css). Found by trying each, not by a width, as what's in
- * the toolbar changes: the draft's name, how many notes and comments, the
- * page count, the system's font.
+ * How the toolbar is laid out: the first of these that it fits in, in as many
+ * rows as it says. On one row, as long as it can be: "full", all of it;
+ * "tight", Notes and Comments their icons alone and the page count without
+ * "Page"; "narrow", the elements' names shortened too. Then on two, the
+ * elements with a row of their own, and room again for their names; last,
+ * "icons", without names, and with Notes and Comments beside them. (What each
+ * looks like is in styles/script.css.) Found by trying each, not by a width,
+ * as what's in the toolbar changes: the draft's name, how many notes and
+ * comments, the page count.
  */
-const FITS = ["full", "tight", "narrow"] as const;
+const FITS = [
+  [1, "full"],
+  [1, "tight"],
+  [1, "narrow"],
+  [2, "full"],
+  [2, "tight"],
+  [2, "narrow"],
+  [2, "icons"],
+] as const;
+
+/** How many rows these are in: a new one starts at whatever's below the whole of what the last began with. */
+function rowsOf(els: Iterable<Element>): number {
+  let rows = 0;
+  let bottom = -Infinity;
+  for (const r of Array.from(els, (e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top)) {
+    if (r.top < bottom) continue;
+    rows++;
+    bottom = r.bottom;
+  }
+  return rows;
+}
 
 function useFit(bar: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = bar.current!;
-    const oneRow = () => {
-      const row = el.firstElementChild!.getBoundingClientRect().bottom;
-      return [...el.children, ...el.querySelectorAll(".elements > *")].every((c) => c.getBoundingClientRect().top < row);
-    };
     const fit = () => {
-      for (const f of FITS) {
-        el.dataset.fit = f;
-        if (oneRow()) return;
+      for (const [rows, says] of FITS) {
+        el.dataset.rows = String(rows);
+        el.dataset.fit = says;
+        if (rowsOf(el.querySelectorAll(":scope > :not(.elements, .script-view), .elements > *, .script-view > *")) <= rows) return;
       }
     };
     fit();
@@ -406,6 +445,7 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
         {ELEMENTS.map((t, i) => (
           <button
             type="button"
+            class="bar-btn"
             key={t}
             aria-pressed={current === t}
             aria-label={ELEMENT[t].name}
@@ -420,7 +460,6 @@ function ScriptToolbar({ pages }: { pages: Page[] }) {
           </button>
         ))}
       </div>
-      {/* Where it's narrow, these go under the elements together. */}
       <div class="script-view">
         <NotesMenu />
         <CommentsMenu />
@@ -478,17 +517,28 @@ function ScreenTitlePage({ zoom }: { zoom: number }) {
       aria-label="Title page"
       title={d.locked ? "The title page (the draft is locked)" : "Change the title page"}
       style={{ "--script-zoom": String(zoom) }}
+      onMouseDown={keep}
       onClick={() => (d.locked ? (notice.value = LOCKED) : (titlePageOpen.value = true))}
     >
       <TitlePageSheet t={titlePageText(b.title, d.titlePage)} />
+      <span class="title-page-mark">{d.locked ? <LockedIcon /> : <RenameIcon />}</span>
     </button>
   );
 }
 
-/** Below the spot it's for; above it, if there's no room below. */
-function popupStyle(at: PopupAt, height: number) {
-  const below = at.y + 4 + height < window.innerHeight;
-  return below ? { left: `${at.x}px`, top: `${at.y + 4}px` } : { left: `${at.x}px`, bottom: `${window.innerHeight - at.y + 24}px` };
+/** How tall a line of a popup is, and what's round them all (its padding and border): as in styles/script.css. */
+const POPUP_LINE = 34;
+const POPUP_REST = 14;
+/** As many suggestions as show at once: half of one says there are more. */
+const MOST_SHOWN = 7.5;
+
+/** Below the line it's for, `lines` of it showing; above that line, if there's no room below. */
+function popupStyle(at: PopupAt & { editor: ScriptEditor }, lines: number) {
+  const height = lines * POPUP_LINE + POPUP_REST;
+  const place = { "--x": `${at.x}px`, maxHeight: `${height}px` };
+  if (at.y + 4 + height < window.innerHeight) return { ...place, top: `${at.y + 4}px` };
+  const line = parseFloat(getComputedStyle(at.editor.root).lineHeight);
+  return { ...place, bottom: `${window.innerHeight - at.y + line + 4}px`, transformOrigin: "24px 100%" };
 }
 
 /** Enter on an empty line: choose what it is, by its letter. */
@@ -496,19 +546,18 @@ function ElementPicker() {
   const p = picker.value;
   if (!p) return null;
   return (
-    <ul class="script-popup element-picker" role="listbox" aria-label="Element" style={popupStyle(p, 7 * 30 + 8)}>
+    <ul class="script-popup element-picker" role="listbox" aria-label="Element" style={popupStyle(p, ELEMENTS.length)}>
       {ELEMENTS.map((t, i) => (
         <li
           key={t}
           role="option"
           aria-selected={i === p.active}
-          class={i === p.active ? "active" : ""}
           onMouseDown={(e) => {
             e.preventDefault();
             p.editor.pick(t);
           }}
         >
-          <kbd>{ELEMENT[t].key}</kbd>
+          <kbd class="key">{ELEMENT[t].key}</kbd>
           <ElementIcon type={t} />
           {ELEMENT[t].name}
         </li>
@@ -520,15 +569,19 @@ function ElementPicker() {
 /** Ways to finish the line being typed. */
 function CompletionList() {
   const c = completion.value;
+  const list = useRef<HTMLUListElement>(null);
+  // Going down (or round) it with the arrow keys: the one that would be put in stays in sight.
+  useLayoutEffect(() => {
+    list.current?.children[c?.active ?? 0]?.scrollIntoView({ block: "nearest" });
+  }, [c?.active]);
   if (!c) return null;
   return (
-    <ul class="script-popup completions" role="listbox" aria-label="Suggestions" style={popupStyle(c, Math.min(c.items.length, 8) * 26 + 8)}>
+    <ul ref={list} class="script-popup completions" role="listbox" aria-label="Suggestions" style={popupStyle(c, Math.min(c.items.length, MOST_SHOWN))}>
       {c.items.map((item, i) => (
         <li
           key={item}
           role="option"
           aria-selected={i === c.active}
-          class={i === c.active ? "active" : ""}
           onMouseDown={(e) => {
             e.preventDefault();
             c.editor.accept(i, true);

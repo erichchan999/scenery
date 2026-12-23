@@ -252,6 +252,21 @@ test.describe("selection actions", () => {
     await expect(card(page, "c8")).not.toHaveAttribute("style", /--c/);
   });
 
+  test("a card whose colour's taken away looks like one that never had any", async ({ app: page }) => {
+    const look = (id: string) =>
+      card(page, id).evaluate((el) => {
+        const { backgroundColor, borderTopColor, color } = getComputedStyle(el);
+        return { backgroundColor, borderTopColor, color };
+      });
+    const plain = await look("c8");
+    expect(await look("c1")).not.toEqual(plain);
+    await card(page, "c1").click();
+    await page.getByRole("button", { name: "No colour" }).click();
+    await page.keyboard.press("Escape");
+    await page.mouse.move(5, 5);
+    await expect.poll(() => look("c1")).toEqual(plain);
+  });
+
   test("Ctrl+D duplicates next to the original and selects the copy", async ({ app: page }) => {
     await card(page, "c1").click();
     await page.keyboard.press("Control+d");
@@ -315,6 +330,21 @@ test.describe("dividers", () => {
     await page.keyboard.press("Control+z");
     await expect(actLabels(page)).toHaveText(["Act I", "Act II", "Midpoint", "Finale"]);
   });
+
+  test("pointed at anywhere along its line, a divider has a pencil that renames it", async ({ app: page }) => {
+    const act2 = page.locator('.divider:has(.divider-label:text-is("Act II"))');
+    const pencil = act2.getByRole("button", { name: "Rename" });
+    await expect(pencil).toHaveCSS("opacity", "0");
+    await act2.hover({ position: { x: 900, y: 12 } });
+    await expect(pencil).not.toHaveCSS("opacity", "0");
+    await pencil.click();
+    await expect(page.locator(".divider-input")).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Midpoint");
+    await page.keyboard.press("Enter");
+    await expect(actLabels(page)).toHaveText(["Act I", "Midpoint", "Act III"]);
+  });
+
   test("a section named with nothing but spaces shows as untitled, still there to click", async ({ app: page }) => {
     await page.locator('.divider-label:text-is("Act II")').dblclick();
     await page.keyboard.press("Control+a");

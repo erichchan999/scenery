@@ -1,0 +1,351 @@
+/* The Cards tab: the timeline over the scratch area, the cards in them, and
+   what's done to them (picking them out, moving them, writing on them). */
+
+/* In a narrow side it goes on in a second row, as the script's does. */
+.cards-toolbar { flex-wrap: wrap; gap: 2px 4px; }
+.cards-toolbar .zoom-controls { margin-left: auto; }
+.cards-toolbar .help-button { margin-left: 6px; }
+
+/* ---------- What's selected ---------- */
+/* How many, and what can be done to them: in the middle of the top bar. */
+.selbar {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px 0 14px;
+  font-size: var(--fs-md);
+  background: var(--panel);
+  border-radius: var(--r-full);
+  box-shadow: var(--shadow-card);
+  animation: pop-in var(--smooth) var(--ease);
+}
+.sel-count { margin-right: 10px; color: var(--muted); font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.selbar .bar-btn { border-radius: var(--r-full); }
+.selbar .bar-btn.danger:hover { color: var(--danger); background: var(--danger-soft); }
+.swatches { display: flex; gap: 2px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--line-strong); }
+.swatch { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; color: var(--muted); border-radius: 50%; }
+.swatch[style]::before { content: ""; width: 18px; height: 18px; background: var(--c); border: 1px solid var(--swatch-edge); border-radius: 50%; }
+.swatch::before, .swatch > svg { transition: transform var(--smooth) var(--spring); }
+.swatch:hover::before, .swatch:hover > svg { transform: scale(1.15); }
+.swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+/* It says less where there's less room: first the buttons go without their
+   words, then the count without its. After that the file's name gives way,
+   and then the project's title. In a window too narrow even for that, only the
+   dot's left of the file's name, and the count goes and the swatches close up
+   before the title does. (Each shrinks so much more readily than the next that
+   the next keeps its size till it's done, to the last hair: with a hair less,
+   a title loses letters.) */
+.topbar-middle:has(.selbar) { flex: 1 1 368px; min-width: 294px; padding-right: 8px; container-type: inline-size; }
+.topbar:has(.selbar) :is(.board-title, .board-title-input) { flex-shrink: 1e3; min-width: 48px; max-width: 360px; }
+/* (Its width is only how far it shrinks. As a min-width, it would stretch a shorter name, which would move as cards are picked.) */
+.topbar:has(.selbar) .file-status { flex: 0 1e9 max-content; width: 98px; min-width: auto; }
+@media (max-width: 960px) {
+  .topbar-middle:has(.selbar) { flex-shrink: 1e5; }
+  .topbar:has(.selbar) :is(.board-title, .board-title-input) { flex-shrink: 1; }
+  .topbar:has(.selbar) .file-status { width: 15px; }
+}
+@container (max-width: 548px) {
+  .swatches ~ .bar-btn { padding: 0 8px; }
+  .swatches ~ .bar-btn > span { display: none; }
+}
+@container (max-width: 440px) {
+  .sel-count > span { display: none; }
+  .swatches { gap: 0; }
+}
+@container (max-width: 346px) {
+  .sel-count { display: none; }
+  .selbar { padding-left: 6px; }
+}
+@container (max-width: 322px) {
+  .swatch { width: 22px; height: 22px; }
+}
+
+.panes { flex: 1; min-height: 0; display: grid; }
+.pane { position: relative; min-height: 0; overflow: hidden; }
+.pane-label { font-size: var(--fs-sm); font-weight: 600; line-height: 16px; color: var(--muted); }
+
+/* ---------- Timeline ---------- */
+/* Its cards and names start where the words in the bar over it do. */
+.timeline { overflow: auto; padding: 10px 20px 20px; background: var(--panel); }
+.pane-head { margin-bottom: 10px; }
+.flow { display: flex; flex-wrap: wrap; gap: var(--tl-gap); align-items: flex-start; }
+/* Zoom (--tl-zoom, set on the pane): each scene takes its zoomed size in the
+   rows, and its card is laid out at full size and scaled to fill that,
+   lettering and all. Divider names and the gaps between cards keep their size. */
+.timeline { --zoom: var(--tl-zoom, 1); }
+.timeline .slot { width: calc(var(--tl-w) * var(--zoom)); height: calc(var(--tl-h) * var(--zoom)); }
+.pane.timeline .card {
+  inset: 0 auto auto 0;
+  width: var(--tl-w);
+  height: var(--tl-h);
+  transform: scale(var(--zoom));
+  transform-origin: 0 0;
+}
+.pane.timeline .card.editing { height: auto; min-height: var(--tl-h); }
+
+/* A divider: its name, and a line across to the edge. It stands nearer to the
+   cards it's the start of than to those before it. */
+.divider {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 24px;
+  margin: 6px 0 -2px;
+  font-size: var(--fs-base);
+  font-weight: 650;
+  cursor: grab;
+}
+:is(.card, .divider):active { cursor: grabbing; }
+.divider:first-child { margin-top: -6px; }
+.divider::after { content: ""; flex: 1; min-width: 24px; height: 1px; margin-left: 12px; background: var(--line-strong); transition: background-color var(--quick); }
+/* The name's own plate, only seen when it's pointed at or selected: dots to
+   take hold of it by to its left, in the margin, and a pencil after it. */
+.divider-label {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  margin: 0 -26px 0 -16px;
+  padding: 0 28px 0 16px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--r-sm);
+}
+.divider-label.untitled { color: var(--muted); font-weight: 500; }
+.divider-label::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  width: 8px;
+  height: 12px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 4px 4px;
+  opacity: 0;
+}
+.divider-rename { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; color: inherit; border-radius: var(--r-sm); opacity: 0; }
+.divider:hover .divider-label { background: linear-gradient(var(--hover), var(--hover)), var(--panel); }
+.divider:hover .divider-label::before, .divider:hover .divider-rename { opacity: 0.65; }
+.divider .divider-rename:hover { background: var(--hover-strong); opacity: 1; }
+.divider:hover::after { background: var(--line-stronger); }
+.divider.selected .divider-label { color: var(--accent-text); background: var(--accent-soft); }
+.divider.selected::after { background: var(--accent); }
+.divider-input {
+  max-width: 100%;
+  height: 24px;
+  margin-left: -8px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 0;
+  border-radius: var(--r-sm);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-ring);
+}
+
+/* ---------- Scratch area ---------- */
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: default;
+  touch-action: none;
+  background-color: var(--board);
+  background-image:
+    radial-gradient(circle, var(--grid) 1px, transparent 1.3px),
+    radial-gradient(circle, color-mix(in srgb, var(--grid) var(--grid-fine), transparent) 1px, transparent 1.3px);
+  background-size: calc(2 * var(--grid-step)) calc(2 * var(--grid-step)), var(--grid-step) var(--grid-step);
+}
+.viewport.panning { cursor: grabbing; }
+/* Written on the board: cards lie over it, and no dot runs through it. */
+.scratch .pane-label { position: absolute; top: 6px; left: 12px; padding: 4px 8px; background: var(--board); border-radius: var(--r-sm); pointer-events: none; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.placed { position: absolute; width: var(--sc-w); height: var(--sc-h); }
+/* Its zoom, floating in its corner. */
+.scratch .zoom-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1;
+  padding: 3px;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- Cards ---------- */
+/* Index cards, on stock of their own colour (--card; --c is the colour
+   itself). A card fills its fixed-size box (.slot in the timeline,
+   scaled to its zoom; .placed in the scratch area); while editing it grows
+   downward over its neighbours instead of reflowing the layout. Its lettering
+   has a size of its own, since it zooms with the card: the app's own, half a
+   pixel more, would cost most scenes a line. */
+.slot { position: relative; flex: none; }
+.card {
+  /* A plain card's. One with a colour has these two in its style (see colorStyle); the rest follow from them. */
+  --c: var(--plain);
+  --card: var(--plain-card);
+  --card-line: color-mix(in oklab, color-mix(in oklab, var(--c) 82%, var(--card-text)) 35%, var(--card));
+  --card-muted: color-mix(in oklab, var(--card-text) 78%, var(--card));
+  --hairline: calc(1px / var(--zoom, 1)); /* a pixel on screen, however small the card is drawn */
+  position: absolute;
+  inset: 0;
+  padding: 9px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--card-text);
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 max(0px, var(--hairline) - 1px) var(--card-line), var(--shadow-card);
+  cursor: grab;
+  user-select: none;
+  transition: background-color var(--quick), border-color var(--quick), box-shadow var(--quick);
+}
+.card:hover { background: color-mix(in oklab, var(--c) 6%, var(--card)); border-color: color-mix(in oklab, var(--card-text) 25%, var(--card-line)); box-shadow: var(--shadow-card-hover); }
+/* (Outlines come in whole pixels, before the zoom: rounded down, as they'd be, the ring would go thin at some of them.) */
+.card.selected { outline: round(2 * var(--hairline), 1px) solid var(--accent); outline-offset: calc(2 * var(--hairline)); }
+.card.editing {
+  bottom: auto;
+  min-height: 100%;
+  z-index: 5;
+  overflow: visible;
+  background: var(--card);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 var(--hairline) var(--accent), 0 0 0 calc(4 * var(--hairline)) var(--accent-ring), var(--shadow-lift);
+  cursor: text;
+}
+.card.selected.editing { outline: none; }
+/* What's written on the card, line breaks and all, beside its scene number
+   (in the timeline). As many lines as the card holds, then "…". The editor
+   is the same row, so the text stays put when you start writing. */
+.card .body { display: flex; align-items: baseline; margin: 0; }
+.card .text,
+.card .placeholder,
+.card textarea.edit { flex: 1; min-width: 0; }
+.card .text { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card.timeline .text { -webkit-line-clamp: 5; }
+.card.scratch .text { -webkit-line-clamp: 6; }
+.card .placeholder, .card ::placeholder { color: var(--card-muted); }
+/* Scene number in front of the text, as in a shooting script, in the card's colour. */
+.card .num { margin-right: 6px; font-weight: 650; color: color-mix(in oklab, var(--c) 50%, var(--card-text)); font-variant-numeric: tabular-nums; }
+.card textarea.edit { display: block; margin: 0; padding: 0; font: inherit; color: inherit; background: transparent; border: 0; outline: none; resize: none; overflow: hidden; }
+
+/* ---------- Dragging ---------- */
+body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+body.dragging:has(.drag-layer.invalid), body.dragging:has(.drag-layer.invalid) * { cursor: not-allowed !important; }
+/* What it passes over doesn't answer the pointer: that's what's in the hand's to do. */
+body.dragging :is(.card, .divider) { pointer-events: none; }
+/* What you drag goes with the pointer. In the timeline its place stays open
+   until the drop, so nothing shifts mid-drag. */
+.card.dragged, .divider.dragged { visibility: hidden; }
+.slot:has(> .dragged) { background: var(--hover); border-radius: calc(var(--r-md) * var(--zoom)); }
+.divider.dragged > .divider-label { position: absolute; }
+.divider.dragged::after { visibility: visible; margin-left: 0; background: var(--line); }
+.drag-layer { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.ghost { position: absolute; transform-origin: 0 0; }
+.ghost .card { box-shadow: var(--shadow-drag); }
+.drag-layer.invalid { opacity: 0.5; }
+.ghost-divider {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: var(--fs-base);
+  font-weight: 650;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-drag);
+}
+.drag-count {
+  position: absolute;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--r-full);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+/* Where it would go: a bar a little taller than the cards it's between, or
+   wider than the row, cut clear of what's being dragged over it. */
+.drop-marker { position: absolute; }
+.drop-marker::before { content: ""; position: absolute; inset: -4px -0.5px; background: var(--accent); border-radius: 2px; box-shadow: 0 0 0 2px var(--panel); }
+.drop-marker.across::before { inset: -0.5px -4px; }
+.marquee {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* ---------- Empty areas ---------- */
+.flow-empty, .scratch-empty { pointer-events: none; user-select: none; }
+.hint { display: flex; gap: 8px; margin: 0; font-size: var(--fs-base); line-height: 20px; color: var(--muted); }
+.hint > svg { flex: none; margin: 1px 0; color: var(--accent); }
+.hint b { font-weight: 600; color: var(--text); }
+.place { border: 1.5px dashed var(--line-hover); border-radius: calc(var(--r-md) * var(--zoom)); }
+/* In the timeline, one after another where the first scenes go, further and
+   further off. What to do stays in view under them, however little room there is. */
+.timeline:has(> .flow-empty) { padding-bottom: 0; }
+.flow-empty .places { display: flex; gap: var(--tl-gap); overflow: hidden; }
+.flow-empty .place {
+  flex: none;
+  width: calc(var(--tl-w) * var(--zoom));
+  height: calc(var(--tl-h) * var(--zoom));
+  padding: calc(8.5px * var(--zoom));
+  font-size: calc(13px * var(--zoom));
+  font-weight: 650;
+  line-height: calc(18px * var(--zoom));
+  color: var(--line-stronger);
+}
+.flow-empty .place:nth-child(2) { opacity: 0.8; }
+.flow-empty .place:nth-child(3) { opacity: 0.62; }
+.flow-empty .place:nth-child(4) { opacity: 0.46; }
+.flow-empty .place:nth-child(5) { opacity: 0.32; }
+.flow-empty .place:nth-child(6) { opacity: 0.2; }
+.flow-empty .place:nth-child(7) { opacity: 0.1; }
+.flow-empty.held .place:first-child { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.flow-empty .hint { position: sticky; bottom: 0; margin-left: -3px; padding: 14px 0 12px; background: var(--panel); }
+/* In the scratch area, anywhere at all, with what to do in the middle. */
+.scratch-empty, .scratch-empty .places { position: absolute; inset: 0; }
+.scratch-empty { display: grid; place-items: center; }
+.scratch-empty .hint { padding: 6px 12px; background: var(--board); border-radius: var(--r-md); }
+.scratch-empty .place { position: absolute; width: calc(var(--sc-w) * var(--zoom)); height: calc(var(--sc-h) * var(--zoom)); }
+.scratch-empty .place:nth-child(1) { right: calc(50% + 150px + 250px * var(--zoom)); top: calc(50% - 124px * var(--zoom)); opacity: 0.45; }
+.scratch-empty .place:nth-child(2) { right: calc(50% + 150px); top: calc(50% - 30px * var(--zoom)); opacity: 0.8; }
+.scratch-empty .place:nth-child(3) { left: calc(50% + 160px); top: calc(50% - 140px * var(--zoom)); opacity: 0.8; }
+.scratch-empty .place:nth-child(4) { left: calc(50% + 160px + 236px * var(--zoom)); top: calc(50% + 8px * var(--zoom)); opacity: 0.45; }
+
+/* ---------- The Tab menu: what to add where the pointer is ---------- */
+.add-menu {
+  position: fixed;
+  z-index: 150;
+  width: 232px;
+  background: var(--raised);
+  border: 1px solid var(--raised-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  transform-origin: 0 0;
+  animation: pop-in var(--quick) var(--ease);
+}
+/* It has the keyboard for as long as the menu's open, so it needs no ring to say so. */
+.add-search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--raised-line); }
+.add-search > svg { color: var(--muted); }
+.add-search > input { flex: 1; min-width: 0; padding: 0; font: inherit; font-size: var(--fs-md); color: var(--text); background: none; border: 0; outline: none; }
+.add-menu ul { margin: 0; padding: 6px; list-style: none; }
+.add-menu li { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 10px; font-size: var(--fs-md); font-weight: 500; border-radius: var(--r-sm); cursor: pointer; }
+.add-menu li > svg { color: var(--muted); }
+.add-menu li.active { background: var(--raised-hover); }
+.add-menu li.active > svg { color: var(--accent); }
+.add-menu .add-none { color: var(--muted); cursor: default; }

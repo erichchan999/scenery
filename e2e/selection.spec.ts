@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
+import { test as servedTest, openSampleBoard } from "./fakeFiles";
 
 const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const selectedIds = (page: Page) =>
@@ -35,7 +36,7 @@ test.describe("selecting with a box in the scratch area", () => {
     await drag(page, { x: s1.x - 10, y: s1.y - 10 }, { x: s1.x + 30, y: s1.y + 30 });
     const s4 = await box(page, '[data-card-id="s4"]');
     await page.keyboard.down("Shift");
-    await drag(page, { x: s4.x - 10, y: s4.y + s4.height + 10 }, { x: s4.x + 30, y: s4.y + s4.height - 30 });
+    await drag(page, { x: s4.x - 10, y: s4.y + 90 }, { x: s4.x + 30, y: s4.y + 50 });
     await page.keyboard.up("Shift");
     expect(await selectedIds(page)).toEqual(["s1", "s4"]);
   });
@@ -158,5 +159,74 @@ test.describe("Ctrl+A", () => {
     await page.keyboard.press("Control+a");
     await page.keyboard.type("INT. NEW PLACE - DAY");
     await expect(card(page, "c1").locator("textarea.edit")).toHaveValue("INT. NEW PLACE - DAY");
+  });
+});
+
+test.describe("the selection bar", () => {
+  const WIDTHS = [1440, 1200, 1000, 900, 800, 768];
+  /** The top bar's title, selection bar and file name follow one another, none running into the next. */
+  async function expectClear(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 700 });
+    const [title, bar, file] = [await box(page, ".board-title, .board-title-input"), await box(page, ".selbar"), await box(page, ".file-status")];
+    expect(bar.x, `clear of the title at ${width}px`).toBeGreaterThan(title.x + title.width);
+    expect(file.x, `clear of the file's name at ${width}px`).toBeGreaterThan(bar.x + bar.width);
+    // What's after it is where it always is.
+    const theme = await box(page, ".theme-toggle");
+    expect(theme.x + theme.width).toBeLessThanOrEqual(width);
+  }
+
+  servedTest("keeps clear of the project's title and the file's name in any window, however long they are", async ({ served: page }) => {
+    const long = "The Night Bus to the Far End of the Long Coast Road and Back Again Before Morning";
+    await openSampleBoard(page, `${long}.scenery`);
+    await card(page, "c1").click();
+    for (const width of WIDTHS) await expectClear(page, width);
+    await page.locator(".board-title").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(long);
+    await page.keyboard.press("Enter");
+    await card(page, "c1").click();
+    for (const width of WIDTHS) await expectClear(page, width);
+    // Nor while that long title's being changed.
+    await page.locator(".board-title").click();
+    await expect(page.locator(".board-title-input")).toBeFocused();
+    for (const width of WIDTHS) await expectClear(page, width);
+  });
+
+  for (const name of ["Up.scenery", "The Last Fare.scenery"])
+    servedTest(`where there's room for it all, nothing in the top bar moves when something's selected: ${name}`, async ({ served: page }) => {
+      await openSampleBoard(page, name);
+      const where = () =>
+        page.locator(".topbar > :not(.topbar-middle), .file-name").evaluateAll((els) => els.map((el) => [el.className, el.getBoundingClientRect().x, el.getBoundingClientRect().width]));
+      for (const width of [1440, 1200]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".selbar")).toHaveCount(0);
+        const before = await where();
+        await card(page, "c1").click();
+        await expect(page.locator(".selbar")).toBeVisible();
+        expect(await where()).toEqual(before);
+      }
+    });
+
+  test("in a narrow window it goes without words, its buttons still named and all there to press", async ({ app: page }) => {
+    const titleWidth = async () => (await box(page, ".board-title")).width;
+    const whole = await titleWidth();
+    await card(page, "c1").click();
+    const word = page.locator(".selbar .bar-btn > span", { hasText: "Duplicate" });
+    await expect(word).toBeVisible();
+    for (const width of [1000, 900]) {
+      await expectClear(page, width);
+      await expect(word).toBeHidden();
+      // Nothing of the title is given up for it, not even a fraction of a pixel, which would cost it letters.
+      expect(await titleWidth()).toBe(whole);
+    }
+    const bar = page.getByRole("toolbar", { name: "Selection" });
+    await expect(bar.getByRole("group", { name: "Colour" }).getByRole("button")).toHaveCount(9);
+    await bar.getByRole("button", { name: "purple" }).click();
+    await expect(bar.getByRole("button", { name: "purple" })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "Duplicate" }).click();
+    await expect(page.locator(".timeline .card")).toHaveCount(13);
+    await bar.getByRole("button", { name: "Delete" }).click();
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
   });
 });

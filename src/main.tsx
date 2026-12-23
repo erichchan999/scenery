@@ -1,12 +1,23 @@
 import { render } from "preact";
 import { App } from "./components/App";
+import { Tooltip } from "./components/Tooltip";
 import { autoSave, notice, startUp } from "./files";
 import { installClipboard } from "./cardClipboard";
 import { APP_NAME } from "./appName";
 import { SCRATCH_CARD, TIMELINE_CARD, TIMELINE_GAP } from "./model";
 import { elementStyles } from "./script";
 import { applyTheme } from "./theme";
-import "./styles.css";
+import "./styles/fonts.css";
+import "./styles/base.css";
+import "./styles/chrome.css";
+import "./styles/start.css";
+import "./styles/cards.css";
+import "./styles/script.css";
+import "./styles/margin.css";
+import "./styles/dialogs.css";
+import "./styles/compare.css";
+import "./styles/contrast.css";
+import "./styles/print.css";
 import "./themes/dark.css";
 import "./themes/light.css";
 
@@ -56,5 +67,9 @@ if (location.protocol === "https:" || location.hostname === "localhost") {
 }
 
 render(<App />, document.getElementById("app")!);
+// Over everything, dialogs and all.
+const tips = document.createElement("div");
+document.body.append(tips);
+render(<Tooltip />, tips);
 installClipboard();
 void startUp();

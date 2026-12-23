@@ -23,8 +23,9 @@ interface Props {
   number?: number;
 }
 
-/** A card's colour (or a colour swatch's), for its `style`. */
-export const colorStyle = (color: ColorName | null) => (color ? { "--c": `var(--${color})` } : undefined);
+/** A card's colour (or a colour swatch's), for its `style`: the colour itself, and the stock a card of it is on. */
+export const colorStyle = (color: ColorName | null) =>
+  color ? { "--c": `var(--${color})`, "--card": `var(--${color}-card)` } : undefined;
 
 /**
  * Pressing and clicking a card or divider. A press selects it (Shift:

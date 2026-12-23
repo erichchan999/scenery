@@ -1,0 +1,51 @@
+/* ---------- Printing ---------- */
+@media screen {
+  #print-root { display: none; }
+}
+@media print {
+  html, body, #app { height: auto; }
+  body.printing { overflow: visible; color: #000; background: #fff; font-size: 11pt; }
+  body.printing #app, .tooltip { display: none; }
+  #print-root { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Beat sheet. Paper stays white whatever the theme, so its colour dots use
+   one fixed set of the card colours, strong enough to see on paper. */
+#print-root {
+  --red: #e06c75;
+  --orange: #e5945a;
+  --yellow: #e2c07a;
+  --green: #8cc27a;
+  --teal: #56b6c2;
+  --blue: #6fa3ef;
+  --purple: #b48ead;
+  --pink: #e48bb5;
+}
+
+.beats { width: calc(100% - 1.5in); margin: 0 0.75in; border-collapse: collapse; }
+.beats .page-gap { height: 0.6in; padding: 0; }
+.beats td { padding: 0; vertical-align: top; }
+.beats tr { break-inside: avoid; }
+.beats-title h1 { margin: 0; font-size: 18pt; }
+.beats-title p { margin: 2pt 0 8pt; color: #555; font-size: 9.5pt; }
+.beats-divider td { padding: 11pt 0 3pt; font-size: 9pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid #999; }
+.beats-divider + .beat td { padding-top: 5pt; }
+.beat td { padding: 2.5pt 0; font-size: 10pt; line-height: 1.32; }
+.beat .beat-num { width: 0.32in; padding-right: 0.08in; text-align: right; font-weight: 700; color: #333; }
+.beat .beat-color { width: 0.16in; }
+.beat .beat-color span { display: block; width: 0.07in; height: 0.07in; margin-top: 4pt; border-radius: 50%; background: var(--c); }
+.beat .beat-text { white-space: pre-line; }
+
+/* The script, printed: US Letter, 12pt Courier, six lines to the inch,
+   with the text starting 1in from the top. Rows come already wrapped and
+   paged (paginate.ts); main.tsx puts each element's place in the page. */
+.print-script { color: #000; font: 12pt / 12pt var(--font-script); }
+.script-page { position: relative; width: 8.5in; height: 11in; padding-top: 1in; overflow: hidden; break-after: page; }
+.script-page:last-child { break-after: auto; }
+.script-page .row { height: 12pt; white-space: pre; }
+.script-page .page-number { position: absolute; top: 0.5in; right: 1in; }
+/* The title page: its parts placed on the page (see titlePage.ts), lines wrapping within the margins. */
+.title-page > div { position: absolute; white-space: pre-wrap; overflow-wrap: anywhere; }
+.title-middle { left: 1.5in; width: 6in; text-align: center; }
+.title-contact { left: 1.5in; bottom: 1in; max-width: 3.5in; }
+.title-draft { right: 1in; bottom: 1in; max-width: 2.5in; text-align: right; }
