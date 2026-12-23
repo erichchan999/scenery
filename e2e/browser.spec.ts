@@ -147,6 +147,20 @@ test("New project: named straight away, saved as you go, and reopened after the 
   await kept(page);
 });
 
+test("closing the page with a title still being typed asks first; staying, the project has it", async ({ kept: page }) => {
+  await newBoard(page, "Heist");
+  await title(page).click();
+  await page.keyboard.type("The Long Heist");
+  const asks = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const ask = await asks;
+  expect(ask.type()).toBe("beforeunload");
+  await ask.dismiss();
+  await expect(title(page)).toHaveText("The Long Heist");
+  await kept(page);
+  expect(await stored(page)).toEqual([expect.objectContaining({ title: "The Long Heist" })]);
+});
+
 test("several boards: all in one list on the start screen, the last one opened first, to open or remove", async ({ kept: page }) => {
   await newBoard(page);
   await expect(title(page)).toHaveText("Untitled");

@@ -236,9 +236,10 @@ function SpotifyFrame({ url }: { url: string }) {
   );
 }
 
-/** Under a comment or note that's on nothing any more: what it was on, if that's known (cut short). */
+/** Under a comment or note that's on nothing any more: what it was on, if that's known (cut short, but not in the middle of an emoji). */
 export function OnNothing({ what, quote }: { what: string; quote: string }) {
-  const said = quote.length > 80 ? `${quote.slice(0, 79)}…` : quote;
+  const letters = Array.from(quote);
+  const said = letters.length > 80 ? `${letters.slice(0, 79).join("")}…` : quote;
   return <p class="comment-gone">{quote ? `${what} is gone: “${said}”` : `${what} is gone.`}</p>;
 }
 

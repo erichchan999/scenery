@@ -38,7 +38,7 @@ import { ELEMENTS } from "../script";
 import { pointerArea, pointerAt } from "../pointer";
 import { draggingIds } from "../drag";
 import { AddMenu, addAreaAt, closeAddMenu, openAddMenu } from "./AddMenu";
-import { compareOpen, dialogOpen, exportOpen, helpOpen, importOffer, pictureOpen, question, renameDraftOpen, titlePageOpen } from "../dialogs";
+import { compareOpen, dialogOpen, exportOpen, finishTitle, helpOpen, importOffer, pictureOpen, question, renameDraftOpen, titlePageOpen } from "../dialogs";
 import { ExportDialog } from "./ExportDialog";
 import { RenameDraftDialog } from "./Drafts";
 import { ImportDraftDialog } from "./ImportDraftDialog";
@@ -53,12 +53,6 @@ import { ThemeToggle } from "./ThemeToggle";
 import { TitlePageDialog } from "./TitlePageDialog";
 import { openFind } from "./FindBar";
 import { commentKey, elementKey, historyKey, isTextField, shortcutKey } from "../dom";
-
-/** Rename the board to what's typed in its title field, if that's open. */
-function finishTitle() {
-  const el = document.activeElement;
-  if (el instanceof HTMLInputElement && el.classList.contains("board-title-input")) el.blur();
-}
 
 function onKeyDown(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey;

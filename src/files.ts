@@ -40,7 +40,7 @@ import {
   type KeptFields,
   type KeptInfo,
 } from "./browserBoards";
-import { ask, titleEditing } from "./dialogs";
+import { ask, finishTitle, titleEditing } from "./dialogs";
 import { APP_NAME } from "./appName";
 import { sameGroups } from "./tabs";
 import { recall, remember } from "./prefs";
@@ -419,6 +419,7 @@ export async function idle() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", (e) => {
+    finishTitle(); // one still being typed would be lost too
     if (!hasUnsavedChanges()) return;
     void save();
     e.preventDefault();

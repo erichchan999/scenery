@@ -231,6 +231,21 @@ test.describe("comments", () => {
     await expect(card(page).locator(".comment-gone")).toHaveText("The text it was on is gone: “Ruth”");
   });
 
+  test("what one was on is cut short if it's long, though not in the middle of an emoji", async ({ app: page }) => {
+    await openScript(page);
+    await line(page, 5).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    const start = `${"x".repeat(78)}🚕`;
+    await page.keyboard.insertText(`${start} goes by`);
+    await page.keyboard.press("Control+Alt+m"); // on its line
+    await page.keyboard.type("Whose?");
+    await page.keyboard.press("Control+Enter");
+    await select(page, 6, 0, start.length + 8);
+    await page.keyboard.press("Backspace");
+    await expect(card(page).locator(".comment-gone")).toHaveText(`The text it was on is gone: “${start}…”`);
+  });
+
   test("stay on their words when a key that does nothing (Backspace at the very start) comes before a change further on", async ({ app: page }) => {
     await openScript(page);
     await comment(page, 2, 0, 4, "How hard?");

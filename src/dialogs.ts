@@ -69,3 +69,9 @@ export const dialogOpen = () =>
 
 /** The board's title is being retyped in the top bar (after a click on it, or straight after New board). */
 export const titleEditing = signal(false);
+
+/** Rename the board to what's typed in its title field, if that's open. */
+export function finishTitle() {
+  const el = document.activeElement;
+  if (el instanceof HTMLInputElement && el.classList.contains("board-title-input")) el.blur();
+}

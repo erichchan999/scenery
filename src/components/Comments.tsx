@@ -58,7 +58,7 @@ function Avatar({ id }: { id: string }) {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return (
     <span class="avatar" style={{ "--who": `var(--${HUES[h % HUES.length]})` }} aria-hidden="true">
-      {personName(board.value, id).charAt(0).toUpperCase()}
+      {Array.from(personName(board.value, id))[0].toUpperCase()}
     </span>
   );
 }
