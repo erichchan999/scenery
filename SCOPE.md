@@ -20,7 +20,7 @@ switch that off).
 | Layout | Cards: timeline on top, scratch area below, draggable divider between. Script: the page as it prints. Side by side: each with its own tab bar, a draggable divider between |
 | Timeline | Wrapping rows (whole story visible at once), cards numbered 1..N, Ctrl+wheel zoom |
 | Structure | Named dividers ("ACT II", "Midpoint") placed and moved like cards |
-| Scratch area | Infinite canvas, pan + Ctrl+wheel zoom, cards anywhere |
+| Scratch area | Infinite canvas, middle-drag to pan, wheel to zoom, cards anywhere |
 | Card content | One text, as many lines as you like: a slugline, a beat, a note. Nothing else |
 | Editing | Inline: click the text on the card and type |
 | Script | Standard screenplay format as you type: scene, action, character, parenthetical, dialogue, transition, shot, each with its icon. Enter goes on to what usually comes next; suggestions for headings, names and transitions; (CONT'D) by itself |
@@ -108,8 +108,10 @@ switch that off).
   (and no smaller than 20%; with no scenes yet, 100%). Remembered in the file,
   as the scratch area's zoom is.
 - Bottom: **scratch area**, an endless canvas. Middle-drag anywhere (even
-  starting on a card) to move around, wheel to scroll, Ctrl+wheel to zoom
-  around the cursor (20%–200%), a button or Ctrl+0 to fit everything in view.
+  starting on a card) to move around, wheel to zoom around the cursor
+  (20%–200%; with Ctrl too, as everywhere else), Shift+wheel to go sideways,
+  a button or Ctrl+0 to fit everything in view. The wheel does nothing while
+  it's held to move around, or while a selection box is being drawn.
   Left-drag on empty space draws a selection box. Its dots move and zoom with
   the cards, every second one fading away before they'd crowd. "Scratch" is
   written on the board itself, so cards lie over it. Writing in a card past

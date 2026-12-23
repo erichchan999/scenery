@@ -10,6 +10,7 @@ describe("what a tooltip says, and its keys", () => {
     expect(withKeys("Delete (Delete key)")).toEqual({ text: "Delete", keys: ["Delete"] });
     expect(withKeys("Note (Ctrl+Alt+N)")).toEqual({ text: "Note", keys: ["Ctrl", "Alt", "N"] });
     expect(withKeys("Zoom in (Ctrl+wheel)")).toEqual({ text: "Zoom in", keys: ["Ctrl", "wheel"] });
+    expect(withKeys("Zoom in (wheel)")).toEqual({ text: "Zoom in", keys: ["wheel"] });
     expect(withKeys("Action (Ctrl+2)")).toEqual({ text: "Action", keys: ["Ctrl", "2"] });
     expect(withKeys("Mouse and keyboard (?)")).toEqual({ text: "Mouse and keyboard", keys: ["?"] });
   });

@@ -33,7 +33,7 @@ interface Tip {
 const tip = signal<Tip | null>(null);
 
 /** Keys in brackets at the end: one there's a name for, or any with Ctrl, Alt or Shift. */
-const KEYS = /^([\s\S]*\S)\s*\((Enter|Esc|Delete key|\?|(?:(?:Ctrl|Alt|Shift)\+)+(?:Enter|wheel|\S))\)$/;
+const KEYS = /^([\s\S]*\S)\s*\((Enter|Esc|Delete key|wheel|\?|(?:(?:Ctrl|Alt|Shift)\+)+(?:Enter|wheel|\S))\)$/;
 
 /** "Duplicate (Ctrl+D)" is what it says, "Duplicate", and its keys, Ctrl and D. Any other brackets ("(the file stays)", a draft's own) are part of what it says. */
 export function withKeys(title: string): { text: string; keys: string[] } {

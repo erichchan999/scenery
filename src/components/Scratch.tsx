@@ -59,20 +59,23 @@ export function Scratch() {
   useEffect(() => {
     const el = ref.current!;
     viewportEl = el;
-    // Registered by hand: Preact's onWheel is passive, and we must stop
-    // Ctrl+wheel from zooming the whole page.
+    // The wheel zooms around the pointer, with Ctrl or without. Registered by
+    // hand: Preact's onWheel is passive, and we must stop Ctrl+wheel from
+    // zooming the whole page.
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      // The wheel is the button that pans, and easily turns while it's held; and
+      // a box being drawn lies over the cards as they are.
+      if (pan.current || box.current) return;
       const d = wheelPixels(e, el.clientHeight);
       const cam = camera.value;
-      if (e.ctrlKey || e.metaKey) {
-        const r = el.getBoundingClientRect();
-        camera.value = zoomAt(cam, { x: e.clientX - r.left, y: e.clientY - r.top }, Math.exp(-d.y * 0.002));
-      } else {
-        // Shift+wheel on a mouse scrolls sideways.
-        const [dx, dy] = e.shiftKey && d.x === 0 ? [d.y, 0] : [d.x, d.y];
-        camera.value = { ...cam, pan: { x: cam.pan.x - dx, y: cam.pan.y - dy } };
+      if (!e.ctrlKey && !e.metaKey && (e.shiftKey || d.y === 0)) {
+        // Shift+wheel, or a wheel that tilts, scrolls sideways.
+        camera.value = { ...cam, pan: { x: cam.pan.x - (d.x || d.y), y: cam.pan.y } };
+        return;
       }
+      const r = el.getBoundingClientRect();
+      camera.value = zoomAt(cam, { x: e.clientX - r.left, y: e.clientY - r.top }, Math.exp(-d.y * 0.002));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -186,6 +189,7 @@ export function Scratch() {
         outLabel="Zoom out"
         inLabel="Zoom in"
         fitTitle="Fit all cards (Ctrl+0)"
+        wheel="wheel"
       />
     </section>
   );

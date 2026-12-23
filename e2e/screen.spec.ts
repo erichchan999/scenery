@@ -158,28 +158,66 @@ test("middle-dragging pans the scratch area, even starting on a card", async ({ 
   await expect(page.locator(".app")).toHaveAttribute("data-can-undo", "false");
 });
 
-test("wheel pans; Ctrl+wheel zooms around the cursor", async ({ app: page }) => {
+test("the wheel zooms the scratch area around the cursor, with Ctrl or without; Shift+wheel goes sideways", async ({ app: page }) => {
   const card = '.scratch [data-card-id="s2"]';
+  const pct = page.locator(".scratch .zoom-controls .pct");
   const spot = await emptyScratchSpot(page);
   await page.mouse.move(spot.x, spot.y);
 
-  const a = await box(page, card);
-  await page.mouse.wheel(0, 100);
-  await expect.poll(async () => (await box(page, card)).y).toBeCloseTo(a.y - 100, 0);
-
-  const b = await box(page, card);
+  /** Turns the wheel, and checks the card kept its place relative to the cursor's spot, which stayed put. */
+  const zoomBy = async (dy: number, shows: string) => {
+    const b = await box(page, card);
+    await page.mouse.wheel(0, dy);
+    await expect(pct).toHaveText(shows);
+    const c = await box(page, card);
+    const k = c.width / b.width;
+    expect(k).toBeCloseTo(Math.exp(-dy * 0.002), 2);
+    expect(c.x - spot.x).toBeCloseTo((b.x - spot.x) * k, 0);
+    expect(c.y - spot.y).toBeCloseTo((b.y - spot.y) * k, 0);
+  };
+  await zoomBy(-200, "149%");
+  await zoomBy(300, "82%");
   await page.keyboard.down("Control");
-  await page.mouse.wheel(0, -200);
+  await zoomBy(-100, "100%");
   await page.keyboard.up("Control");
-  await expect(page.locator(".scratch .zoom-controls .pct")).not.toHaveText("100%");
-  const c = await box(page, card);
-  const k = c.width / b.width;
-  expect(k).toBeGreaterThan(1);
-  // The card moved away from the cursor in proportion: the cursor's spot stayed put.
-  expect(c.x - spot.x).toBeCloseTo((b.x - spot.x) * k, 0);
-  expect(c.y - spot.y).toBeCloseTo((b.y - spot.y) * k, 0);
   // The page itself didn't zoom.
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+
+  const a = await box(page, card);
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Shift");
+  await expect.poll(async () => (await box(page, card)).x).toBeCloseTo(a.x - 100, 0);
+  expect((await box(page, card)).y).toBeCloseTo(a.y, 0);
+  await expect(pct).toHaveText("100%");
+});
+
+test("the wheel turning while it's held to pan, or while a box is drawn, doesn't zoom the scratch area", async ({ app: page }) => {
+  const card = '.scratch [data-card-id="s1"]';
+  const pct = page.locator(".scratch .zoom-controls .pct");
+  const spot = await emptyScratchSpot(page);
+  const before = await box(page, card);
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(spot.x - 60, spot.y + 40, { steps: 3 });
+  await page.mouse.wheel(0, -200);
+  await page.mouse.move(spot.x - 100, spot.y + 60, { steps: 3 });
+  await page.mouse.up({ button: "middle" });
+  const after = await box(page, card);
+  expect(after.x - before.x).toBeCloseTo(-100, 0);
+  expect(after.y - before.y).toBeCloseTo(60, 0);
+  await expect(pct).toHaveText("100%");
+
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.mouse.move(spot.x - 60, spot.y + 40, { steps: 3 });
+  await expect(page.locator(".marquee")).toHaveCount(1);
+  await page.mouse.wheel(0, -200);
+  await page.mouse.up();
+  await expect(pct).toHaveText("100%");
+  // Let go, it zooms again.
+  await page.mouse.wheel(0, -200);
+  await expect(pct).toHaveText("149%");
 });
 
 test("writing past the scratch area's edge moves the view along with it, name, dots and all staying true", async ({ app: page }) => {
