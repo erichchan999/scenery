@@ -65,8 +65,13 @@ export function Modal({ title, says, onClose, wide, children }: { title: string;
   useEscape(true, onClose);
   useKeyboardIn(dialog);
   const id = useRef(`modal-title-${++nextId}`).current;
+  const pressOutside = (e: MouseEvent) => {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault(); // it would take the keyboard from where closing puts it back
+    onClose();
+  };
   return (
-    <div class="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div class="modal-backdrop" onMouseDown={pressOutside}>
       <div
         ref={dialog}
         class={`modal${wide ? " wide" : says ? " question" : ""}`}

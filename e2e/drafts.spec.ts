@@ -4,7 +4,7 @@
 // "Comments", "Notes", "Importing a draft" and "Comparing drafts".
 
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, answer, box } from "./fixtures";
+import { test, expect, answer, box, twice } from "./fixtures";
 import { SAMPLE_FILE, controls, readBoard, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
 import { sampleBoard, sampleScript } from "../src/sample";
@@ -85,6 +85,8 @@ async function note(page: Page, i: number, from: number, to: number, text: strin
 
 /** The project as saved in its file. */
 const fileOf = (page: Page) => readBoard(page, SAMPLE_FILE);
+/** What its first draft's comments say, in the file. */
+const saidInFile = async (page: Page) => (await fileOf(page)).drafts[0].comments.map((c: Comment) => c.body);
 
 const MARKS = ["scenery-comment", "scenery-resolved", "scenery-comment-active", "scenery-resolved-active", "scenery-note", "scenery-note-active"];
 /** How many pieces of the script each kind of mark is on. */
@@ -107,6 +109,36 @@ const SONG = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC";
 const PLAYER = "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC";
 /** A picture, one pixel. */
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const STREET = { type: "image", src: `data:image/png;base64,${PNG}`, alt: "Street", width: 1, height: 1 };
+
+/** From now on, a picture takes until it's `read` to come in, as a big one can take a while. */
+async function slowPictures(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __read: () => void };
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await new Promise<void>((r) => (w.__read = r));
+      return decode.call(this);
+    };
+  });
+  return {
+    /** Paste a picture, "Street.png", where the keyboard is. */
+    paste: (bytes: string) =>
+      page.evaluate((bytes) => {
+        const data = new DataTransfer();
+        data.items.add(new File([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], "Street.png", { type: "image/png" }));
+        document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }, bytes),
+    read: async () => {
+      await page.waitForFunction(() => "__read" in window);
+      await page.evaluate(() => {
+        const w = window as unknown as { __read?: () => void };
+        w.__read!();
+        delete w.__read;
+      });
+    },
+  };
+}
 
 test.describe("comments", () => {
   test("select some text, Ctrl+Alt+M, write: a comment beside the page, level with its text, which is marked; saved with the project", async ({ app: page }) => {
@@ -120,6 +152,7 @@ test.describe("comments", () => {
     await page.keyboard.press("Control+Alt+m");
     const writing = page.getByRole("article", { name: "New comment" });
     await expect(writing.getByRole("button", { name: "Comment", exact: true })).toBeDisabled();
+    await writing.getByRole("button", { name: "Comment", exact: true }).click({ force: true }); // pressed too soon: nothing, and it can still be written
     await page.keyboard.type("Which city?");
     await page.keyboard.press("Control+Enter");
 
@@ -251,12 +284,12 @@ test.describe("comments", () => {
     await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again."); // only suggested
     await expect.poll(async () => (await fileOf(page)).drafts[0].comments[0]?.body).toEqual([text("Let it build?"), { type: "script", lines: written.map(([type, text]) => ({ type, text })) }]);
 
-    // Its Copy button, then Ctrl+V in the script: the lines, elements and all.
-    await posted.getByRole("button", { name: "Copy the script" }).click();
-    await expect(posted.locator(".block-copy")).toHaveText("Copied");
+    // Its Copy button, then Ctrl+V in the script, the caret there already: the lines, elements and all.
     await line(page, 49).click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
+    await posted.getByRole("button", { name: "Copy the script" }).click();
+    await expect(posted.locator(".block-copy")).toHaveText("Copied");
     await page.keyboard.press("Control+v");
     expect((await lines(page)).slice(49)).toEqual([["action", "She starts the engine anyway."], ...written, ["transition", "CUT TO:"]]);
 
@@ -317,8 +350,8 @@ test.describe("comments", () => {
       { type: "spotify", url: SONG },
     ]);
 
-    await posted.locator(".block-picture").click();
     const big = page.getByRole("dialog", { name: "Wet street" });
+    await twice(page, posted.locator(".block-picture"), () => expect(big).toBeVisible());
     await expect(big.locator("img")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(big).toHaveCount(0);
@@ -395,6 +428,95 @@ test.describe("comments", () => {
     expect(straightAfter).toBe("TEXTAREA");
     await page.keyboard.type("!");
     await expect.poll(async () => (await inIt()).filter(Boolean)).toEqual(["Play", "♪", "now!", "[one]", "[two]"]);
+  });
+
+  test("a picture that takes a while to come in: what's typed meanwhile goes after it, and posted meanwhile, it goes once it's in; one that can't be shown leaves the words as they were", async ({ app: page }) => {
+    await openScript(page);
+    const { paste, read } = await slowPictures(page);
+    const writing = page.getByRole("article", { name: "New comment" });
+    const words = () => writing.locator("textarea").evaluateAll((all) => all.map((t) => (t as HTMLTextAreaElement).value));
+    /** A comment saying "Like this street here", with "this street" selected. */
+    const start = async () => {
+      await line(page, 2).click();
+      await page.keyboard.press("Control+Alt+m");
+      await expect(writing.getByRole("textbox", { name: "Comment" })).toBeFocused();
+      await page.keyboard.type("Like this street here");
+      for (let n = 0; n < 5; n++) await page.keyboard.press("ArrowLeft");
+      for (let n = 0; n < 11; n++) await page.keyboard.press("Shift+ArrowLeft");
+    };
+
+    await start();
+    await paste(btoa("Not a picture"));
+    await read();
+    await expect(page.locator(".banner")).toContainText("Couldn't put in “Street.png”");
+    expect(await words()).toEqual(["Like this street here"]);
+    await expect(writing.getByRole("textbox", { name: "Comment" })).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await start();
+    await paste(PNG);
+    await page.keyboard.type("but wetter, ");
+    await page.keyboard.press("Control+Enter");
+    await expect(writing).toBeVisible();
+    // The keyboard gone on to something else by then, it stays there.
+    await line(page, 5).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Sle");
+    await read();
+    await expect(writing).toHaveCount(0);
+    await page.keyboard.type("et.");
+    await expect(line(page, 5)).toHaveText(/ Sleet\.$/);
+    await expect.poll(() => saidInFile(page)).toEqual([[text("Like"), STREET, text("but wetter, here")]]);
+  });
+
+  test("a picture still on its way as its box goes is there once it's back, or gone if that's cancelled", async ({ app: page }) => {
+    await openScript(page);
+    const { paste, read } = await slowPictures(page);
+    const away = async () => {
+      await page.getByRole("tab", { name: "Cards" }).click();
+      await expect(editor(page)).toHaveCount(0);
+      await page.getByRole("tab", { name: "Script" }).click();
+    };
+    const writing = page.getByRole("article", { name: "New comment" });
+    await line(page, 2).click();
+    await page.keyboard.press("Control+Alt+m");
+    await page.keyboard.type("Like this");
+    await paste(PNG);
+    await away();
+    await writing.getByRole("textbox", { name: "Comment" }).first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(":");
+    await read();
+    await expect(writing.getByRole("img", { name: "Street" })).toBeVisible();
+    await page.keyboard.press("Control+Enter");
+    await expect.poll(() => saidInFile(page)).toEqual([[text("Like this:"), STREET]]);
+
+    const reply = card(page).getByRole("textbox", { name: "Reply" });
+    await reply.click();
+    await page.keyboard.type("Hm");
+    await paste(PNG);
+    await page.keyboard.press("Escape");
+    await read();
+    await away();
+    await expect(reply).toHaveValue("");
+    await expect(card(page).getByRole("button", { name: "Reply", exact: true })).toBeHidden();
+  });
+
+  test("something taken out with its ×, the caret stays where it was in the text below it", async ({ app: page }) => {
+    await openScript(page);
+    await line(page, 2).click();
+    await page.keyboard.press("Control+Alt+m");
+    const writing = page.getByRole("article", { name: "New comment" });
+    await page.keyboard.type("Above");
+    await writing.getByRole("button", { name: "Script", exact: true }).click();
+    await page.keyboard.type("Sleet.");
+    const below = writing.locator("textarea").last();
+    await below.click();
+    await page.keyboard.type("Beow");
+    for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowLeft");
+    await writing.getByRole("button", { name: "Take out this script" }).click();
+    await page.keyboard.type("l");
+    await expect(writing.locator("textarea")).toHaveValue("Above\nBelow");
   });
 
   test("where the browser can't make a WebP picture (Safari), what's clear in one that's shrunk is white, not black", async ({ app: page }) => {
@@ -1236,6 +1358,15 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await expect(line(page, 7)).toHaveText(`Z${sampleScript()[7].text.slice(3)}`);
     await expect(line(page, 7).locator(":scope *:not(.page-turn):not(br)")).toHaveCount(0);
     await expect.poll(async () => (await fileOf(page)).drafts[0].script[7]).toEqual({ type: "action", text: "Z" + sampleScript()[7].text.slice(3) });
+
+    // Turned on with nothing selected, it's for what's typed there, not once something's been deleted:
+    // though keys come faster than the browser says that the caret's moved (it's kept from saying so here).
+    await page.evaluate(() => document.addEventListener("selectionchange", (e) => e.stopImmediatePropagation(), true));
+    await page.keyboard.press("Control+b");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("Why");
+    await expect(line(page, 7)).toHaveText(`Why${sampleScript()[7].text.slice(3)}`);
+    await expect(line(page, 7).locator(".mark-b")).toHaveCount(0);
   });
 
   test("a spelling correction in a line with something bold in it replaces the word it's for, wherever the caret is", async ({ app: page }) => {
@@ -1292,6 +1423,17 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await expect(counted).toHaveText(`2 of ${count}`);
     await page.keyboard.press("Shift+Enter");
     await expect(counted).toHaveText(`1 of ${count}`);
+    // ↓ and ↑ clicked, it's still the box that has the keyboard: another word goes there, not over the script.
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(counted).toHaveText(`2 of ${count}`);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("taxi");
+    await expect(find).toHaveValue("taxi");
+    expect((await lines(page)).map(([type, text]) => ({ type, text }))).toEqual(sampleScript().map(({ type, text }) => ({ type, text })));
+    await expect(counted).toHaveText(`1 of ${count}`);
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(counted).toHaveText(`${count} of ${count}`);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("search", { name: "Find in the script" })).toHaveCount(0);
@@ -1299,9 +1441,14 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     expect(await page.evaluate(() => getSelection()!.toString())).toBe("TAXI");
     await expect.poll(() => page.evaluate(() => CSS.highlights.get("scenery-find")?.size ?? 0)).toBe(0);
 
-    // What's selected is what's looked for.
+    // What's selected is what's looked for. Esc closes it from its buttons too.
     await page.keyboard.press("Control+f");
     await expect(find).toHaveValue("TAXI");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Previous", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(find).toHaveCount(0);
+    await page.keyboard.press("Control+f");
     await find.fill("zebra crossing");
     await expect(counted).toHaveText("Not found");
 
@@ -1311,6 +1458,20 @@ test.describe("bold, italic and underline; finding; a locked draft", () => {
     await expect(page.locator(".board-title-input")).toBeFocused();
     await expect(editor(page)).toBeVisible();
     await expect(find).toHaveCount(0);
+  });
+
+  test("nothing found, Esc goes back to where the caret was, straight after typing too", async ({ app: page }) => {
+    await openScript(page);
+    // Keys come faster than the browser says that the caret's moved: it's kept from saying so here.
+    await page.evaluate(() => document.addEventListener("selectionchange", (e) => e.stopImmediatePropagation(), true));
+    await line(page, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" OR S");
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("zebra");
+    await page.keyboard.press("Escape");
+    await page.keyboard.type("O");
+    await expect(line(page, 0)).toHaveText(`${sampleScript()[0].text} OR SO`);
   });
 
   test("the script changed so there are fewer to find, the last is the one looked at, and what Esc selects", async ({ app: page }) => {

@@ -59,5 +59,31 @@ export async function pictureFromFile(file: File): Promise<Block> {
   return { type: "image", src, alt, width, height };
 }
 
+/** What's being read, by the place kept for it. */
+const coming = new WeakMap<Block, Promise<Block>>();
+/** The last one asked for: they're read one at a time, as a big one takes a lot of memory. */
+let last: Promise<unknown> = Promise.resolve();
+
+/**
+ * The place for a picture from a file, in what's being written. It goes in
+ * at once, as reading a picture can take a moment; `whenIn` has the picture
+ * to put there.
+ */
+export function placeForPicture(file: File): Block {
+  const place: Block = { type: "image", src: "", alt: "", width: 0, height: 0 };
+  const picture = last.then(() => pictureFromFile(file));
+  last = picture.catch(() => {});
+  coming.set(
+    place,
+    picture.catch(() => {
+      throw new Error(`Couldn't put in “${file.name}”: it isn't a picture this browser can show.`);
+    }),
+  );
+  return place;
+}
+
+/** The picture a place is kept for, once it's been read; it throws, saying why, if there won't be one. */
+export const whenIn = (place: Block) => coming.get(place)!;
+
 /** The pictures among some files (chosen, dropped, pasted). */
 export const pictureFiles = (files: FileList | readonly File[] | null | undefined): File[] => Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));

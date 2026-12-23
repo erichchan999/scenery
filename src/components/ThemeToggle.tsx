@@ -1,3 +1,4 @@
+import { keep } from "../dom";
 import { theme, toggleTheme } from "../theme";
 import { MoonIcon, SunIcon } from "./icons";
 
@@ -12,12 +13,8 @@ export function ThemeToggle() {
       aria-checked={dark}
       aria-label="Dark mode"
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={(e) => {
-        toggleTheme();
-        // After a mouse click, let go of focus: otherwise Enter, the board's
-        // key for editing the selected card, would flip it again.
-        if (e.detail > 0) e.currentTarget.blur();
-      }}
+      onMouseDown={keep}
+      onClick={toggleTheme}
     >
       <span class="theme-knob" aria-hidden="true" />
       <SunIcon class="sun" />

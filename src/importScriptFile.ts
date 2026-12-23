@@ -6,7 +6,7 @@
 
 import { batch } from "@preact/signals";
 import { board, changeDraft, currentDraft, importAsDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
-import { errorName, errorText, notice, savesToDisk } from "./files";
+import { errorName, errorText, notice, savesToDisk, stillOpen } from "./files";
 import { UNTITLED, hasTitlePage, type Draft } from "./model";
 import { FILE_EXTENSION } from "./fileFormat";
 import { caretAt, isEmptyScript } from "./script";
@@ -107,22 +107,23 @@ const isWord = (name: string, bytes: Uint8Array) => /\.(?:docx|docm|dotx|dotm)$/
 /** A project file: by its name, or by what's in it. */
 const isProject = (name: string, text: string) => name.toLowerCase().endsWith(FILE_EXTENSION) || /^\s*\{\s*"format"\s*:\s*"scenery"/.test(text);
 
-/** Import a file: a screenplay as a new draft, a project's drafts as it has them; or say why it can't be. */
+/** Import a file: a screenplay as a new draft, a project's drafts as it has them; or say why it can't be. Not into another project, if this one's left while it's read. */
 export async function importFile(file: File) {
+  const here = stillOpen();
   let imported: Imported;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (isWord(file.name, bytes)) imported = await parseDocx(bytes);
     else {
       const text = decodeText(bytes);
-      if (isProject(file.name, text)) return importProject(file.name, text);
+      if (isProject(file.name, text)) return here() ? importProject(file.name, text) : undefined;
       imported = parseScriptFile(file.name, text);
     }
   } catch (e) {
     notice.value = `Couldn't import ${file.name}. ${e instanceof ImportError ? e.message : errorText(e)}`;
     return;
   }
-  putInScript(imported, file.name);
+  if (here()) putInScript(imported, file.name);
 }
 
 /** The drafts menu → Import new draft…. */

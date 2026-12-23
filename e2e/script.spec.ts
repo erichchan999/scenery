@@ -89,6 +89,27 @@ test.describe("the tabs", () => {
     await expect(editor(page)).toBeFocused();
   });
 
+  test("a button pressed with the mouse leaves the keyboard in the script, one that's off too; so does renaming the project", async ({ app: page }) => {
+    await openScript(page);
+    await line(page, 2).click();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    for (const what of [button("Zoom in"), button("Fit"), page.getByRole("switch", { name: "Dark mode" }), page.getByRole("switch", { name: "Auto save" })]) {
+      await what.click();
+      await page.keyboard.type("a");
+    }
+    await button("Next draft").click({ force: true }); // there's only the one draft
+    await page.keyboard.type("b");
+    await expect(line(page, 2)).toContainText("aaaab");
+    for (const key of ["Enter", "Escape"]) {
+      await page.locator(".board-title").click();
+      await page.keyboard.type(`Heist, ${key}`);
+      await page.keyboard.press(key);
+      await page.keyboard.type("c");
+    }
+    await expect(page.locator(".board-title")).toHaveText("Heist, Enter");
+    await expect(line(page, 2)).toContainText("aaaabcc");
+  });
+
   test("undo on each tab takes back only that tab's changes", async ({ app: page }) => {
     await page.locator('[data-card-id="c1"]').click();
     await page.keyboard.press("Delete");
@@ -806,6 +827,71 @@ test.describe("pages", () => {
     expect(pdf).toMatch(/\/MediaBox\s*\[\s*0 0 612 792\s*\]/); // 8.5in × 11in, in points
   });
 
+  /** The rows of text these are wrapped to. */
+  const rowsOf = (page: Page, selector: string) =>
+    page.locator(selector).evaluateAll((els) =>
+      els.flatMap((el) => {
+        const rows: string[] = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const r = document.createRange();
+        let y = -Infinity;
+        for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null)
+          for (let i = 0; i < t.data.length; i++) {
+            r.setStart(t, i);
+            r.setEnd(t, i + 1);
+            const b = r.getBoundingClientRect();
+            const middle = (b.top + b.bottom) / 2;
+            if (t.data[i].trim() && middle > y + 6) {
+              rows.push("");
+              y = middle;
+            }
+            rows[rows.length - 1] += t.data[i];
+          }
+        return rows.map((row) => row.trimEnd());
+      }),
+    );
+
+  test("a line on screen ends where it does in print, at any zoom: at a dash, in Chinese, and when it's full with a word of it in bold", async ({ app: page }) => {
+    const full = "The taxi driver drove along the wet motorway to the harbour. She waits.";
+    await openLong(page, 0, [
+      L("scene", "INT. TAXI - NIGHT"),
+      { ...L("action", full), style: "0".repeat(4) + "1".repeat(4) + "0".repeat(full.length - 8) },
+      L("character", "RUTH"),
+      L("dialogue", "He thought we all knew about it--that the house was hers."),
+      L("dialogue", "We drove as far as the harbour wall—and there he was, waiting."),
+      L("dialogue", "I was going to tell her something…then I didn't."),
+      L("dialogue", "She only said, “I thought you were—” and then she went."),
+      L("dialogue", "Ring me any time you like on 01632-960-555."),
+      L("action", "露丝穿着司机的羊毛衫，外面披着开衫，驾车穿过空荡荡的城市。她的手机放在杯架里，正在播放一条语音留言。"),
+      L("character", "露丝"),
+      L("dialogue", "我不知道。也许已经太晚了，也许从来就没有开始过，谁知道呢？"),
+    ]);
+    for (const zoom of ["100%", "80%", "64%"]) {
+      await expect(page.locator(".script-toolbar .pct")).toHaveText(zoom);
+      const shown = await rowsOf(page, ".script-text .ln");
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+      const printed = await page.locator("#print-root .script-page:not(.title-page) .row").allTextContents();
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+      expect(shown.length).toBeGreaterThan(18);
+      expect(printed.filter((text) => text)).toEqual(shown);
+      await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+    }
+  });
+
+  test("so does a line of the title page", async ({ app: page }) => {
+    const titlePage = { ...emptyTitlePage(), authors: "露丝".repeat(20), draft: "第二稿".repeat(6), contact: `The Last Fare Company, 24 Harbour Rd\n${"海港路".repeat(9)}` };
+    const draft = { ...firstDraft([L("action", "Rain.")]), titlePage };
+    await writeFile(page, "Long.scenery", serialize({ ...sampleBoard(), drafts: [draft] }, { ...DEFAULT_VIEW, tab: "script" }));
+    await controls(page, { open: "Long.scenery" });
+    await page.keyboard.press("Control+o");
+    await expect(page.locator(".file-status")).toHaveText("Long.scenery");
+    const shown = await rowsOf(page, ".screen-title-page > div");
+    expect(shown).toContain("露丝".repeat(18)); // as wide as they're tall, 36 of them fill the column
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    await page.emulateMedia({ media: "print" });
+    expect(await rowsOf(page, "#print-root .title-page > div")).toEqual(shown);
+  });
+
   test("an empty script says there's nothing to print", async ({ app: page }) => {
     await blankScript(page);
     await page.keyboard.press("Control+p");
@@ -1086,6 +1172,8 @@ test.describe("title page", () => {
     await expect(dialog.getByLabel("Draft")).toHaveValue(today);
     await expect(dialog.getByLabel("Draft")).toBeFocused();
     await expect(dialog.getByRole("button", { name: "+ Today's date" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "+ Today's date" }).click({ force: true }); // once more: nothing
+    await expect(dialog.getByLabel("Draft")).toBeFocused();
     await expect(preview.locator(".title-draft")).toHaveText(today);
 
     // Whether it's shown isn't asked here: that's Script → Show title page.

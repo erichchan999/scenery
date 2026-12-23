@@ -1,7 +1,7 @@
 // The start screen: the scenery, and every project kept here in small.
 
 import type { Page } from "@playwright/test";
-import { box } from "./fixtures";
+import { box, twice } from "./fixtures";
 import { SERVED, controls, expect, openSampleBoard, test, writeFile } from "./fakeFiles";
 import { sampleBoard } from "../src/sample";
 
@@ -59,6 +59,22 @@ test("New project pressed twice in a hurry makes one project", async ({ served: 
   await page.keyboard.press("Enter");
   await toStart(page);
   await expect(tile(page)).toHaveCount(1);
+});
+
+test("a double click opens a project in the list, or makes a new one, as a click does: the second does nothing to it", async ({ served: page }) => {
+  await openSampleBoard(page);
+  const cards = page.locator(".card");
+  const all = await cards.count();
+  const title = page.locator(".board-title-input");
+  await toStart(page);
+  await twice(page, tile(page).getByRole("button").first(), () => expect(cards).toHaveCount(all));
+  await expect(cards).toHaveCount(all);
+  await expect(cards.locator("textarea")).toHaveCount(0);
+
+  await toStart(page);
+  await twice(page, button(page, "New project"), () => expect(title).toBeFocused());
+  await expect(cards).toHaveCount(0);
+  await expect(title).toBeFocused();
 });
 
 test("a project's tile has its cards, a new row from each divider, and the first lines of its script", async ({ served: page }) => {

@@ -41,7 +41,9 @@
 .script-toolbar:is([data-fit="narrow"], [data-fit="icons"]) .elements .long { display: none; }
 .script-toolbar[data-fit="narrow"] .elements .short { display: inline; }
 .script-toolbar[data-fit="narrow"] .elements button { gap: 4px; padding: 0 5px; }
-/* and last of all they're left out (each says its name when pointed at), and Notes and Comments go beside them. */
+/* and last of all they're left out (each says its name when pointed at), Notes and Comments go beside
+   them, and a draft's long name gives up as much room as it takes to say a short one. */
+.script-toolbar[data-fit="icons"] .draft-switcher { flex-basis: 116px; }
 .script-toolbar[data-fit="icons"] .script-view { display: contents; }
 .script-toolbar[data-fit="icons"] .margin-menu { order: 3; }
 .script-toolbar[data-fit="icons"] .script-pages { margin-left: auto; }
@@ -210,10 +212,11 @@
 .screen-title-page:hover { box-shadow: 0 0 0 1px var(--line-hover), var(--shadow-card-hover); }
 .title-page-mark { position: sticky; top: 16px; display: grid; place-items: center; width: var(--h-md); height: var(--h-md); margin: 16px; color: var(--text-2); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-button); opacity: 0; transition: opacity var(--quick); }
 .screen-title-page:is(:hover, :focus-visible) .title-page-mark { opacity: 1; }
+/* (Each part with a pixel to spare, as the script's own lines have, so that what fills a line in print does here.) */
 .screen-title-page > div { position: absolute; white-space: pre-wrap; overflow-wrap: anywhere; }
-.screen-title-page .title-middle { left: 15ch; width: 60ch; text-align: center; }
-.screen-title-page .title-contact { left: 15ch; bottom: 6em; max-width: 35ch; }
-.screen-title-page .title-draft { right: 10ch; bottom: 6em; max-width: 25ch; text-align: right; }
+.screen-title-page .title-middle { left: 15ch; width: calc(60ch + 1px); text-align: center; }
+.screen-title-page .title-contact { left: 15ch; bottom: 6em; max-width: calc(35ch + 1px); }
+.screen-title-page .title-draft { right: 10ch; bottom: 6em; max-width: calc(25ch + 1px); text-align: right; }
 
 /* ---------- Finding text ---------- */
 /* Text found (Ctrl+F): every place, and the one being looked at. Over the other marks. */

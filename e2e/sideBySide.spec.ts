@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, box, twice } from "./fixtures";
 import { SAMPLE_FILE, controls, readBoard, readFile, writeFile } from "./fakeFiles";
 import { sampleScript } from "../src/sample";
 
@@ -220,6 +220,13 @@ test("the script takes the keyboard when it's chosen, not after an old undo, nor
   // Back on the script alone: the caret where it was left, not where that undo put it.
   await page.keyboard.press("Control+Backslash");
   await tab(page, "Script").click();
+  await expect(editor(page)).toBeFocused();
+  expect(await caretLine(page)).toBe(4);
+  // Its tab clicked again, or twice, it still has it.
+  await tab(page, "Script").click();
+  await expect(editor(page)).toBeFocused();
+  await tab(page, "Cards").click();
+  await twice(page, tab(page, "Script"), () => expect(editor(page)).toBeFocused());
   await expect(editor(page)).toBeFocused();
   expect(await caretLine(page)).toBe(4);
 

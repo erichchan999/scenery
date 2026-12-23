@@ -8,6 +8,9 @@ import { isNumber, isObject, list, str } from "./read";
 
 export const textBlock = (text: string): Block => ({ type: "text", text });
 
+/** The place kept for a picture that's still being read (see pictures.ts). */
+export const isComing = (b: Block) => b.type === "image" && !b.src;
+
 /** Just some text, as a body: nothing at all, if it's blank. */
 export const textBody = (text: string): Block[] => (text.trim() ? [textBlock(text)] : []);
 
@@ -31,8 +34,8 @@ export function cleanBody(body: readonly Block[]): Block[] {
       while (from < to && isBlank(b.lines[from])) from++;
       while (to > from && isBlank(b.lines[to - 1])) to--;
       if (from < to) out.push({ type: "script", lines: b.lines.slice(from, to).map((l) => lineOf(l.type, l.text, l.style)) });
-    } else if (b.type === "spotify" && !b.url) {
-      // A song not yet put in (its link still to paste): nothing.
+    } else if ((b.type === "spotify" && !b.url) || isComing(b)) {
+      // A song or a picture not yet in (its link still to paste, or still being read): nothing.
       continue;
     } else {
       out.push(b);
@@ -41,8 +44,8 @@ export function cleanBody(body: readonly Block[]): Block[] {
   return out;
 }
 
-/** It says nothing: no text, no script, no picture, no song. */
-export const isEmptyBody = (body: readonly Block[]) => cleanBody(body).length === 0;
+/** It says nothing: no text, no script, no picture (nor one on its way), no song. */
+export const isEmptyBody = (body: readonly Block[]) => cleanBody(body).length === 0 && !body.some(isComing);
 
 /** The two say the same. */
 export const sameBody = (a: readonly Block[], b: readonly Block[]) => a === b || JSON.stringify(cleanBody(a)) === JSON.stringify(cleanBody(b));

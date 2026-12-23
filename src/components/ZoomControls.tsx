@@ -1,3 +1,4 @@
+import { keep } from "../dom";
 import { MinusIcon, PlusIcon } from "./icons";
 
 /** How much one press of − or + zooms. */
@@ -15,10 +16,10 @@ interface Props {
   fitTitle: string;
 }
 
-/** − · percentage (back to 100%) · + · Fit: the scratch area's and the timeline's zoom buttons. */
+/** − · percentage (back to 100%) · + · Fit: the scratch area's, the timeline's and the script page's zoom buttons. */
 export function ZoomControls({ label, zoom, zoomTo, fit, outLabel, inLabel, fitTitle }: Props) {
   return (
-    <div class="zoom-controls" role="toolbar" aria-label={label}>
+    <div class="zoom-controls" role="toolbar" aria-label={label} onMouseDown={keep}>
       <button type="button" title={`${outLabel} (Ctrl+wheel)`} aria-label={outLabel} onClick={() => zoomTo(zoom / ZOOM_STEP)}>
         <MinusIcon />
       </button>

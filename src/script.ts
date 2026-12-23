@@ -566,16 +566,21 @@ export function linesToText(lines: Script): string {
  * a character's name goes.
  */
 export function elementStyles(scope: string, print = false): string {
-  const offset = print ? 0 : PAGE.left;
+  // On screen, a pixel wider than its characters: a browser rounds up the width of each stretch of
+  // bold or italic, which is enough to push the last word off a row that's full, as it isn't printed.
+  const column = ({ left, width, right }: { left: number; width: number; right?: boolean }) =>
+    print
+      ? [`margin-left: ${left}ch`, `width: ${width}ch`]
+      : [`margin-left: ${right ? `calc(${left - PAGE.left}ch - 1px)` : `${left - PAGE.left}ch`}`, `width: calc(${width}ch + 1px)`];
   const rules = ELEMENTS.map((type) => {
     const e = ELEMENT[type];
-    const r = [`margin-left: ${e.left - offset}ch`, `width: ${e.width}ch`];
+    const r = column(e);
     if (e.right) r.push("text-align: right");
     if (e.caps && !print) r.push("text-transform: uppercase");
     return `${scope} [data-type="${type}"] { ${r.join("; ")}; }`;
   });
   if (print) rules.push(`${scope} [data-type="more"] { margin-left: ${ELEMENT.character.left}ch; }`);
   // A transition at the left margin where action goes (printed, its rows are laid out as action's already).
-  else rules.push(`${scope} [data-type="transition"][data-at-left] { margin-left: ${ELEMENT.action.left - offset}ch; width: ${ELEMENT.action.width}ch; text-align: left; }`);
+  else rules.push(`${scope} [data-type="transition"][data-at-left] { ${column(ELEMENT.action).join("; ")}; text-align: left; }`);
   return rules.join("\n");
 }

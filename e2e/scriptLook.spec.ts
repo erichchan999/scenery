@@ -100,6 +100,16 @@ test.describe("the toolbar", () => {
     expect((await box(page, ".script-toolbar")).height).toBeLessThan(48);
   });
 
+  test("and it makes room in a narrow side as well: the help stays on the row with it", async ({ app: page }) => {
+    await page.setViewportSize({ width: 900, height: 640 });
+    await open(page, withDraft({ name: LONG_NAME }), { groups: [["cards"], ["script"]] });
+    const switcher = await edges(page.locator(".draft-switcher"));
+    const help = await edges(page.getByRole("button", { name: "Writing the script: help" }));
+    expect(help.y).toBeLessThan(switcher.bottom);
+    expect(help.x).toBeGreaterThan(switcher.right);
+    expect(help.right).toBeLessThanOrEqual((await edges(toolbar(page))).right);
+  });
+
   test("on two rows, the elements have one to themselves, and Tab goes along the first and then the second", async ({ app: page }) => {
     await open(page, sampleBoard(), { groups: [["cards"], ["script"]] });
     // The first is level with the cards' toolbar beside it, and the second's under the foot of that.

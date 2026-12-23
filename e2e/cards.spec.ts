@@ -28,6 +28,20 @@ test("after clicking a button, Enter edits the card selected with a box instead 
   await expect(pct).toHaveText("100%");
 });
 
+test("a colour, Duplicate or a zoom button clicked, Enter writes on the card selected instead of pressing the button again", async ({ app: page }) => {
+  const bar = page.getByRole("toolbar", { name: "Selection" });
+  for (const button of [bar.getByRole("button", { name: "blue" }), bar.getByRole("button", { name: "Duplicate" }), page.getByRole("button", { name: "Zoom the timeline in" })]) {
+    await card(page, "c1").click();
+    await button.click();
+    await page.keyboard.press("Enter");
+    await expect(editingCard(page).locator("textarea")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape"); // and nothing selected
+  }
+  await expect(page.locator(".timeline .card")).toHaveCount(13);
+  await expect(page.locator(".cards-toolbar .pct")).toHaveText("125%");
+});
+
 test.describe("creating", () => {
   test("double-click the scratch area makes a card to type into; Enter starts a new line", async ({ app: page }) => {
     const spot = await emptyScratchSpot(page);

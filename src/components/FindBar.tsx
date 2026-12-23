@@ -130,7 +130,18 @@ export function FindBar() {
   };
 
   return (
-    <div class="find-bar" role="search" aria-label="Find in the script">
+    <div
+      class="find-bar"
+      role="search"
+      aria-label="Find in the script"
+      onMouseDown={(e) => e.target !== input.current && e.preventDefault()} // the keyboard stays in the box, for another word
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || composing(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeFind();
+      }}
+    >
       <label class="find-field">
         <SearchIcon />
         <input
@@ -149,15 +160,9 @@ export function FindBar() {
             reveal(findIn(currentDraft().script, q)[i]);
           }}
           onKeyDown={(e) => {
-            if (composing(e)) return;
-            if (e.key === "Enter") {
-              e.preventDefault();
-              go(e.shiftKey ? -1 : 1);
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              closeFind();
-            }
+            if (e.key !== "Enter" || composing(e)) return;
+            e.preventDefault();
+            go(e.shiftKey ? -1 : 1);
           }}
         />
         <span class={query && !found.length ? "find-count none" : "find-count"} aria-live="polite">

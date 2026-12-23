@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box, firstLines } from "./fixtures";
+import { test, expect, box, firstLines, twice } from "./fixtures";
 
 const menu = (page: Page) => page.locator(".add-menu");
 const search = (page: Page) => page.getByRole("combobox", { name: "Search what to add" });
@@ -56,6 +56,18 @@ test("Tab over the timeline adds a scene where the pointer is, found by another 
   await page.keyboard.press("Escape");
   expect((await firstLines(page))[2]).toBe("INSERTED");
   await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 13 }, (_, i) => String(i + 1)));
+});
+
+test("a double click on what to add adds one, open to write on, and does nothing to the card under the menu", async ({ app: page }) => {
+  const c2 = await box(page, '[data-card-id="c2"]');
+  const c3 = await box(page, '[data-card-id="c3"]');
+  await page.mouse.move((c2.x + c2.width + c3.x) / 2, c2.y + c2.height / 2);
+  await page.keyboard.press("Tab");
+  await twice(page, page.getByRole("option", { name: "Card" }), () => expect(menu(page)).toHaveCount(0));
+  await page.keyboard.type("INSERTED");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".timeline .card")).toHaveCount(13);
+  expect((await firstLines(page))[2]).toBe("INSERTED");
 });
 
 test("with nothing matching, Enter adds nothing; Esc closes the menu", async ({ app: page }) => {

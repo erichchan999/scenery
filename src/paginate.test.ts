@@ -24,9 +24,40 @@ describe("wrap", () => {
     ]);
   });
 
-  it("breaks after a dash inside a word, but not before a number", () => {
-    expect(wrap("well-known", 6).map((r) => r.text)).toEqual(["well-", "known"]);
-    expect(wrap("pages 10-12 here", 9).map((r) => r.text)).toEqual(["pages", "10-12", "here"]);
+  const rows = (text: string, width: number) => wrap(text, width).map((r) => r.text);
+
+  it("breaks after a dash inside a word, before a number too, but keeps a minus with its number", () => {
+    expect(rows("well-known", 6)).toEqual(["well-", "known"]);
+    expect(rows("pages 10-12 here", 9)).toEqual(["pages 10-", "12 here"]);
+    expect(rows("it's -12 out", 7)).toEqual(["it's", "-12 out"]);
+  });
+
+  it("breaks after two hyphens or an ellipsis, and either side of an em dash", () => {
+    expect(rows("all of it--that house", 13)).toEqual(["all of it--", "that house"]);
+    expect(rows("nearly…then", 8)).toEqual(["nearly…", "then"]);
+    expect(rows("the wall—and", 9)).toEqual(["the wall—", "and"]);
+    expect(rows("the wall—and", 8)).toEqual(["the wall", "—and"]);
+    expect(rows("wait… —what?", 7)).toEqual(["wait… —", "what?"]);
+  });
+
+  it("never leaves a closing mark at the start of a line, or an opening one at the end", () => {
+    expect(rows("say “you were—” now", 14)).toEqual(["say “you were", "—” now"]);
+    expect(rows("say no—! And", 7)).toEqual(["say no", "—! And"]);
+    expect(rows("wait…?", 5)).toEqual(["wait…", "?"]); // unless it's all one word, too long for the line
+    expect(rows("a well-(known)", 8)).toEqual(["a well-", "(known)"]);
+  });
+
+  it("gives Chinese, Japanese and Korean the room they take, and breaks between their characters", () => {
+    expect(rows("雨".repeat(40), 60)).toEqual(["雨".repeat(36), "雨".repeat(4)]);
+    expect(rows("비가 온다", 7)).toEqual(["비가 온", "다"]);
+    expect(rows("She says 你好吗 to him", 14)).toEqual(["She says 你好吗", "to him"]);
+    expect(rows("She says 你好吗 to him", 13)).toEqual(["She says 你好", "吗 to him"]);
+    expect(rows("我不知道。也许", 7)).toEqual(["我不知", "道。也许"]); // the full stop stays with the word it ends
+    expect(rows("他说「你好」", 5)).toEqual(["他说", "「你", "好」"]);
+  });
+
+  it("an accent that's a character of its own takes no room", () => {
+    expect(rows("cafe\u0301 au lait", 7)).toEqual(["cafe\u0301 au", "lait"]);
   });
 
   it("breaks a word too long for a line where the line ends", () => {
@@ -123,6 +154,14 @@ describe("paginate", () => {
     expect(texts(pages[0]).at(-1)?.startsWith("Line 4 ")).toBe(true);
     expect(texts(pages[1])[0].startsWith("Line 5 ")).toBe(true);
     expect(pages[1].start).toEqual({ line: 25, at: lines[25].text.indexOf("Line 5 ") });
+  });
+
+  it("breaks Chinese at the end of a sentence too, which has no space after it", () => {
+    const sentence = `${"雨".repeat(35)}。`; // as wide as the column, 36 characters
+    const pages = paginate([...actions(25), L("action", sentence.repeat(8))]); // 49 rows, then 8 more
+    expect(texts(pages[0]).slice(-5)).toEqual(["", sentence, sentence, sentence, sentence]);
+    expect(texts(pages[1])).toEqual([sentence, sentence, sentence, sentence]);
+    expect(pages[1].start).toEqual({ line: 25, at: 4 * 36 });
   });
 
   it("moves action that can't break well to the next page whole", () => {

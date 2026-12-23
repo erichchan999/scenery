@@ -10,8 +10,8 @@ import type { Block } from "../model";
 import { caretAt, clampSel, lineAt, type ElementType, type Script, type Sel } from "../script";
 import { ScriptEditor, completion, picker } from "../scriptEditor";
 import { copyFrom, copyLines, readClip } from "../scriptClip";
-import { isEmptyBody, spotifyLink, textBlock } from "../blocks";
-import { pictureFiles, pictureFromFile } from "../pictures";
+import { isComing, isEmptyBody, spotifyLink, textBlock } from "../blocks";
+import { pictureFiles, placeForPicture, whenIn } from "../pictures";
 import { notice } from "../files";
 import { pictureOpen } from "../dialogs";
 import { TYPING_PAUSE, halfWritten } from "../store";
@@ -178,7 +178,7 @@ export function CopyScript({ lines, class: cls, title, label, idle }: { lines: S
   };
   const said = copied ? "Copied" : idle;
   return (
-    <button type="button" class={cls} title={copied ? undefined : title} aria-label={label} onClick={copy}>
+    <button type="button" class={cls} title={copied ? undefined : title} aria-label={label} onMouseDown={keep} onClick={copy}>
       {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
       {said && <span>{said}</span>}
     </button>
@@ -290,6 +290,22 @@ function normalize(items: readonly Item[]): Item[] {
   return out;
 }
 
+/** The text a picture on its way took the place of: it's back, if the picture can't be shown. */
+const tookPlaceOf = new WeakMap<Block, string>();
+
+/** A picture on its way: nothing to see till it's in. (Its box gone before that, it's put in when it's open again.) */
+function Coming({ place, put, fail }: { place: Block; put: (picture: Block) => void; fail: (why: string) => void }) {
+  useLayoutEffect(() => {
+    let here = true;
+    whenIn(place).then(
+      (picture) => here && put(picture),
+      (e: Error) => here && fail(e.message),
+    );
+    return () => void (here = false);
+  }, []);
+  return null;
+}
+
 const BLANK_SCRIPT: Script = [{ type: "action", text: "" }];
 
 /** A place in the text to put something in: `at` characters into text `key`, taking the place of what's selected as far as `to`. */
@@ -376,8 +392,9 @@ export function BodyEditor({
   };
   const caret = () => placeOf(document.activeElement) ?? where.current;
 
-  /** Put blocks in where the caret is (or was), splitting the text there; at the end, if there's no caret. */
-  const insert = (blocks: Block[], at = caret()) =>
+  /** Put blocks in where the caret is (or was), splitting the text there; at the end, if there's no caret. The text they took the place of. */
+  const insert = (blocks: Block[], at = caret()): string => {
+    let over = "";
     change((list) => {
       const added = blocks.map(item);
       const i = at ? list.findIndex((x) => x.key === at.key) : -1;
@@ -389,17 +406,19 @@ export function BodyEditor({
       } else {
         const t = list[i].block.type === "text" ? (list[i].block as { text: string }).text : "";
         const { at: from, to = from } = at!;
-        const before = { key: list[i].key, block: textBlock(t.slice(0, from).replace(/\s+$/, "")) };
-        tail.block = textBlock(t.slice(to).replace(/^\s+/, ""));
-        next = [...list.slice(0, i), before, ...added, tail, ...list.slice(i + 1)];
+        const before = t.slice(0, from).trimEnd();
+        const after = t.slice(to).trimStart();
+        over = t.slice(before.length, t.length - after.length);
+        tail.block = textBlock(after);
+        next = [...list.slice(0, i), { key: list[i].key, block: textBlock(before) }, ...added, tail, ...list.slice(i + 1)];
       }
       where.current = { key: tail.key, at: 0 };
       // The keyboard to what's put in, if it takes typing (some script, a song's link); otherwise to the text after it.
       setFresh((added.find((x) => x.block.type === "script" || (x.block.type === "spotify" && !x.block.url)) ?? tail).key);
       return normalize(next);
     });
-
-  const remove = (key: number) => change((list) => normalize(list.filter((x) => x.key !== key)));
+    return over;
+  };
 
   /** The text before or after one, to go on to with the arrow keys or take something out from. */
   const textNext = (key: number, step: -1 | 1): Item | undefined => {
@@ -414,6 +433,27 @@ export function BodyEditor({
     el.focus({ preventScroll: !scroll });
     const p = at === "end" ? el.value.length : Math.min(at, el.value.length);
     el.setSelectionRange(p, p);
+  };
+
+  /**
+   * Something put in taken out, and the text either side of it joined into
+   * the one before (with `over` between them, if that's what it took the
+   * place of). The caret stays where it was in the text; if the keyboard was
+   * in what's gone, it's back at the end of the text before it.
+   */
+  const takeOut = (key: number, over?: string) => {
+    const [a, b] = [textNext(key, -1), textNext(key, 1)];
+    if (a?.block.type !== "text" || b?.block.type !== "text") return;
+    const [before, after] = [a.block.text, b.block.text];
+    const text = over === undefined ? join(before, after) : before + over + after;
+    const el = document.activeElement;
+    const held = root.current?.querySelector(`.body-embed[data-key="${key}"]`)?.contains(el);
+    const p = placeOf(el);
+    const at = held ? before.length : p?.key === b.key ? text.length - after.length + p.at : p?.key === a.key ? p.at : null;
+    change((list) => list.filter((x) => x.key !== key && x !== b).map((x) => (x === a ? { key: a.key, block: textBlock(text) } : x)));
+    if (at === null) return;
+    where.current = { key: a.key, at };
+    onceDrawn(() => focusText(a.key, at));
   };
 
   /**
@@ -449,16 +489,7 @@ export function BodyEditor({
       e.preventDefault();
       if (armed !== embed.key) return setArmed(embed.key);
       setArmed(null);
-      // The text either side of it is joined (into the one before): the caret stays where it was in it.
-      const a = e.key === "Backspace" ? textNext(embed.key, -1) : list[i];
-      const b = e.key === "Backspace" ? list[i] : textNext(embed.key, 1);
-      const aText = a?.block.type === "text" ? a.block.text : "";
-      const bText = b?.block.type === "text" ? b.block.text : "";
-      const at = aText.length + (e.key === "Backspace" && aText && bText ? 1 : 0);
-      const into = a?.key ?? key;
-      remove(embed.key);
-      where.current = { key: into, at };
-      onceDrawn(() => focusText(into, at));
+      takeOut(embed.key);
     } else if (armed !== null && e.key !== "Shift") setArmed(null);
   };
   const setBlock = (key: number, block: Block) => change((list) => list.map((x) => (x.key === key ? { key, block } : x)));
@@ -468,15 +499,10 @@ export function BodyEditor({
     insert([{ type: "script", lines: (first && startScript?.()) || BLANK_SCRIPT }]);
   };
 
-  const addPictures = async (list: File[], at = caret()) => {
-    for (const f of list) {
-      try {
-        insert([await pictureFromFile(f)], at);
-        at = where.current; // the next goes after it
-      } catch {
-        notice.value = `Couldn't put in “${f.name}”: it isn't a picture this browser can show.`;
-      }
-    }
+  /** Pictures put in where the caret is: each has its place at once, so what's typed before it's in goes after it. */
+  const addPictures = (list: File[], at = caret()) => {
+    const places = list.map(placeForPicture);
+    tookPlaceOf.set(places[places.length - 1], insert(places, at));
   };
 
   /** A song put in where the caret is: its link to paste in it, or it to take out again (×). */
@@ -487,15 +513,6 @@ export function BodyEditor({
     setBlock(key, { type: "spotify", url });
     const next = textNext(key, 1);
     if (next) onceDrawn(() => focusText(next.key, 0, true));
-  };
-
-  /** Something put in taken out (its ×, or Esc in a song's box). If the keyboard was in it, it's back in the text before it, where it was. */
-  const takeOut = (key: number) => {
-    const held = root.current!.querySelector(`.body-embed[data-key="${key}"]`)?.contains(document.activeElement);
-    const back = held ? textNext(key, -1) : undefined;
-    const at = back?.block.type === "text" ? back.block.text.length : 0;
-    remove(key);
-    if (back) onceDrawn(() => focusText(back.key, at));
   };
 
   /** A link typed in a song waiting for one: if it's good, what's posted has the song. */
@@ -513,7 +530,7 @@ export function BodyEditor({
     const pictures = pictureFiles(data.files);
     if (pictures.length) {
       e.preventDefault();
-      void addPictures(pictures, at);
+      addPictures(pictures, at);
       return;
     }
     const lines = readClip(data);
@@ -560,7 +577,7 @@ export function BodyEditor({
         e.preventDefault();
         e.stopPropagation();
         const pictures = pictureFiles(e.dataTransfer?.files);
-        if (pictures.length) void addPictures(pictures);
+        if (pictures.length) addPictures(pictures);
         else notice.value = "Only pictures can be dropped into a comment or note.";
       }}
     >
@@ -584,6 +601,13 @@ export function BodyEditor({
               onBlur={() => setArmed(null)}
             />
           );
+        }
+        if (isComing(b)) {
+          const fail = (why: string) => {
+            takeOut(x.key, tookPlaceOf.get(b));
+            notice.value = why;
+          };
+          return <Coming key={x.key} place={b} put={(picture) => setBlock(x.key, picture)} fail={fail} />;
         }
         const pick = armed === x.key ? " armed" : "";
         if (b.type === "script") {
@@ -631,7 +655,7 @@ export function BodyEditor({
             onChange={(e) => {
               const chosen = pictureFiles(e.currentTarget.files);
               e.currentTarget.value = "";
-              if (chosen.length) void addPictures(chosen);
+              if (chosen.length) addPictures(chosen);
             }}
           />
         </div>
@@ -656,6 +680,40 @@ export function PostOrCancel({ action, ready, post, cancel }: { action: string; 
 }
 
 /**
+ * What's being written for `what`: kept half written (see `halfWritten`)
+ * till it's posted (`run`) or not (`leave`). Posted with a picture in it
+ * still on its way, it goes once that's in.
+ */
+export function useWriting(what: string, initial: readonly Block[], post: (body: Block[]) => void, cancel: () => void) {
+  const [body, setBody] = useState<Block[]>((halfWritten.get(what) ?? initial).slice());
+  /** To be posted, with this many pictures. */
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const pictures = body.filter((b) => b.type === "image").length;
+  const coming = body.some(isComing);
+  const ready = !isEmptyBody(body);
+  const write = (b: Block[]) => {
+    halfWritten.set(what, b);
+    setBody(b);
+  };
+  const run = () => {
+    if (!ready) return;
+    if (coming) return setWaiting(pictures);
+    halfWritten.delete(what);
+    post(body);
+  };
+  useLayoutEffect(() => {
+    if (waiting === null || coming) return;
+    setWaiting(null);
+    if (pictures >= waiting) run(); // not without one that can't be shown (which it says)
+  });
+  const leave = () => {
+    halfWritten.delete(what);
+    cancel();
+  };
+  return { body, ready, write, run, leave };
+}
+
+/**
  * What a comment, reply or note says, being written (or changed): `action`
  * (or Ctrl+Enter) posts it, once it says something; Cancel (or Esc) doesn't.
  * `what` it's for keeps it half written (see `halfWritten`).
@@ -677,21 +735,7 @@ export function WriteBody({
   cancel: () => void;
   startScript?: () => Script | null;
 }) {
-  const [body, setBody] = useState<Block[]>((halfWritten.get(what) ?? initial).slice());
-  const write = (b: Block[]) => {
-    halfWritten.set(what, b);
-    setBody(b);
-  };
-  const ready = !isEmptyBody(body);
-  const run = () => {
-    if (!ready) return;
-    halfWritten.delete(what);
-    post(body);
-  };
-  const leave = () => {
-    halfWritten.delete(what);
-    cancel();
-  };
+  const { body, ready, write, run, leave } = useWriting(what, initial, post, cancel);
   return (
     <div class="comment-edit" onKeyDownCapture={postKeys(run, leave)}>
       <BodyEditor initial={body} set={write} placeholder={label} label={label} focus startScript={startScript}>

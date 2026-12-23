@@ -226,6 +226,7 @@ export class ScriptEditor {
     root.addEventListener("paste", this.onPaste);
     root.addEventListener("dragstart", this.stop);
     root.addEventListener("drop", this.stop);
+    root.addEventListener("blur", this.noteCaret); // to come back to
     root.addEventListener("blur", this.closePopups);
     document.addEventListener("selectionchange", this.onSelectionChange);
   }
@@ -540,10 +541,15 @@ export class ScriptEditor {
     window.getSelection()?.setBaseAndExtent(an, ao, fn, fo);
     this.markCurrent(s.focus.line);
     if (scroll) this.reveal(s.focus.line);
-    // The browser only says it's moved if it has on the page, not when a line above it has come or gone.
-    const was = this.lastSel;
-    if (!was || comparePos(was.anchor, s.anchor) !== 0 || comparePos(was.focus, s.focus) !== 0) this.onSelectionChange();
+    this.noteCaret();
   }
+
+  /** Note where the caret is, if it's moved: the browser says so a moment later, and only if it has on the page (not when a line above it has come or gone). */
+  private noteCaret = () => {
+    const sel = this.selection();
+    const was = this.lastSel;
+    if (sel && (!was || comparePos(was.anchor, sel.anchor) !== 0 || comparePos(was.focus, sel.focus) !== 0)) this.onSelectionChange();
+  };
 
   /** Scroll a line into sight, if it's out of it. */
   private reveal(line: number) {
@@ -735,6 +741,8 @@ export class ScriptEditor {
       return this.owner.refused?.();
     }
     if (!sel) return e.preventDefault();
+    // Gone from where it was for: keys can come faster than the browser says the caret's moved, and bring it back there.
+    if (this.pendingAt(sel) === null) this.pending = null;
     const [start, end] = ordered(sel);
     const inOneLine = start.line === end.line && this.selectionInLines();
 

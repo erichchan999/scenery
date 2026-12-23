@@ -149,6 +149,13 @@ const noFile = (): FileCopy => ({ handle: null, modified: 0, board: null, view: 
  * and change nothing.
  */
 let kept: BrowserCopy | null = null;
+
+/** For after a wait: gives what tells whether the board open by then is still this one. */
+export const stillOpen = () => {
+  const open = kept;
+  return () => kept === open;
+};
+
 let file: FileCopy = noFile();
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -248,6 +255,8 @@ export const errorText = (e: unknown) => (e instanceof Error ? e.message : Strin
 const changedInAnotherTab = () => stop("browser", "conflict", `${board.value.title} was changed in another tab since it was last saved here.`);
 const removedInAnotherTab = () =>
   stop("browser", "missing", `${board.value.title} has been removed from this browser (in another tab), so changes can't be kept.`);
+const changedOutside = (name: string) =>
+  stop("file", "conflict", `${name} was changed outside ${APP_NAME}, and you have changes here that aren't saved to it yet.`);
 const needsPermission = (name: string) => stop("file", "permission", `${APP_NAME} needs your permission to save changes to ${name}.`);
 /** The end of a notice when the browser's storage refused a new or opened board. */
 const cantKeep = (e: unknown) => `this browser isn't letting ${APP_NAME} keep projects. ${errorText(e)}`;
@@ -460,11 +469,8 @@ export async function checkOutside() {
     return;
   }
   if (kept !== open || f !== file.handle || writing || file.modified !== known || onDisk.lastModified === file.modified) return;
-  if (behindFile()) {
-    stop("file", "conflict", `${f.name} was changed outside ${APP_NAME}, and you have changes here that aren't saved to it yet.`);
-    return;
-  }
-  await takeFileVersion(open, f, onDisk);
+  if (behindFile()) changedOutside(f.name);
+  else await takeFileVersion(open, f, onDisk, true);
 }
 
 /** Replace the board with the version another tab kept (undoable), along with what it knew about the file. */
@@ -490,8 +496,13 @@ function takeKeptVersion(open: BrowserCopy, k: Kept) {
   schedule();
 }
 
-/** Replace the board with what's in the file now (undoable). */
-async function takeFileVersion(open: BrowserCopy, f: FileSystemFileHandle, onDisk: File) {
+/**
+ * Replace the board with what's in the file now (undoable). `unasked`: not
+ * if you've changed something while it was read (a big file on a slow drive
+ * takes a moment); then it asks after all.
+ */
+async function takeFileVersion(open: BrowserCopy, f: FileSystemFileHandle, onDisk: File, unasked = false) {
+  const known = file.modified;
   let parsed;
   try {
     parsed = parseBoardFile(await onDisk.text());
@@ -499,7 +510,8 @@ async function takeFileVersion(open: BrowserCopy, f: FileSystemFileHandle, onDis
     if (kept === open && f === file.handle) stop("file", "unreadable", `${f.name} was changed outside ${APP_NAME} and can't be read any more. ${errorText(e)}`);
     return;
   }
-  if (kept !== open || f !== file.handle) return;
+  if (kept !== open || f !== file.handle || (unasked && file.modified !== known)) return;
+  if (unasked && behindFile()) return changedOutside(f.name);
   clearTimeout(timer);
   file.modified = onDisk.lastModified;
   // Keep looking where you were looking; the view gets saved with the next change.
@@ -585,14 +597,20 @@ export async function retrySave() {
 
 // ---------- Saving to a file ----------
 
-/** Run a file picker; null if the user cancelled it. */
+/** A file dialog is up, or on its way: a second click or key press (a double-click's) doesn't ask for another, which the browser would refuse. */
+let picking = false;
+
+/** Run a file picker; null if the user cancelled it, or there's one up already. */
 async function pick<T>(fn: () => Promise<T>): Promise<T | null> {
+  if (picking) return null;
+  picking = true;
   try {
     return await fn();
   } catch (e) {
-    if (errorName(e) === "AbortError") return null;
-    notice.value = `The browser couldn't show the file dialog. ${errorText(e)}`;
+    if (errorName(e) !== "AbortError") notice.value = `The browser couldn't show the file dialog. ${errorText(e)}`;
     return null;
+  } finally {
+    picking = false;
   }
 }
 
@@ -613,6 +631,7 @@ async function askToEdit(f: FileSystemFileHandle): Promise<boolean> {
 export async function saveNow() {
   if (!kept) return;
   if (!savesToDisk) return downloadCopy();
+  await idle(); // the file just chosen may still be being written: that's its file
   if (!file.handle) return saveAs();
   // Pressing Ctrl+S is also a way out of a lost permission (the key press lets
   // the browser ask) or a failed save; other problems wait for the banner.
@@ -635,25 +654,30 @@ export async function saveAs() {
 }
 
 export async function saveAsHandle(h: FileSystemFileHandle) {
+  while (writing) await writing;
   const open = kept;
   if (!open) return;
   const b = board.value;
   const view = currentView();
-  try {
-    await writeTo(h, b, view);
-    const modified = (await h.getFile()).lastModified;
-    clearTimeout(timer);
-    if (writing) await writing;
-    if (kept !== open) return;
-    file = { handle: h, modified, board: b, view, problem: null };
-    batch(() => {
-      fileName.value = h.name;
-      notice.value = null;
-    });
-  } catch (e) {
-    notice.value = `Couldn't save to ${h.name}. ${errorText(e)}`;
-    return;
-  }
+  // One write at a time, as in `save`. Leaving the board waits for it, so it
+  // has its new file when it's opened again.
+  writing = (async () => {
+    try {
+      await writeTo(h, b, view);
+      const modified = (await h.getFile()).lastModified;
+      if (kept !== open) return;
+      file = { handle: h, modified, board: b, view, problem: null };
+      batch(() => {
+        fileName.value = h.name;
+        notice.value = null;
+      });
+    } catch (e) {
+      notice.value = `Couldn't save to ${h.name}. ${errorText(e)}`;
+    }
+  })();
+  await writing;
+  writing = null;
+  if (kept !== open || file.handle !== h) return;
   // Written over another board's file? That board doesn't have it any more.
   await releaseFile(h, open.id).catch(() => {});
   await save(); // the browser's copy learns about the file now, not in a moment
@@ -674,6 +698,12 @@ function downloadCopy() {
 
 // ---------- Opening and creating ----------
 
+/** Store what's waiting, and anything changed while that was being written (on a slow disk, it takes a while). */
+async function saveAll() {
+  do await save();
+  while (kept && !kept.problem && board.value !== kept.board);
+}
+
 /**
  * Before leaving this board: store what's waiting (in the browser, and in
  * its file too with Auto save on). Only if the browser couldn't keep it,
@@ -681,7 +711,7 @@ function downloadCopy() {
  */
 async function readyToLeave(): Promise<boolean> {
   if (!kept) return true;
-  await save();
+  await saveAll();
   if (!hasUnsavedChanges() || board.value === agreedToLose) return true;
   const b = board.value;
   const ok = await ask({
@@ -704,10 +734,15 @@ function clickStillCounts(): boolean {
   return false;
 }
 
-/** Make `k`, holding `b` and `view`, the open board. */
-async function adopt(k: Kept, b: Board, view: SavedView) {
+/**
+ * Make `k`, holding `b` and `view`, the open board, in place of `open`: the
+ * one that was when this was asked for. False if another has been opened
+ * (or that one left) since.
+ */
+async function adopt(open: BrowserCopy | null, k: Kept, b: Board, view: SavedView): Promise<boolean> {
+  await saveAll(); // what's open may have been changed while this one was being read
+  if (kept !== open) return false;
   clearTimeout(timer);
-  if (writing) await writing;
   file = { handle: k.file ?? null, modified: k.fileModified ?? 0, board: k.inFile ? b : null, view, problem: null };
   kept = { id: k.id, modified: k.modified, board: b, view, fileState: fileStateFor(b), problem: null };
   agreedToLose = null;
@@ -722,19 +757,17 @@ async function adopt(k: Kept, b: Board, view: SavedView) {
   });
   lastOpened.value = k.id;
   await kvSet("last", { kept: k.id });
+  return true;
 }
 
 /**
  * Open a board kept here. One with a file asks for permission to edit the
  * file (this needs the click that opened it), then catches up with it.
  */
-async function openKept(k: Kept, { board: b, view }: BoardFile) {
+async function openKept(k: Kept, { board: b, view }: BoardFile, open = kept) {
   const f = k.file;
-  const open = kept;
   const granted = f ? await askToEdit(f) : true;
-  if (kept !== open) return; // another was opened while the browser asked
-  await adopt(k, b, view);
-  if (!f) return;
+  if (!(await adopt(open, k, b, view)) || !f) return;
   if (!granted) needsPermission(f.name);
   else await checkOutside();
 }
@@ -752,10 +785,11 @@ const tryParse = (text: string) => {
  * kept here for it, or else a new one. False (with a notice) if it couldn't be.
  */
 export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
+  const open = kept;
   const known = await findKeptByFile(h).catch(() => null); // can't look: open it afresh
   const keptVersion = known && tryParse(known.text);
   if (known && keptVersion) {
-    await openKept(known, keptVersion);
+    await openKept(known, keptVersion, open);
     return true;
   }
 
@@ -779,10 +813,10 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
     notice.value = `Couldn't open ${h.name}: ${cantKeep(e)}`;
     return false;
   }
-  await adopt(k, b, view);
-  const open = kept;
+  if (!(await adopt(open, k, b, view))) return true;
+  const here = stillOpen();
   // Ask for permission to save now, while the click that opened the file still counts.
-  if (!(await askToEdit(h)) && kept === open) needsPermission(h.name);
+  if (!(await askToEdit(h)) && here()) needsPermission(h.name);
   void askToKeepStorage();
   return true;
 }
@@ -793,6 +827,7 @@ export async function openHandle(h: FileSystemFileHandle): Promise<boolean> {
  * here, unchanged, opens that copy rather than keeping another.
  */
 export async function openCopy(f: File) {
+  const open = kept;
   let loaded: BoardFile;
   try {
     loaded = loadBoardFile(await f.text(), f.name);
@@ -811,7 +846,7 @@ export async function openCopy(f: File) {
     notice.value = `Couldn't open ${f.name}: ${cantKeep(e)}`;
     return;
   }
-  await adopt(k, b, view);
+  await adopt(open, k, b, view);
   void askToKeepStorage();
 }
 
@@ -831,6 +866,7 @@ export async function newBoard() {
 
 async function makeBoard() {
   if (!(await boardLeft()) || !(await readyToLeave())) return;
+  const open = kept;
   let k: Kept;
   let b: Board;
   // On the tab last used: someone who only writes scripts lands on the script.
@@ -842,7 +878,7 @@ async function makeBoard() {
     notice.value = `Couldn't start a new project: ${cantKeep(e)}`;
     return;
   }
-  await adopt(k, b, view);
+  if (!(await adopt(open, k, b, view))) return;
   titleEditing.value = true;
   void askToKeepStorage();
 }

@@ -7,11 +7,14 @@
 //   save / open   file name the next Save / Open dialog "picks" (save
 //                 defaults to the suggested name; open has no default)
 //   cancel        the next dialog is cancelled
+//   slowDialog    milliseconds a dialog is up before it's answered (this and
+//                 the next two: or till it's set to less)
 //   permission    what Chrome would say about edit permission; starts at
 //                 "prompt", as after reopening the page
 //   grant         whether asking for permission gets a yes
 //   failWrite     error name every write throws, e.g. "NotAllowedError"
 //   slowWrite     milliseconds every write takes to finish, as on a slow disk
+//   slowRead      milliseconds every read of a file takes
 //   failKeep      error name the browser's storage (IndexedDB) refuses
 //                 every change with, e.g. "QuotaExceededError"
 //   requests, suggested   what the app asked for, to check
@@ -27,10 +30,12 @@ export interface FileControls {
   save?: string;
   open?: string;
   cancel?: boolean;
+  slowDialog?: number;
   permission: PermissionState;
   grant: boolean;
   failWrite?: string;
   slowWrite?: number;
+  slowRead?: number;
   failKeep?: string;
   requests: number;
   suggested?: string;
@@ -46,24 +51,42 @@ export function install() {
     ctl().cancel = false;
     return new DOMException("The user aborted a request.", "AbortError");
   };
+  const wait = async (slow: "slowDialog" | "slowWrite" | "slowRead") => {
+    const from = Date.now();
+    while (Date.now() - from < (ctl()[slow] ?? 0)) await new Promise((r) => setTimeout(r, 10));
+  };
+  let up = false;
+  /** A dialog, up for a while. As in Chrome, there's only ever one. */
+  const dialog = async <T>(answer: () => Promise<T>): Promise<T> => {
+    if (up) throw new DOMException("File picker already active.", "NotAllowedError");
+    up = true;
+    try {
+      await wait("slowDialog");
+      return await answer();
+    } finally {
+      up = false;
+    }
+  };
 
-  w.showSaveFilePicker = async (opts?: { suggestedName?: string }) => {
-    ctl().suggested = opts?.suggestedName;
-    if (ctl().cancel) throw cancelled();
-    const name = ctl().save ?? opts?.suggestedName ?? "Untitled.scenery";
-    ctl().save = undefined;
-    const h = await (await root()).getFileHandle(name, { create: true });
-    // Like the real dialog: the chosen file starts out empty.
-    const w = await h.createWritable();
-    await w.close();
-    return h;
-  };
-  w.showOpenFilePicker = async () => {
-    if (ctl().cancel || !ctl().open) throw cancelled();
-    const name = ctl().open!;
-    ctl().open = undefined;
-    return [await (await root()).getFileHandle(name)];
-  };
+  w.showSaveFilePicker = (opts?: { suggestedName?: string }) =>
+    dialog(async () => {
+      ctl().suggested = opts?.suggestedName;
+      if (ctl().cancel) throw cancelled();
+      const name = ctl().save ?? opts?.suggestedName ?? "Untitled.scenery";
+      ctl().save = undefined;
+      const h = await (await root()).getFileHandle(name, { create: true });
+      // Like the real dialog: the chosen file starts out empty.
+      const w = await createWritable.call(h);
+      await w.close();
+      return h;
+    });
+  w.showOpenFilePicker = () =>
+    dialog(async () => {
+      if (ctl().cancel || !ctl().open) throw cancelled();
+      const name = ctl().open!;
+      ctl().open = undefined;
+      return [await (await root()).getFileHandle(name)];
+    });
 
   const handle = FileSystemHandle.prototype as unknown as Record<string, unknown>;
   handle.queryPermission = async () => ctl().permission;
@@ -80,11 +103,20 @@ export function install() {
     return createWritable.apply(this, args).then((w) => {
       const close = w.close;
       w.close = async function (this: FileSystemWritableFileStream) {
-        await new Promise((r) => setTimeout(r, ctl().slowWrite ?? 0));
+        await wait("slowWrite");
         return close.call(this);
       };
       return w;
     });
+  };
+  const { text, arrayBuffer } = Blob.prototype;
+  Blob.prototype.text = async function (this: Blob) {
+    await wait("slowRead");
+    return text.call(this);
+  };
+  Blob.prototype.arrayBuffer = async function (this: Blob) {
+    await wait("slowRead");
+    return arrayBuffer.call(this);
   };
   const transaction = IDBDatabase.prototype.transaction;
   IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof transaction>) {

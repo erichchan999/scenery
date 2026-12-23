@@ -12,7 +12,7 @@ import { isOnNothing, rangeAt } from "../anchors";
 import { isOpen } from "../drafts";
 import { clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
 import { gliding, highlight } from "../dom";
-import { lastSel, scriptEditor } from "../scriptHandle";
+import { backToScript, lastSel, scriptEditor } from "../scriptHandle";
 import { notice } from "../files";
 import type { ScriptEditor } from "../scriptEditor";
 
@@ -96,8 +96,18 @@ export function startCommentOn(note: string) {
   if (n && !goOnWriting()) compose({ kind: "comment", from: n.from, to: n.from, element: false, note });
 }
 
-/** The keyboard back on a card's ⋯, once what was started from there is done. */
-export const backToCard = (id: string) => document.querySelector<HTMLElement>(`.side-margin > [data-id="${id}"] .more > button`)?.focus({ preventScroll: true });
+/**
+ * A new one's posted, or not going to be: the keyboard goes from its card
+ * back to the script, with `sel` selected (or to the ⋯ of the note it's on).
+ * Not if it's gone on somewhere else since.
+ */
+export function backFrom(pending: Composer, sel: Sel) {
+  const card = (id: string) => `.side-margin > [data-id="${id}"]`;
+  const el = document.activeElement;
+  if (el && el !== document.body && !el.closest(card(NEW))) return;
+  if (pending.note === null) backToScript(sel);
+  else document.querySelector<HTMLElement>(`${card(pending.note)} .more > button`)?.focus({ preventScroll: true });
+}
 
 /** The caret's moved in the script: the comment and the note it's in are picked out (or none, if it's in none). */
 export function pickAt(p: Pos) {

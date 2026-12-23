@@ -4,6 +4,7 @@ import type { JSX } from "preact";
 import { arrangeTabs, groups, showTab, tab, toggleSideBySide } from "../store";
 import { moveTab, sameGroups, shownIn, type Drop } from "../tabs";
 import type { Tab } from "../model";
+import { backToScript } from "../scriptHandle";
 import { CardsIcon, OneSideIcon, ScriptIcon, SideBySideIcon } from "./icons";
 
 // A tab bar above each side. A tab is clicked to show it, or dragged: onto a
@@ -159,9 +160,13 @@ export function TabBar({ index }: { index: number }) {
               if (drop) arrangeTabs(moveTab(groups.value, t, drop), t);
             }}
             onPointerCancel={end}
-            onClick={() => {
-              if (dragged.current) return void (dragged.current = false);
-              showTab(t);
+            onClick={(e) => {
+              if (dragged.current) dragged.current = false;
+              else showTab(t);
+              // Pressed with the mouse, a tab leaves the keyboard with the page being worked in, not on itself.
+              if (e.detail === 0) return;
+              if (tab.value === "script") backToScript();
+              else e.currentTarget.blur();
             }}
           >
             <Icon class="tab-icon" />

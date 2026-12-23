@@ -69,6 +69,9 @@ function errorsIn(p: Page) {
   return errors;
 }
 
+/** Slow enough to hold a read or a write till the test lets go of it (`slowRead: 0`, say). */
+const HELD = 60_000;
+
 const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
 
 test("on the page opened from disk: just the name, New project and Open project", async ({ page }) => {
@@ -468,6 +471,21 @@ test("cancelling a file dialog does nothing", async ({ served: page }) => {
   await expect(page.locator(".banner")).toHaveCount(0);
 });
 
+test("a file dialog asked for twice (a double-click, say) comes up once, and nothing complains", async ({ served: page }) => {
+  const answered = () => expect.poll(() => getControls(page).then((c) => c.cancel)).toBe(false);
+  await controls(page, { cancel: true, slowDialog: 300 });
+  await page.getByRole("button", { name: "Open project…" }).dblclick();
+  await answered();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await untitledBoard(page, "Heist");
+  await controls(page, { cancel: true });
+  await page.keyboard.press("Control+s");
+  await page.keyboard.press("Control+s");
+  await answered();
+  await expect(page.locator(".banner")).toHaveCount(0);
+});
+
 test("Save As, then again: each copy keeps its own version", async ({ served: page }) => {
   await openSampleBoard(page);
   await controls(page, { save: "Fare.scenery" });
@@ -551,6 +569,20 @@ test.describe("the file is changed somewhere else", () => {
     await expect(page.locator(".board-title")).toHaveText("Edited in another program");
     await expect(page.locator(".banner")).toHaveCount(0);
   });
+
+  test("with something changed here while it's being read: asks, and leaves yours alone", async ({ served: page }) => {
+    await writeFile(page, "Fare.scenery", fare());
+    await openFile(page, "Fare.scenery");
+    await saved(page, "Fare.scenery");
+    await writeFile(page, "Fare.scenery", fare("Their title"));
+    await controls(page, { slowRead: HELD });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await addScene(page, "EXT. PIER - DAWN");
+    await controls(page, { slowRead: 0 }); // it's read now
+    await expect(page.locator(".banner")).toContainText("Fare.scenery was changed outside Scenery");
+    await expect(page.locator(".timeline .card")).toHaveCount(13);
+    await expect(page.locator(".board-title")).toHaveText("The Last Fare");
+  });
 });
 
 test.describe("the board is open in two tabs", () => {
@@ -627,6 +659,32 @@ test("any other write error: Try again", async ({ served: page }) => {
   await saved(page, "Heist.scenery");
 });
 
+test("a banner's button pressed, what's typed next still goes in the script", async ({ served: page }) => {
+  await openSampleBoard(page);
+  await page.getByRole("tab", { name: "Script" }).click();
+  const line = page.locator(".script-text .ln").nth(2);
+  await line.click();
+  const banner = page.locator(".banner");
+  for (const [failWrite, way] of [["NotAllowedError", "Allow saving"], ["QuotaExceededError", "Try again"]]) {
+    await controls(page, { failWrite });
+    await page.keyboard.type("a");
+    await expect(banner).toBeVisible();
+    await controls(page, { failWrite: undefined });
+    await banner.getByRole("button", { name: way }).click();
+    await expect(banner).toHaveCount(0);
+    await page.keyboard.type("b");
+  }
+  // And something merely said, dismissed.
+  await writeFile(page, "notes.txt", "Not a project");
+  await controls(page, { open: "notes.txt" });
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Open project…" }).click();
+  await banner.getByRole("button", { name: "Dismiss" }).click();
+  await expect(banner).toHaveCount(0);
+  await page.keyboard.type("c");
+  await expect(line).toContainText("ababc");
+});
+
 test("closing the page right after a change warns only until it's kept in the browser", async ({ served: page }) => {
   await untitledBoard(page, "Heist");
   await kept(page);
@@ -664,4 +722,51 @@ test("clicking the app's name goes back at once, even while the file takes a whi
   await reopenButton(page).click();
   await expect(page.locator(".timeline .card")).toHaveCount(1);
   await saved(page, "Heist.scenery");
+});
+
+test("closed while it's first being saved to a file, it has that file all the same; Ctrl+S meanwhile doesn't ask for another", async ({ served: page }) => {
+  await untitledBoard(page, "Heist");
+  await controls(page, { save: "Heist.scenery", slowWrite: HELD });
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => getControls(page).then((c) => c.save)).toBeUndefined(); // chosen, and being written
+  await controls(page, { suggested: undefined });
+  await page.keyboard.press("Control+s");
+  await appName(page).click();
+  await controls(page, { slowWrite: 0 }); // it's written now
+  await expect(boardFiles(page)).toContainText("Heist.scenery");
+  expect((await getControls(page)).suggested).toBeUndefined();
+  await reopenButton(page).click();
+  await saved(page, "Heist.scenery");
+  expect((await readBoard(page, "Heist.scenery")).title).toBe("Heist");
+});
+
+test("a script still being read to import as its project's closed doesn't go into the next one", async ({ served: page }) => {
+  await writeFile(page, "Fare.fountain", "INT. TAXI - NIGHT\n\nRain.\n");
+  await untitledBoard(page, "Heist");
+  await page.getByRole("tab", { name: "Script" }).click();
+  await controls(page, { open: "Fare.fountain", slowRead: HELD });
+  await page.locator(".draft-name").click();
+  await page.getByRole("menuitem", { name: "Import new draft…" }).click();
+  await expect.poll(() => getControls(page).then((c) => c.open)).toBeUndefined(); // chosen, and being read
+  await appName(page).click();
+  await untitledBoard(page, "Other");
+  await controls(page, { slowRead: 0 });
+  await page.waitForTimeout(300); // long enough to have read it
+  await expect(page.locator(".script-text .ln")).toHaveText([""]);
+  await expect(page.locator(".draft-name")).toHaveText("Draft 1");
+});
+
+test("what's changed in a project while another is being opened is kept with it, without asking", async ({ served: page }) => {
+  await writeFile(page, "Fare.scenery", fare());
+  await newBoard(page, "Heist.scenery");
+  await controls(page, { open: "Fare.scenery", slowWrite: HELD, slowRead: HELD });
+  await addScene(page, "INT. BANK - DAY");
+  await openProject(page);
+  await addScene(page, "INT. VAULT - DAY");
+  await controls(page, { slowWrite: 0 }); // the first is written now
+  await expect.poll(() => getControls(page).then((c) => c.open)).toBeUndefined(); // chosen, and being read
+  await addScene(page, "EXT. PIER - DAWN");
+  await controls(page, { slowRead: 0 });
+  await expect(page.locator(".board-title")).toHaveText("The Last Fare");
+  expect((await readBoard(page, "Heist.scenery")).timeline).toHaveLength(3);
 });

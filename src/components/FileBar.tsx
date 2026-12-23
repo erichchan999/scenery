@@ -3,7 +3,7 @@
 // foot of the window for anything else worth saying.
 
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { board, renameBoard } from "../store";
+import { board, renameBoard, tab } from "../store";
 import {
   allowSaving,
   autoSave,
@@ -26,7 +26,8 @@ import {
   setAutoSave,
 } from "../files";
 import { titleEditing } from "../dialogs";
-import { composing } from "../dom";
+import { composing, keep } from "../dom";
+import { backToScript } from "../scriptHandle";
 import { CloseIcon, DownloadIcon, InfoIcon, NewIcon, OpenIcon, RevertIcon, SaveAsIcon, SaveIcon, WarningIcon } from "./icons";
 import { Menu, MenuAction, MenuHeading } from "./Menu";
 
@@ -105,14 +106,13 @@ export function BoardTitle() {
       size={titleSize(title)}
       onInput={(e) => (e.currentTarget.size = titleSize(e.currentTarget.value))}
       onKeyDown={(e) => {
-        if (composing(e)) return;
-        if (e.key === "Enter") finish(true);
-        else if (e.key === "Escape") {
-          e.stopPropagation();
-          finish(false);
-        }
+        if (composing(e) || (e.key !== "Enter" && e.key !== "Escape")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        finish(e.key === "Enter");
+        if (tab.value === "script") backToScript(); // to go on writing
       }}
-      onBlur={() => finish(true)}
+      onBlur={() => titleEditing.value && finish(true)}
     />
   );
 }
@@ -170,12 +170,8 @@ export function AutoSaveToggle() {
       aria-checked={on}
       aria-disabled={available ? undefined : "true"}
       title={tip}
-      onClick={(e) => {
-        if (available) setAutoSave(!on);
-        // After a mouse click, let go of focus: otherwise Enter, the board's
-        // key for editing the selected card, would flip the switch again.
-        if (e.detail > 0) e.currentTarget.blur();
-      }}
+      onMouseDown={keep}
+      onClick={() => available && setAutoSave(!on)}
     >
       <span class="autosave-label">Auto save</span>
       <span class="switch" aria-hidden="true">
@@ -185,11 +181,11 @@ export function AutoSaveToggle() {
   );
 }
 
-/** What's stopping saving, and the ways out of it; and any passing notice. */
+/** What's stopping saving, and the ways out of it; and any passing notice. Its buttons go with it: they don't take the keyboard with them. */
 export function FileBanner() {
   const p = problem.value;
   const btn = (label: string, run: () => unknown) => (
-    <button type="button" class="btn small" onClick={() => void run()}>
+    <button type="button" class="btn small" onMouseDown={keep} onClick={() => void run()}>
       {label}
     </button>
   );
@@ -236,7 +232,7 @@ export function FileBanner() {
         <div class="banner info" role="status">
           <InfoIcon size={18} />
           <span class="banner-text">{notice.value}</span>
-          <button type="button" class="icon-btn small" aria-label="Dismiss" title="Dismiss" onClick={() => (notice.value = null)}>
+          <button type="button" class="icon-btn small" aria-label="Dismiss" title="Dismiss" onMouseDown={keep} onClick={() => (notice.value = null)}>
             <CloseIcon />
           </button>
         </div>

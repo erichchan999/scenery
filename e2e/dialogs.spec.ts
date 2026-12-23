@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, answer } from "./fixtures";
+import { test, expect, answer, twice } from "./fixtures";
 
 // The keyboard belongs to a dialog while it's open.
 
@@ -103,16 +103,33 @@ test("deleting a draft asks first, the keyboard on Cancel: Enter, Esc and a pres
   await expect(name).toHaveText("Draft 1");
 });
 
-test("the × closes a dialog; so does a press outside it", async ({ app: page }) => {
+test("the × closes a dialog; so does a press outside it; the caret is back where it was", async ({ app: page }) => {
   await openScript(page);
+  await page.locator(".script-text .ln").nth(5).click();
+  await page.keyboard.press("End");
   await fromDrafts(page, "Rename draft…");
   const dialog = page.getByRole("dialog", { name: "Rename draft" });
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
+  await page.keyboard.type(" One.");
   await fromDrafts(page, "Rename draft…");
   await expect(dialog).toBeVisible();
   await page.mouse.click(12, 400);
   await expect(dialog).toHaveCount(0);
+  await page.keyboard.type(" Two.");
+  await expect(page.locator(".script-text .ln").nth(5)).toHaveText(/ One\. Two\.$/);
+});
+
+test("a double click on what opens a dialog leaves it open", async ({ app: page }) => {
+  await openScript(page);
+  const dialog = page.getByRole("dialog");
+  await page.locator(".draft-name").click();
+  for (const what of [page.getByRole("menuitem", { name: "Rename draft…" }), page.getByRole("button", { name: "Writing the script: help" })]) {
+    await twice(page, what, () => expect(dialog).toBeVisible());
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test("a dialog fits a narrow window, its buttons in reach", async ({ app: page }) => {

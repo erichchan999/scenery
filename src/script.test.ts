@@ -316,10 +316,12 @@ describe("reading and writing", () => {
 
   it("places each element on the page as the usual screenplay layout does", () => {
     const css = elementStyles(".s");
-    expect(css).toContain('.s [data-type="scene"] { margin-left: 0ch; width: 60ch; text-transform: uppercase; }');
-    expect(css).toContain('.s [data-type="character"] { margin-left: 22ch; width: 38ch; text-transform: uppercase; }');
-    expect(css).toContain('.s [data-type="dialogue"] { margin-left: 10ch; width: 35ch; }');
-    expect(css).toContain('.s [data-type="transition"] { margin-left: 30ch; width: 30ch; text-align: right; text-transform: uppercase; }');
+    expect(css).toContain('.s [data-type="scene"] { margin-left: 0ch; width: calc(60ch + 1px); text-transform: uppercase; }');
+    expect(css).toContain('.s [data-type="character"] { margin-left: 22ch; width: calc(38ch + 1px); text-transform: uppercase; }');
+    expect(css).toContain('.s [data-type="dialogue"] { margin-left: 10ch; width: calc(35ch + 1px); }');
+    // At the right, the pixel to spare is on the other side.
+    expect(css).toContain('.s [data-type="transition"] { margin-left: calc(30ch - 1px); width: calc(30ch + 1px); text-align: right; text-transform: uppercase; }');
+    expect(elementStyles(".p", true)).toContain('.p [data-type="scene"] { margin-left: 15ch; width: 60ch; }');
     expect(elementStyles(".p", true)).toContain('.p [data-type="more"] { margin-left: 37ch; }');
   });
 });

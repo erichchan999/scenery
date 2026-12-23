@@ -32,36 +32,71 @@ export interface WrappedRow {
   at: number;
 }
 
-const DASH = /[-‐‒–—]/;
+/** Chinese, Japanese and Korean characters, which are as wide as they're tall. */
+const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]/;
+
+/** How wide a character is, in thirds of a column of Courier. (An accent that's a character of its own goes over the letter before it.) */
+const thirds = (c: string) => (c < "\u0300" ? 3 : c <= "\u036f" ? 0 : WIDE.test(c) ? 5 : 3);
+
+/** Marks that stay with what's before them, and with what's after. */
+const CLOSING = /[!),./:;?\]}"'%’”…\-–\u3000、。々〉》」』】〕〗〙〛〜〞゛゜ゝゞ゠・ヽヾ！％），．：；？］｝｡｣､･]/;
+const OPENING = /[([{"'‘“$£€〈《「『【〔〖〘〚〝（［｛｢＄￡￥]/;
+
+const isLatin = (c: string | undefined) => c !== undefined && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9"));
 
 /**
- * Wrap text to `width` characters as a browser wraps it with `white-space:
- * pre-wrap; overflow-wrap: anywhere`: break after spaces (which hang at the
- * end of the line) or after a dash inside a word; a word too long for a line
- * breaks where the line ends. Empty text is one empty line.
+ * Whether a row can end before character `j` of a text, as Chrome has it:
+ * after spaces; either side of an em dash, and after any other dash, an
+ * ellipsis or a question mark ("it--|that", "10-|12", "word|—|word"); before
+ * a bracket straight after a mark; and either side of a wide character. Not
+ * between a mark and what it stays with ("wait—”"), nor after a dash with a
+ * space before it (but a hyphen starting a word: "-|like").
+ */
+function endsBefore(text: string, j: number): boolean {
+  const a = text[j - 1];
+  const b = text[j];
+  if (a === " " || b === " ") return b !== " ";
+  if (isLatin(a) && isLatin(b)) return false;
+  if (a === "-" && b >= "0" && b <= "9") return isLatin(text[j - 2]);
+  if (a === "-" && /["'-]/.test(b)) return true;
+  if (OPENING.test(a) || (CLOSING.test(b) && !(a === "?" && b === "-"))) return false;
+  if (a === "-") return !/[‘“$]/.test(b);
+  if (b === "—") return !/[—’”]/.test(a);
+  // Quotation marks have a place to break on their outer side only with wide characters either side of them.
+  if (/[‘“]/.test(b)) return WIDE.test(a) && WIDE.test(text[j + 1]);
+  if (/[’”]/.test(a)) return WIDE.test(text[j - 2]) && WIDE.test(b);
+  if (WIDE.test(a) || WIDE.test(b)) return true;
+  if (a === "–") return j > 1 && text[j - 2] !== " ";
+  return /[—…?]/.test(a) || (/[([{]/.test(b) && /[!%&),.:;\]}]/.test(a));
+}
+
+/**
+ * Wrap text to `width` columns as a browser wraps it with `white-space:
+ * pre-wrap; overflow-wrap: anywhere`: where a row can end (see above), any
+ * spaces there hanging at its end; a word too long for a row breaks where the
+ * row ends. Empty text is one empty row.
  */
 export function wrap(text: string, width: number): WrappedRow[] {
   const rows: WrappedRow[] = [];
   let at = 0;
   for (;;) {
-    const rest = text.slice(at);
-    if (rest.trimEnd().length <= width) {
-      rows.push({ text: rest.trimEnd(), at });
-      return rows;
+    let used = 0;
+    let cut = 0; // the last place it can end
+    let j = at;
+    for (; j < text.length; j++) {
+      if (j > at && endsBefore(text, j)) cut = j;
+      used += thirds(text[j]);
+      if (used > 3 * width && text[j] !== " ") break;
     }
-    let cut = -1;
-    let ink = 0; // length of rest.slice(0, j) without its trailing spaces
-    for (let j = 1; j < rest.length; j++) {
-      if (rest[j - 1] !== " ") ink = j;
-      if (ink > width) break;
-      const afterSpace = rest[j - 1] === " " && rest[j] !== " ";
-      const afterDash = DASH.test(rest[j - 1]) && j >= 2 && rest[j - 2] !== " " && !DASH.test(rest[j - 2]) && /[^\s\d\-‐‒–—]/.test(rest[j]);
-      if ((afterSpace || afterDash) && ink <= width) cut = j;
+    if (j < text.length && cut === 0) {
+      // Between characters, not in the middle of one (an emoji is two in the text), and at least one to a row.
+      cut = /[\udc00-\udfff]/.test(text[j]) ? j - 1 : j;
+      if (cut <= at) cut = at + (text.codePointAt(at)! > 0xffff ? 2 : 1);
     }
-    // (Between characters, not in the middle of one: an emoji is two in the text.)
-    if (cut <= 0) cut = width > 1 && /[\ud800-\udbff]/.test(rest[width - 1]) ? width - 1 : width;
-    rows.push({ text: rest.slice(0, cut).trimEnd(), at });
-    at += cut;
+    const end = j < text.length ? cut : j;
+    rows.push({ text: text.slice(at, end).trimEnd(), at });
+    if (end === text.length) return rows;
+    at = end;
   }
 }
 
@@ -131,8 +166,9 @@ function sentenceBreaks(part: Part): { here: WrappedRow[]; next: number }[] {
   const text = part.block.text.slice(part.offset);
   const width = ELEMENT[part.block.place].width;
   const out: { here: WrappedRow[]; next: number }[] = [];
-  for (const m of text.matchAll(/[.?!…]+["'”’)\]]*( +)(?=\S)/g)) {
-    const end = m.index + m[0].length - m[1].length;
+  // (Chinese and Japanese put no space after a full stop, which is one of their own.)
+  for (const m of text.matchAll(/(?:[.?!…]+["'”’)\]]* +|[。？！]+["'”’」』）]* *)(?=\S)/g)) {
+    const end = m.index + m[0].trimEnd().length;
     out.push({ here: wrap(text.slice(0, end), width), next: part.offset + m.index + m[0].length });
   }
   return out.reverse();

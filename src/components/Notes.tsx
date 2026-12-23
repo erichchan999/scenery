@@ -12,13 +12,14 @@ import { isOpen, notesByPlace } from "../drafts";
 import { isOnNothing } from "../anchors";
 import { caretAt, type Pos } from "../script";
 import type { ScriptEditor } from "../scriptEditor";
-import { backToScript, scriptEditor } from "../scriptHandle";
+import { scriptEditor } from "../scriptHandle";
 import type { Block, Draft, Note } from "../model";
+import { keep } from "../dom";
 import { BodyView, OnNothing, WriteBody } from "./Body";
 import { ask } from "../dialogs";
 import { CommentIcon, CommentsIcon, DeleteIcon, NoteIcon, RenameIcon } from "./icons";
 import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
-import { NEW, afterLayout, bringInSight, pointedCard, startCommentOn, startComposing } from "./margins";
+import { NEW, afterLayout, backFrom, bringInSight, pointedCard, startCommentOn, startComposing } from "./margins";
 import { count } from "../words";
 
 /** A note's card's head: the mark of a note, where a comment has who wrote it (and what can be done to it, in the corner). */
@@ -35,11 +36,11 @@ function NoteHead({ children }: { children?: ComponentChildren }) {
 function NewNote({ pending }: { pending: Composer }) {
   const post = (body: Block[]) => {
     addNote(pending.from, pending.to, pending.element, body);
-    backToScript(caretAt(pending.to.line, pending.to.offset));
+    backFrom(pending, caretAt(pending.to.line, pending.to.offset));
   };
   const cancel = () => {
     composer.value = null;
-    backToScript(pending.element ? caretAt(pending.from.line, 0) : { anchor: pending.from, focus: pending.to });
+    backFrom(pending, pending.element ? caretAt(pending.from.line, 0) : { anchor: pending.from, focus: pending.to });
   };
   return (
     <article class="note-card active writing" data-id={NEW} aria-label="New note">
@@ -78,6 +79,7 @@ function NoteCard({ n, d, active }: { n: Note; d: Draft; active: boolean }) {
             class="note-comments"
             title={open ? `${count(open, "open comment")} on it` : "Comments on it"}
             aria-label={`Comments on this note: ${comments.length}`}
+            onMouseDown={keep}
             onClick={() => {
               if (!showComments.peek()) setShown({ comments: true });
               activeComment.value = (comments.find(isOpen) ?? comments[0]).id;

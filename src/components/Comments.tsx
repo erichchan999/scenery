@@ -33,17 +33,17 @@ import {
 } from "../store";
 import { byPlace, isOpen, personName, placeOf } from "../drafts";
 import { isOnNothing } from "../anchors";
-import { isEmptyBody, bodySummary } from "../blocks";
+import { bodySummary } from "../blocks";
 import { caretAt, isCollapsed, ordered, type Pos, type Script } from "../script";
 import type { ScriptEditor } from "../scriptEditor";
-import { backToScript, scriptEditor } from "../scriptHandle";
+import { scriptEditor } from "../scriptHandle";
 import type { Block, Comment, Draft, Reply } from "../model";
 import { keep } from "../dom";
-import { BodyEditor, BodyView, OnNothing, PostOrCancel, WriteBody, postKeys } from "./Body";
+import { BodyEditor, BodyView, OnNothing, PostOrCancel, WriteBody, postKeys, useWriting } from "./Body";
 import { CheckIcon, CommentIcon, CommentsIcon, DeleteIcon, NoteIcon, RenameIcon, ReopenIcon, ResolveIcon } from "./icons";
 import { MarginMenu, MenuAction, MenuCheck, MoreMenu } from "./Menu";
 import { When } from "./When";
-import { NEW, afterLayout, backToCard, bringInSight, startComposing } from "./margins";
+import { NEW, afterLayout, backFrom, bringInSight, startComposing } from "./margins";
 
 /** The comments the margin shows, in the order of what they're on. */
 const shownComments = (d: Draft, resolved: boolean): Comment[] => d.comments.filter((c) => resolved || isOpen(c)).sort(byPlace(d));
@@ -100,13 +100,11 @@ function NewCard({ pending }: { pending: Composer }) {
   const d = currentDraft(board.value);
   const post = (body: Block[]) => {
     addComment(pending.note === null ? { from: pending.from, to: pending.to } : { note: pending.note }, body);
-    if (pending.note === null) backToScript(caretAt(pending.to.line, pending.to.offset));
-    else backToCard(pending.note);
+    backFrom(pending, caretAt(pending.to.line, pending.to.offset));
   };
   const cancel = () => {
     composer.value = null;
-    if (pending.note === null) backToScript({ anchor: pending.from, focus: pending.to });
-    else backToCard(pending.note);
+    backFrom(pending, { anchor: pending.from, focus: pending.to });
   };
   return (
     <article class="comment-card active writing" data-id={NEW} aria-label="New comment">
@@ -148,43 +146,32 @@ function ReplyItem({ c, r }: { c: Comment; r: Reply }) {
   );
 }
 
-/** Under the card picked out: a reply to it. One line to begin with; what's along its foot shows once it's being written. Half written, it's there again when the card's picked out again. */
+/** Under the card picked out: a reply to it, and once that's posted or cancelled, another. */
 function ReplyBox({ id }: { id: string }) {
-  const what = `to ${id}`;
   const [round, setRound] = useState(0);
-  const [body, setBody] = useState(halfWritten.get(what) ?? []);
+  return <NewReply key={round} id={id} done={() => setRound(round + 1)} />;
+}
+
+/** A reply. One line to begin with; what's along its foot shows once it's being written. Half written, it's there again when the card's picked out again. */
+function NewReply({ id, done }: { id: string; done: () => void }) {
   const [typing, setTyping] = useState(false);
-  const write = (b: Block[]) => {
-    halfWritten.set(what, b);
-    setBody(b);
-  };
-  const startAfresh = () => {
-    write([]);
-    setRound(round + 1);
-  };
-  const post = () => {
-    if (isEmptyBody(body)) return;
+  const post = (body: Block[]) => {
     addReply(id, body);
-    startAfresh();
+    done();
   };
-  const cancel = () => {
-    startAfresh();
-    setTyping(false);
-    (document.activeElement as HTMLElement | null)?.blur();
-  };
-  const writing = typing || !isEmptyBody(body);
+  const { body, ready, write, run, leave } = useWriting(`to ${id}`, [], post, done);
   return (
     <div
-      class={`reply-box${writing ? " writing" : ""}`}
-      onKeyDownCapture={postKeys(post, cancel)}
+      class={`reply-box${typing || ready ? " writing" : ""}`}
+      onKeyDownCapture={postKeys(run, leave)}
       onFocusCapture={() => setTyping(true)}
       onBlurCapture={(e) => {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setTyping(false);
       }}
     >
       <Avatar id={me()} />
-      <BodyEditor key={round} initial={body} set={write} placeholder="Reply" label="Reply">
-        <PostOrCancel action="Reply" ready={!isEmptyBody(body)} post={post} cancel={cancel} />
+      <BodyEditor initial={body} set={write} placeholder="Reply" label="Reply">
+        <PostOrCancel action="Reply" ready={ready} post={run} cancel={leave} />
       </BodyEditor>
     </div>
   );

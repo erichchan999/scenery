@@ -1,9 +1,14 @@
 import { COLORS, type ColorName } from "../model";
 import { board, colorSelection, deleteSelection, duplicateSelection, selection } from "../store";
+import { keep } from "../dom";
 import { colorStyle } from "./CardView";
 import { DeleteIcon, DuplicateIcon, NoColourIcon } from "./icons";
 
-/** Colour, duplicate and delete for whatever is selected. In a narrow window its words go, and the icons stay (cards.css). */
+/**
+ * Colour, duplicate and delete for whatever is selected. In a narrow window
+ * its words go, and the icons stay (cards.css). Pressed, nothing in it takes
+ * the keyboard: Enter then writes on the card, not presses it again.
+ */
 export function SelectionBar() {
   const ids = [...selection.value];
   if (ids.length === 0) return null;
@@ -13,7 +18,7 @@ export function SelectionBar() {
   const shared: ColorName | null | undefined = colors.size === 1 ? [...colors][0] : undefined;
 
   return (
-    <div class="selbar" role="toolbar" aria-label="Selection">
+    <div class="selbar" role="toolbar" aria-label="Selection" onMouseDown={keep}>
       <span class="sel-count">
         {ids.length}
         <span> selected</span>

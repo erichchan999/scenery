@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { loadSample } from "./fakeFiles";
@@ -26,6 +26,17 @@ export async function box(page: Page, selector: string) {
   const b = await page.locator(selector).first().boundingBox();
   if (!b) throw new Error(`${selector} is not visible`);
   return b;
+}
+
+/** A double click on `what`, as a hurried person makes one: the second press is a moment later (once `between` is done), on whatever's there by then. */
+export async function twice(page: Page, what: Locator, between?: () => Promise<unknown>) {
+  const b = (await what.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  for (const clickCount of [1, 2]) {
+    if (clickCount === 2) await between?.();
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+  }
 }
 
 /** Something's asked before it's done: check what, and press the button named. */

@@ -1,6 +1,6 @@
 import { effect } from "@preact/signals";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { board, camera, change, timelineZoom, undo } from "./store";
+import { board, camera, change, opened, timelineZoom, undo } from "./store";
 import {
   SAVE_DELAY,
   allowSaving,
@@ -512,6 +512,26 @@ describe("closing the board", () => {
     expect(you.asked).toHaveLength(1);
     expect(screen.value).toBe("board");
     expect(board.value.cards.c1.text).toBe("Unsaved");
+  });
+});
+
+describe("a second click on a project in the list", () => {
+  it("while the browser's still asking about its file doesn't open it over again", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    await reload();
+    let answer!: () => void;
+    const answered = new Promise<void>((done) => (answer = done));
+    f.queryPermission = async () => {
+      await answered;
+      return "granted";
+    };
+    const before = opened.value;
+    const clicks = [reopen(), reopen()];
+    await vi.advanceTimersByTimeAsync(0);
+    answer();
+    await Promise.all(clicks);
+    expect(opened.value).toBe(before + 1);
   });
 });
 

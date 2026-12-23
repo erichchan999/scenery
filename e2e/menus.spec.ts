@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, twice } from "./fixtures";
 
 // Every menu under a button is the one Menu (src/components/Menu.tsx).
 
@@ -44,10 +44,28 @@ test("a dialog opened from a menu with the keyboard gives it back to the menu's 
   await expect(drafts).toBeFocused();
 });
 
-test("opened with a click, a menu leaves the keyboard in the script", async ({ app: page }) => {
+test("opened with a click, a menu leaves the keyboard in the script; so does pressing an item that's off", async ({ app: page }) => {
   await page.getByRole("tab", { name: "Script" }).click();
   await expect(page.locator(".script-text")).toBeFocused();
   await page.locator(".draft-name").click();
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.locator(".script-text")).toBeFocused();
+  await page.getByRole("menuitem", { name: "Compare drafts…" }).click({ force: true }); // there's only the one draft
+  await expect(page.locator(".script-text")).toBeFocused();
+});
+
+test("double-clicked, a menu's item is chosen, and nothing's done to what was under the menu", async ({ app: page }) => {
+  const cards = page.locator(".card");
+  const all = await cards.count();
+  for (const item of [/^Save Ctrl/, /^Save As/]) {
+    await page.getByRole("button", { name: "File", exact: true }).click();
+    await twice(page, page.getByRole("menuitem", { name: item }), () => expect(page.getByRole("menu")).toHaveCount(0));
+    await expect(cards).toHaveCount(all);
+    await expect(cards.locator("textarea")).toHaveCount(0);
+  }
+  // A new project's title stays ready to retype.
+  const title = page.locator(".board-title-input");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await twice(page, page.getByRole("menuitem", { name: "New project" }), () => expect(title).toBeFocused());
+  await expect(title).toBeFocused();
 });

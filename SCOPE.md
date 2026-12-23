@@ -364,7 +364,9 @@ dialogue under it. Nothing above whatever starts a page.
   before, going round, scrolling it into sight and never leaving it under the
   panel.
 - Opened with some of one line selected, it looks for that.
-- Esc (or ×) closes it and selects the place looked at, ready to type over.
+- ↓ and ↑ clicked, the keyboard stays in the box: what's typed next is what's
+  looked for. Esc (or ×) closes it and selects the place looked at, ready to
+  type over.
 
 ### Pages
 - The script is laid out on pages as it prints: US Letter (8.5" × 11"),
@@ -372,6 +374,10 @@ dialogue under it. Nothing above whatever starts a page.
   margins, each element wrapped to its own width. The page number is at the
   top right, half an inch from the top, from page 2 ("2."); the first page
   has none, nor does the title page.
+- A line ends on screen where it does in print, at any zoom: at a space, at
+  a dash or an ellipsis inside a word ("it--|that", "wall|—|and"), or
+  between Chinese, Japanese or Korean characters, each as wide as it's
+  tall. A closing quote or a full stop stays with the word before it.
 - Pages break the way screenwriting programs break them:
   - a scene or shot never ends a page: it goes over with what follows;
   - action that doesn't fit breaks at the end of a sentence, leaving at
@@ -500,7 +506,8 @@ marks the app's own choice.
   - **Image**: a picture from a file, or pasted, or dropped on the comment.
     It's kept in the project itself (so it goes wherever the file goes, and
     shows offline), shrunk to 1600 pixels on its longest side if it's
-    bigger.
+    bigger. A big one takes a moment to come in: what's typed meanwhile goes
+    after it, and posted meanwhile, the comment goes once it's in.
   - **Spotify**: a song, album, playlist, artist, episode or show, from its
     link (Share → Copy link in Spotify). The button puts it in at once, a box
     to paste its link in, with its × to take it out again (as does Esc in it);
@@ -801,7 +808,14 @@ works, except what needs a file:
 - A menu opened with the keyboard (Enter or ↓ on its button) has the
   keyboard: ↑ ↓ go through it, Esc puts it back on the menu's button, Tab
   closes it and goes on. Opened with a click, it leaves the keyboard where it
-  was: in the script, say.
+  was: in the script, say. So do a banner's buttons and those in the bars
+  along the top (the zoom, the tab it's on, light and dark, one that's off):
+  what's typed next still goes in the script, and Enter writes on the card
+  selected instead of pressing the button again. The project renamed from the
+  Script tab, it's back in the script too.
+- The second click of a double click does nothing to what has only just come
+  up under the pointer: the project just opened from the list, a dialog, the
+  script where a menu was. So a double click where one would do does no harm.
 - A dialog closes with Esc, its × or a press outside it. While one is open
   the keyboard is the dialog's: Tab goes round what's in it, and nothing
   typed reaches what's behind it. Once it's closed, the keyboard (and the
