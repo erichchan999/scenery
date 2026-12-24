@@ -3,15 +3,13 @@
 // See SCOPE.md, "The Script tab", "Drafts" and "Finding text".
 
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, box, editor, line } from "./fixtures";
 import { controls, expectOpened, needsChrome, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize, type SavedView } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 import type { Board, Comment, Draft, Note } from "../src/model";
 import { ELEMENT, ELEMENTS, type ElementType } from "../src/script";
 
-const editor = (page: Page) => page.locator(".script-text");
-const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
 const toolbar = (page: Page) => page.locator(".script-toolbar");
 const elements = (page: Page) => page.getByRole("toolbar", { name: "Elements" });
 

@@ -1,13 +1,6 @@
-import type { Page } from "@playwright/test";
-import { test as base } from "@playwright/test";
-import { test, expect, box, cutFirstLines, timelineEndSpot } from "./fixtures";
+import { test as base, type Page } from "@playwright/test";
+import { test, expect, box, cutFirstLines, emptyScratchSpot, timelineEndSpot } from "./fixtures";
 import { test as servedTest, loadSample } from "./fakeFiles";
-
-/** A spot in the scratch area with no card under it (top right). */
-async function emptyScratchSpot(page: Page) {
-  const vp = await box(page, ".viewport");
-  return { x: vp.x + vp.width - 160, y: vp.y + 70 };
-}
 
 test("timeline shows numbered scenes under act dividers", async ({ app: page }) => {
   await expect(page.locator(".timeline .card .num")).toHaveText(Array.from({ length: 12 }, (_, i) => String(i + 1)));
@@ -269,7 +262,7 @@ test("the scratch area's dots go with its cards, thinning out as it's zoomed out
 test("Ctrl+0 and Fit bring every scratch card into view", async ({ app: page }) => {
   const spot = await emptyScratchSpot(page);
   // (Not out of the window: Firefox says something else of where the pointer is then.)
-  await middleDrag(page, spot, -1100, 200, 4);
+  await middleDrag(page, spot, -1100, -200, 4);
 
   const allInside = async () => {
     const vp = await box(page, ".viewport");

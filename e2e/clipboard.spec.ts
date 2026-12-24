@@ -1,14 +1,8 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box, firstLines } from "./fixtures";
+import { test, expect, box, card, emptyScratchSpot, firstLines } from "./fixtures";
 import { loadSample, needsClipboard } from "./fakeFiles";
 
-const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const scratchCards = (page: Page) => page.locator(".scratch .card");
-/** Bottom right of the scratch area: empty in the sample board. */
-async function emptyScratchSpot(page: Page) {
-  const vp = await box(page, ".viewport");
-  return { x: vp.x + vp.width - 300, y: vp.y + vp.height - 130 };
-}
 
 test("copy a scene, select another, paste: the copy goes right after it", async ({ app: page }) => {
   needsClipboard(page, { text: true });

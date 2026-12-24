@@ -9,7 +9,7 @@
 import { SCRATCH_CARD, UNTITLED, type Board, type Card, type Point, type TimelineItem } from "./model";
 import { CASCADE_STEP, clampIndex, orderedDragIds, uniqueIds, type NewId } from "./ops";
 import { readCard } from "./fileFormat";
-import { isNumber, newlines, str } from "./read";
+import { isNumber, isObject, newlines, str } from "./read";
 
 /** Clipboard type for our own format. */
 export const CLIP_TYPE = "application/x-scenery";
@@ -41,14 +41,14 @@ export function parseClip(text: string): ClipItem[] | null {
   } catch {
     return null;
   }
-  const d = data as { format?: unknown; items?: unknown };
-  if (d?.format !== CLIP_FORMAT || !Array.isArray(d.items)) return null;
-  return d.items.flatMap((raw): ClipItem[] => {
-    const i = raw as { type?: unknown; card?: Record<string, unknown>; at?: { x?: unknown; y?: unknown }; label?: unknown };
-    if (i?.type === "divider") return [{ type: "divider", label: str(i.label) }];
-    if (i?.type !== "card" || typeof i.card !== "object" || !i.card) return [];
+  if (!isObject(data) || data.format !== CLIP_FORMAT || !Array.isArray(data.items)) return null;
+  return data.items.flatMap((i: unknown): ClipItem[] => {
+    if (!isObject(i)) return [];
+    if (i.type === "divider") return [{ type: "divider", label: str(i.label) }];
+    if (i.type !== "card" || !isObject(i.card)) return [];
     const card = readCard(i.card);
-    return [i.at && isNumber(i.at.x) && isNumber(i.at.y) ? { type: "card", card, at: { x: i.at.x, y: i.at.y } } : { type: "card", card }];
+    const { at } = i;
+    return [isObject(at) && isNumber(at.x) && isNumber(at.y) ? { type: "card", card, at: { x: at.x, y: at.y } } : { type: "card", card }];
   });
 }
 

@@ -8,7 +8,6 @@ import {
   allowSaving,
   autoSave,
   changedSinceSave,
-  downloadsOnly,
   fileName,
   keepMine,
   keepMineHere,
@@ -16,7 +15,6 @@ import {
   loadFileVersion,
   loadOtherTabVersion,
   newBoard,
-  notice,
   openBoard,
   problem,
   retrySave,
@@ -25,7 +23,8 @@ import {
   saveState,
   setAutoSave,
 } from "../files";
-import { titleEditing } from "../dialogs";
+import { downloadsOnly } from "../fileDialogs";
+import { notice, titleEditing } from "../dialogs";
 import { composing, keep } from "../dom";
 import { backToScript } from "../scriptHandle";
 import { CloseIcon, DownloadIcon, InfoIcon, NewIcon, OpenIcon, RevertIcon, SaveAsIcon, SaveIcon, WarningIcon } from "./icons";

@@ -166,15 +166,17 @@ function cardsKey(e: KeyboardEvent) {
 
 /** Keys on the Script tab with the keyboard outside the script (on a button, say). */
 function scriptKey(e: KeyboardEvent) {
+  const element = elementKey(e);
+  const kind = commentKey(e);
   if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === "a") {
     e.preventDefault();
     selectAllScript();
-  } else if (elementKey(e) !== null) {
+  } else if (element !== null) {
     e.preventDefault();
-    setElementAtCaret(ELEMENTS[elementKey(e)!]);
-  } else if (commentKey(e)) {
+    setElementAtCaret(ELEMENTS[element]);
+  } else if (kind) {
     e.preventDefault();
-    startComposing(commentKey(e)!);
+    startComposing(kind);
   }
 }
 

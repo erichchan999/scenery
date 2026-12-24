@@ -42,6 +42,9 @@ export interface Question {
 }
 export const question = signal<Question | null>(null);
 
+/** A passing message, e.g. a file that couldn't be opened. Dismissable. */
+export const notice = signal<string | null>(null);
+
 /** Ask before doing something: true once told to go ahead, false if not. */
 export function ask(q: Omit<Question, "answer">): Promise<boolean> {
   question.peek()?.answer(false); // one at a time: something else has come up

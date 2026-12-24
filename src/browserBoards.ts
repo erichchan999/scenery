@@ -117,13 +117,6 @@ export async function releaseFile(file: FileSystemFileHandle, id?: string) {
   }
 }
 
-/** "Untitled", or "Untitled 2" and so on if that's taken. */
-export function unusedTitle(base: string, taken: readonly string[]) {
-  const used = new Set(taken.map((t) => t.toLowerCase()));
-  if (!used.has(base.toLowerCase())) return base;
-  for (let n = 2; ; n++) if (!used.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
-}
-
 /**
  * Ask the browser not to clear the boards kept here when the disk runs low.
  * Firefox asks you once; others decide for themselves. Either way it's only
@@ -135,39 +128,4 @@ export async function askToKeepStorage() {
   } catch {
     // Not available here: nothing to do.
   }
-}
-
-/** Let the user pick a board file with the browser's own Open dialog (where there's no File System Access). Null if cancelled. */
-export function chooseFile(): Promise<File | null> {
-  document.querySelectorAll("input.file-chooser").forEach((old) => old.remove());
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.className = "file-chooser";
-    input.accept = ".scenery";
-    input.hidden = true;
-    const finish = (file: File | null) => {
-      input.remove();
-      resolve(file);
-    };
-    input.addEventListener("change", () => finish(input.files?.[0] ?? null), { once: true });
-    input.addEventListener("cancel", () => finish(null), { once: true });
-    document.body.append(input);
-    input.click();
-  });
-}
-
-/** Save `text` as a file, the browser's usual way: into Downloads, or wherever it asks. */
-export function download(name: string, data: string | Uint8Array) {
-  // Not "application/json": a browser could add ".json" to the name to match.
-  const url = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/octet-stream" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.hidden = true;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  // Long enough for any browser to have started the download.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

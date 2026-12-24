@@ -83,8 +83,9 @@ much of what they'd get wrong, not all of it.
 | `src/print.tsx` | What prints: the beat sheet, or the title page and the script's pages |
 | `src/styles/` | The look of everything but its colours. `base.css` has what's shared (sizes, corners, timings, buttons, boxes, key caps); the rest are a file for each part of the app, and `contrast.css` for Windows' contrast themes |
 | `src/theme.ts`, `src/themes/` | Night or day: which one is picked, and each one's colours. `dark.css` lists every variable a theme sets; `src/styles/` uses no colour of its own |
-| `src/dialogs.ts` | Which dialog is open, and asking before something's done (`ask`) |
-| `src/dom.ts`, `src/words.ts` | Small helpers: keys and the page; counts and dates in words |
+| `src/fileDialogs.ts` | Asking for a file, to open or to save to: the browser's own dialogs, or a file box and downloads where it has none |
+| `src/dialogs.ts` | Which dialog is open, asking before something's done (`ask`), and passing messages (`notice`) |
+| `src/dom.ts`, `src/words.ts` | Small helpers: keys and the page; counts, dates, names and errors in words |
 | `src/sample.ts` | A made-up project for the tests (the app doesn't ship it) |
 | `src/main.tsx`, `src/components/` | Starting up, and the UI (Preact). Every icon is in `icons.tsx`; any element's `title` shows as the app's own tooltip (`Tooltip.tsx`) |
 
@@ -107,7 +108,8 @@ addresses. Nothing runs on a server, and projects are never sent anywhere.
 
 - `index.html`: the whole app, with a Content Security Policy written in at
   build time that allows only the app's own script and no network access to
-  other sites.
+  other sites, but for Spotify's player in a frame (a song in a note or
+  comment).
 - `manifest.webmanifest` and the icons: Chrome can install it as an app.
 - `licenses.txt`: the licences of the fonts and icons that go out in the page.
 - `sw.js`: opens the app offline; online, it always fetches the latest

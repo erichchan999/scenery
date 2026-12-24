@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box, twice } from "./fixtures";
+import { test, expect, box, card, editor, line, twice } from "./fixtures";
 import { SAMPLE_FILE, controls, expectOpened, needsClipboard, readBoard, readFile, savesToFiles, test as servedTest, writeFile } from "./fakeFiles";
 import { sampleScript } from "../src/sample";
 
@@ -8,9 +8,6 @@ import { sampleScript } from "../src/sample";
 
 const tab = (page: Page, name: "Cards" | "Script") => page.getByRole("tab", { name });
 const side = (page: Page, which: "cards" | "script") => page.locator(`.side[data-side="${which}"]`);
-const editor = (page: Page) => page.locator(".script-text");
-const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
-const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const types = (page: Page) => page.locator(".script-text .ln").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.type));
 /** Each tab bar's tabs, left to right. */
 const bars = (page: Page) =>

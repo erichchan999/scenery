@@ -4,14 +4,14 @@
 // page (exportScript.ts, docx.ts); for this one, all of it (exportDraft.ts).
 
 import { board, currentDraft } from "./store";
-import { exportFile, notice } from "./files";
+import { exportFile } from "./files";
 import { FILE_EXTENSION, FILE_TYPE, fileNameFromTitle } from "./fileFormat";
 import type { Board, Draft } from "./model";
 import { isEmptyScript } from "./script";
 import { toFdx, toFountain, type Front } from "./exportScript";
 import { toDocx } from "./docx";
 import { draftFile, draftFileTitle } from "./exportDraft";
-import { exportOpen } from "./dialogs";
+import { exportOpen, notice } from "./dialogs";
 import { recall, remember } from "./prefs";
 import { APP_NAME } from "./appName";
 
@@ -32,7 +32,7 @@ interface Format {
 }
 
 /** The title page always goes with the script, even with only the title on it (hidden on the Script tab or not). */
-const front = (b: Board, d: Draft): Front => ({ title: b.title, page: d.titlePage, always: true });
+const front = (b: Board, d: Draft): Front => ({ title: b.title, page: d.titlePage });
 
 export const FORMATS: Record<ExportFormat, Format> = {
   fdx: {

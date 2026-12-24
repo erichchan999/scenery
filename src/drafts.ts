@@ -64,13 +64,6 @@ export function nextDraftName(drafts: readonly Pick<Draft, "name">[]): string {
   return draftNumberName(n + 1);
 }
 
-/** A name no draft has yet: `base`, or "base 2", "base 3"... */
-export function unusedName(base: string, drafts: readonly Pick<Draft, "name">[]): string {
-  const taken = new Set(drafts.map((d) => d.name.trim().toLowerCase()));
-  if (!taken.has(base.toLowerCase())) return base;
-  for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
-}
-
 export interface NewDraft {
   id: string;
   name: string;

@@ -1,10 +1,7 @@
 import type { Page } from "@playwright/test";
-import { SAMPLE_FILE, test, expect, controls, getControls, openSampleBoard, readBoard, writeFile } from "./fakeFiles";
-import { APP, addSceneAtEnd as addScene, answer } from "./fixtures";
-import { serialize } from "../src/fileFormat";
-import { sampleBoard } from "../src/sample";
+import { SAMPLE_FILE, test, expect, controls, errorsIn, getControls, openSampleBoard, readBoard, writeFile } from "./fakeFiles";
+import { APP, addSceneAtEnd as addScene, answer, autoSave, boardList, boardNames, fare, reopenButton, status } from "./fixtures";
 
-const status = (page: Page) => page.locator(".file-status");
 /** The file's name is in the top bar and everything is written to it. */
 async function saved(page: Page, name: string) {
   await expect(status(page)).toHaveText(name);
@@ -12,7 +9,6 @@ async function saved(page: Page, name: string) {
 }
 /** Everything is kept in the browser. */
 const kept = (page: Page) => expect(status(page)).toHaveAttribute("data-kept", "kept");
-const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });
 const unsavedDot = (page: Page) => page.getByRole("img", { name: "Not saved" });
 const titleInput = (page: Page) => page.getByRole("textbox", { name: "Project title" });
 /** Click the project's title, and type another in its place; not finished with Enter yet. */
@@ -51,11 +47,7 @@ async function openProject(page: Page) {
 }
 
 const appName = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true });
-/** The start screen's list of boards; its first row is the last one opened. */
-const boardList = (page: Page) => page.getByRole("region", { name: "Your projects" });
-const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
 const boardFiles = (page: Page) => boardList(page).locator(".start-board-file");
-const reopenButton = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
 
 /** Would closing the tab now warn? */
 const wouldWarn = (page: Page) =>
@@ -65,20 +57,8 @@ const wouldWarn = (page: Page) =>
     return e.defaultPrevented;
   });
 
-/** Errors in a page the fixture doesn't watch (a second tab), to check at the end. */
-function errorsIn(p: Page) {
-  const errors: string[] = [];
-  p.on("pageerror", (e) => errors.push(String(e)));
-  p.on("console", (m) => {
-    if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) errors.push(m.text());
-  });
-  return errors;
-}
-
 /** Slow enough to hold a read or a write till the test lets go of it (`slowRead: 0`, say). */
 const HELD = 60_000;
-
-const fare = (title = "The Last Fare") => serialize({ ...sampleBoard(), title }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
 
 test("on the page opened from disk: just the name, New project and Open project", async ({ page }) => {
   await page.goto(APP);

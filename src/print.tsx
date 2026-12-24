@@ -8,7 +8,7 @@
 import { render } from "preact";
 import { UNTITLED, dividerName, sceneNumbers, type Board, type Draft, type Tab } from "./model";
 import { board, currentDraft, tab } from "./store";
-import { notice } from "./files";
+import { notice } from "./dialogs";
 import { colorStyle } from "./components/CardView";
 import { isEmptyScript } from "./script";
 import { paginate } from "./paginate";

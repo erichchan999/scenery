@@ -159,9 +159,9 @@ describe("the title page", () => {
     );
   });
 
-  it("is left out where there's nothing on it", () => {
-    const none = { title: "The Last Fare", page: emptyTitlePage() };
-    expect(toFdx([L("action", "Hi.")], none)).not.toContain("TitlePage");
-    expect(toFountain([L("action", "Hi.")], none)).toBe("Hi.\n");
+  it("goes with nothing on it but the title", () => {
+    const bare = { title: "The Last Fare", page: emptyTitlePage() };
+    expect(toFdx([L("action", "Hi.")], bare)).toContain("<Text>THE LAST FARE</Text>");
+    expect(toFountain([L("action", "Hi.")], bare)).toBe("Title: The Last Fare\n\nHi.\n");
   });
 });

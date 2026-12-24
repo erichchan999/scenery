@@ -282,24 +282,20 @@ export function Timeline() {
   const zoom = timelineZoom.value;
 
   useEffect(() => {
-    const el = ref.current!;
-    timelineEl = el;
-    // Registered by hand, as in the scratch area: Preact's onWheel is
-    // passive, and Ctrl+wheel must zoom the timeline, not the whole page.
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return; // the wheel alone scrolls, as usual
-      e.preventDefault();
-      // A box being drawn lies over the rows as they are: zooming would re-wrap them under it.
-      if (isDrawing()) return;
-      const d = wheelPixels(e, el.clientHeight);
-      zoomTimelineTo(timelineZoom.value * Math.exp(-d.y * 0.002), { x: e.clientX, y: e.clientY });
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
+    timelineEl = ref.current;
     return () => {
-      el.removeEventListener("wheel", onWheel);
       timelineEl = null;
     };
   }, []);
+
+  const onWheel = (e: WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return; // the wheel alone scrolls, as usual
+    e.preventDefault();
+    // A box being drawn lies over the rows as they are: zooming would re-wrap them under it.
+    if (isDrawing()) return;
+    const d = wheelPixels(e, ref.current!.clientHeight);
+    zoomTimelineTo(timelineZoom.value * Math.exp(-d.y * 0.002), { x: e.clientX, y: e.clientY });
+  };
 
   const onDblClick = (e: MouseEvent) => {
     if (!e.shiftKey && emptyAt(e)) newTimelineCard(timelineIndexAt({ x: e.clientX, y: e.clientY }));
@@ -312,6 +308,7 @@ export function Timeline() {
       aria-label="Timeline"
       style={{ "--tl-zoom": String(zoom) }}
       {...boxHandlers}
+      onWheel={onWheel}
       onDblClick={onDblClick}
     >
       <div class="pane-head">

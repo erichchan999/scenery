@@ -4,11 +4,10 @@ import { LOCKED, board, currentDraft, draftId, editScript, groups, isLocked, red
 import { ELEMENT, ELEMENTS, PAGE, isEmptyScript, lineAt, type ElementType } from "../script";
 import { ScriptEditor, completion, picker, type PopupAt } from "../scriptEditor";
 import { lastSel, scriptEditor, setScriptEditor } from "../scriptHandle";
-import { commentKey, keep } from "../dom";
+import { commentKey, hasFiles, keep } from "../dom";
 import { CommentsMenu, SelectionActions } from "./Comments";
 import { NoteLines, NotesMenu } from "./Notes";
 import { SideMargin } from "./Margin";
-import { notice } from "../files";
 import { clearMarks, marginsShowing, pickAt, refreshMargins, startComposing } from "./margins";
 import { snippetAt } from "./Body";
 import { DraftSwitcher } from "./Drafts";
@@ -20,7 +19,7 @@ import { FindBar } from "./FindBar";
 import { LockedIcon, RenameIcon } from "./icons";
 import { MenuCheck, TabMenu } from "./Menu";
 import { HelpButton } from "./HelpDialog";
-import { titlePageOpen } from "../dialogs";
+import { notice, titlePageOpen } from "../dialogs";
 import { importFile } from "../importScriptFile";
 import { titlePageText } from "../titlePage";
 import { TitlePageSheet } from "./TitlePageDialog";
@@ -318,15 +317,15 @@ export function ScriptTab() {
   };
 
   // A screenplay or project file dropped on the page: imported, as the drafts menu's Import new draft… does. (Not on a note or comment.)
-  const hasFiles = (e: DragEvent) => (e.dataTransfer?.types.includes("Files") ?? false) && !(e.target instanceof Element && e.target.closest(".side-margin"));
+  const takesFiles = (e: DragEvent) => hasFiles(e) && !(e.target instanceof Element && e.target.closest(".side-margin"));
   const onDragOver = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
+    if (!takesFiles(e)) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = "copy";
   };
   const onDrop = (e: DragEvent) => {
     const file = e.dataTransfer?.files[0];
-    if (!hasFiles(e) || !file) return;
+    if (!takesFiles(e) || !file) return;
     e.preventDefault();
     void importFile(file);
   };
@@ -365,7 +364,7 @@ export function ScriptTab() {
               <div ref={holder} class="script-holder" />
             </div>
           </div>
-          {(margins.notes || margins.comments) && <SideMargin />}
+          {beside && <SideMargin />}
           {margins.notes && <NoteLines />}
           <SelectionActions />
         </div>

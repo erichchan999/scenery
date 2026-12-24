@@ -5,64 +5,44 @@
 // importDocx.ts for how each kind of screenplay file is read.
 
 import { batch } from "@preact/signals";
-import { board, changeDraft, currentDraft, importAsDraft, scriptCaretRequest, scriptSel, showTab } from "./store";
-import { errorName, errorText, notice, savesToDisk, stillOpen } from "./files";
+import { board, changeDraft, currentDraft, importAsDraft, putCaret, showTab } from "./store";
+import { stillOpen } from "./files";
+import { chooseFile, pickToOpen, savesToDisk } from "./fileDialogs";
+import { notice } from "./dialogs";
 import { UNTITLED, hasTitlePage, type Draft } from "./model";
-import { FILE_EXTENSION } from "./fileFormat";
+import { FILE_EXTENSION, FILE_TYPE } from "./fileFormat";
 import { caretAt, isEmptyScript } from "./script";
-import { ImportError, SCRIPT_EXTENSIONS, decodeText, parseScriptFile, type Imported } from "./importScript";
+import { ImportError, decodeText, parseScriptFile, type Imported } from "./importScript";
 import { isZip, parseDocx } from "./importDocx";
 import { importProject } from "./importDraftFile";
+import { baseName, errorText } from "./words";
 
-/** Ask for a screenplay or project file: the browser's own Open dialog. Null if cancelled. */
+/** What can be imported, as the Open dialog offers it. */
+const IMPORTS = {
+  description: "Scripts (Final Draft, Fountain, Word, text) and projects",
+  accept: {
+    "application/xml": [".fdx"],
+    "text/plain": [".fountain", ".spmd", ".txt"],
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+    [FILE_TYPE]: [FILE_EXTENSION],
+  },
+} satisfies FilePickerAcceptType;
+
+/** Ask for a screenplay or project file. Null if cancelled. */
 async function pickFile(): Promise<File | null> {
-  if (savesToDisk) {
-    try {
-      const [h] = await window.showOpenFilePicker({
-        types: [
-          {
-            description: "Scripts (Final Draft, Fountain, Word, text) and projects",
-            accept: {
-              "text/plain": [".fountain", ".spmd", ".txt"],
-              "application/xml": [".fdx"],
-              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
-              "application/x-scenery+json": [FILE_EXTENSION],
-            },
-          },
-        ],
-        excludeAcceptAllOption: false,
-        startIn: "documents",
-        id: "scenery-import",
-      });
-      return h ? await h.getFile() : null;
-    } catch (e) {
-      if (errorName(e) !== "AbortError") notice.value = `The browser couldn't show the file dialog. ${errorText(e)}`;
-      return null;
-    }
+  if (!savesToDisk) return chooseFile(Object.values(IMPORTS.accept).flat());
+  const h = await pickToOpen(IMPORTS, "scenery-import");
+  if (!h) return null;
+  try {
+    return await h.getFile();
+  } catch (e) {
+    notice.value = `Couldn't import ${h.name}. ${errorText(e)}`;
+    return null;
   }
-  document.querySelectorAll("input.script-chooser").forEach((old) => old.remove());
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.className = "script-chooser";
-    input.accept = [...SCRIPT_EXTENSIONS, FILE_EXTENSION].join(",");
-    input.hidden = true;
-    const done = (f: File | null) => {
-      input.remove();
-      resolve(f);
-    };
-    input.addEventListener("change", () => done(input.files?.[0] ?? null), { once: true });
-    input.addEventListener("cancel", () => done(null), { once: true });
-    document.body.append(input);
-    input.click();
-  });
 }
 
 /** Still the name a new project gets: "Untitled", "Untitled 2"... */
 const untitled = (title: string) => new RegExp(`^${UNTITLED}(?: \\d+)?$`).test(title);
-
-/** "Big Fish.fdx" → "Big Fish". */
-const baseName = (name: string) => name.replace(/\.[^.]+$/, "").trim();
 
 /** Nothing in it at all: no script, no notes, no comments (a new project's first draft). Somewhere to put a script without making a draft. */
 const blank = (d: Draft) => isEmptyScript(d.script) && d.notes.length === 0 && d.comments.length === 0 && !d.locked;
@@ -87,9 +67,7 @@ function putInScript(imported: Imported, name: string) {
         (d) => ({ ...d, script: imported.lines, titlePage: titlePage ?? d.titlePage }),
         (cur) => (cur.title === title ? cur : { ...cur, title }),
       );
-      // The caret to the top of the new script.
-      scriptSel.value = caretAt(0, 0);
-      scriptCaretRequest.value = { sel: caretAt(0, 0), n: (scriptCaretRequest.value?.n ?? 0) + 1 };
+      putCaret(caretAt(0, 0));
       return;
     }
     const d = importAsDraft(fromFile, imported.lines, titlePage, title);

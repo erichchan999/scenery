@@ -168,7 +168,7 @@
 .draft-list button > span:has(> .lock-icon) { padding-right: 19px; }
 .draft-list .lock-icon { position: absolute; top: 3px; right: 0; }
 
-/* The page, with the notes' margin left of it and the comments' right of it: together in the middle. */
+/* The page, with the notes and comments right of it: together in the middle. */
 .script-spread { position: relative; display: flex; align-items: flex-start; justify-content: center; width: max-content; min-width: 100%; }
 .script-spread > .script-column { flex: none; display: flex; flex-direction: column; }
 .script-column > .script-sheet { margin: 0; }

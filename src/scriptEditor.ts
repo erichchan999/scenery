@@ -699,6 +699,7 @@ export class ScriptEditor {
       return;
     }
     const key = shortcutKey(e);
+    const element = elementKey(e);
     const changes = (e.key === "Enter" || e.key === "Tab") && !mod && !e.altKey;
     if (mod && !e.altKey && !e.shiftKey && (key === "b" || key === "i" || key === "u")) {
       e.preventDefault();
@@ -706,7 +707,7 @@ export class ScriptEditor {
     } else if (mod && !e.altKey && !e.shiftKey && key === "a") {
       e.preventDefault();
       this.selectAll();
-    } else if (this.locked && (changes || elementKey(e) !== null)) {
+    } else if (this.locked && (changes || element !== null)) {
       e.preventDefault();
       this.owner.refused?.();
     } else if (e.key === "Enter" && !mod && !e.altKey) {
@@ -715,9 +716,9 @@ export class ScriptEditor {
     } else if (e.key === "Tab" && !mod && !e.altKey) {
       e.preventDefault();
       this.cycle(e.shiftKey);
-    } else if (elementKey(e) !== null) {
+    } else if (element !== null) {
       e.preventDefault();
-      this.setElement(ELEMENTS[elementKey(e)!]);
+      this.setElement(ELEMENTS[element]);
     }
   };
 

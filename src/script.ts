@@ -264,7 +264,11 @@ export const speakerName = (text: string) => text.replace(/\(.*$/s, "").trim().t
 /** Already says it continues: (CONT'D), (CONT’D), (CONT.)... */
 const SAYS_CONTINUED = /\(\s*CONT(?:'|’|\.|INU)/i;
 
+/** What's added after a character's name where they go on speaking. */
 export const CONTINUED = "(CONT'D)";
+
+/** A character's name saying they go on speaking: "MAYA (CONT'D)". As it is, if it says so already. */
+export const asContinued = (name: string) => (SAYS_CONTINUED.test(name) ? name : `${name} ${CONTINUED}`);
 
 /**
  * The character lines that get an automatic (CONT'D): the same character

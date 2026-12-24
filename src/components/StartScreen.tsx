@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { downloadsOnly, keptBoards, lastOpened, newBoard, notice, openBoard, openFromList, removeFromList } from "../files";
+import { keptBoards, lastOpened, newBoard, openBoard, openFromList, removeFromList } from "../files";
+import { downloadsOnly } from "../fileDialogs";
+import { notice } from "../dialogs";
 import { APP_NAME } from "../appName";
 import type { KeptInfo } from "../browserBoards";
 import { CloseIcon, DeleteIcon, WarningIcon } from "./icons";

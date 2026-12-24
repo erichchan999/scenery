@@ -1,16 +1,11 @@
 import type { Page } from "@playwright/test";
-import { test, expect, answer, twice } from "./fixtures";
+import { test, expect, answer, editor, line, openScript, twice } from "./fixtures";
 
 // The keyboard belongs to a dialog while it's open.
 
-const editor = (page: Page) => page.locator(".script-text");
 /** Whether what has the keyboard is in the open dialog. */
 const inDialog = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'));
 
-async function openScript(page: Page) {
-  await page.getByRole("tab", { name: "Script" }).click();
-  await expect(editor(page)).toBeFocused();
-}
 const fromDrafts = async (page: Page, item: string) => {
   await page.locator(".draft-name").click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
@@ -35,7 +30,7 @@ test("nor does anything typed, cut or pasted with another of its dialogs open, o
   await openScript(page);
   await fromDrafts(page, "New draft"); // so there's one to delete
   await expect(page.locator(".script-toolbar .draft-label")).toHaveText("Draft 2");
-  const line = editor(page).locator(".ln").nth(1);
+  const heading = line(page, 1);
   /** As the browser has it when Ctrl+X or Ctrl+V is pressed: Firefox (and Safari) send it to where the caret was last. */
   const clip = (type: "cut" | "paste") =>
     page.evaluate((type) => {
@@ -54,7 +49,7 @@ test("nor does anything typed, cut or pasted with another of its dialogs open, o
     expect(await editor(page).innerText()).toBe(before);
   };
   for (const item of ["Export…", "Delete draft…"]) {
-    await line.dblclick();
+    await heading.dblclick();
     await fromDrafts(page, item);
     const dialog = page.locator('[role="dialog"], [role="alertdialog"]');
     await expect(dialog).toHaveCount(1);
@@ -67,12 +62,12 @@ test("nor does anything typed, cut or pasted with another of its dialogs open, o
   await nothingReachesIt();
 
   // It's still there to type in.
-  await line.click();
+  await heading.click();
   await page.keyboard.press("End");
   await page.keyboard.type("!");
-  await expect(line).toHaveText(/!$/);
+  await expect(heading).toHaveText(/!$/);
   await clip("paste");
-  await expect(line).toHaveText(/!PASTED$/);
+  await expect(heading).toHaveText(/!PASTED$/);
 });
 
 test("Esc for an input method (it takes back what's being composed) doesn't close the dialog, the find panel or the comment it's typed in", async ({ app: page }) => {

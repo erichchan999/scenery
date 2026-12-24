@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, box, card } from "./fixtures";
 import { test as servedTest, openSampleBoard } from "./fakeFiles";
 
-const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const selectedIds = (page: Page) =>
   page.locator(".card.selected").evaluateAll((els) => els.map((e) => e.getAttribute("data-card-id")).sort());
 

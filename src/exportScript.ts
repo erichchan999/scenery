@@ -4,9 +4,9 @@
 
 import {
   BOLD,
-  CONTINUED,
   ITALIC,
   UNDERLINE,
+  asContinued,
   atLeft,
   continuedLines,
   isBlank,
@@ -20,20 +20,15 @@ import {
   type ScriptLine,
   type Script,
 } from "./script";
-import { DEFAULT_CREDIT, hasTitlePage, type TitlePage } from "./model";
-import { isCue } from "./importScript";
+import { DEFAULT_CREDIT, type TitlePage } from "./model";
+import { TITLE_KEY, isCue } from "./importScript";
 import { fieldLines, titlePageRows, titlePageText } from "./titlePage";
 
-/** The script's title page and the title on it (the project's); left out if there's nothing on it. */
+/** The script's title page, and the title on it (the project's). */
 export interface Front {
   title: string;
   page: TitlePage;
-  /** Put in even with nothing on it but the title (as the Script tab shows it). */
-  always?: boolean;
 }
-
-/** There's a title page to write. */
-export const withFront = (front: Front | undefined): front is Front => !!front && (!!front.always || hasTitlePage(front.page));
 
 // ---------- Final Draft ----------
 
@@ -83,7 +78,7 @@ function fdxTitlePage({ title, page }: Front): string[] {
 
 /**
  * A Final Draft file: each line a paragraph of its element, and the title
- * page if there is one. Final Draft lays it out in its own standard format
+ * page if it's given one. Final Draft lays it out in its own standard format
  * (two blank lines before a scene heading, and so on) and adds its own
  * (CONT'D)s and (MORE)s, so the automatic ones aren't written in.
  */
@@ -105,16 +100,13 @@ export function toFdx(lines: Script, front?: Front): string {
     "  <Content>",
     ...paragraphs,
     "  </Content>",
-    ...(withFront(front) ? fdxTitlePage(front) : []),
+    ...(front ? fdxTitlePage(front) : []),
     "</FinalDraft>",
     "",
   ].join("\n");
 }
 
 // ---------- Fountain ----------
-
-/** Title page keys: a first line like these would be read as the title page. */
-const TITLE_KEY = /^(?:title|credit|authors?|source|notes|draft date|date|contact(?: info)?|copyright|revision)\s*:/i;
 
 /** What a line starts with when it's marked as what it is (or as a note, or to be left out). */
 const MARK = /^[!@~=#>.\[\/]/;
@@ -155,7 +147,8 @@ function fountainMarked({ text, style }: MarkedText): string {
 /**
  * Would Fountain read this line of action as something else? Then it's
  * marked as action with "!": a scene heading's start, a transition (capitals
- * ending in TO:), or a character Fountain uses for markup at the start.
+ * ending in TO:), a character Fountain uses for markup at the start, or, at
+ * the top of the file, a line of a title page.
  */
 function needsActionMark(text: string, first: boolean) {
   const t = text.trim();
@@ -185,7 +178,7 @@ function fountainTitlePage({ title, page }: Front): string {
 }
 
 /**
- * The script as Fountain: the title page's keys first, if it has one; blank
+ * The script as Fountain: the title page's keys first, if it's given one; blank
  * lines between elements, as Fountain wants, and each element marked where
  * Fountain wouldn't otherwise know it (a scene heading without INT. or EXT.
  * starts with ".", a transition that doesn't end in TO: with ">", and so on).
@@ -193,10 +186,11 @@ function fountainTitlePage({ title, page }: Front): string {
  * in, as they print.
  */
 export function toFountain(lines: Script, front?: Front): string {
-  const titled = withFront(front);
   const continued = continuedLines(lines);
   const left = atLeft(lines);
   const blocks: string[] = [];
+  /** At the very top of the file, where a title page would be. */
+  const atTop = () => blocks.length === 0 && !front;
   let speech: string[] | null = null; // the speech being written, if any
   let lastInSpeech: ScriptLine["type"] | null = null;
 
@@ -207,7 +201,7 @@ export function toFountain(lines: Script, front?: Front): string {
   };
   const action = (t: MarkedText) => {
     end();
-    blocks.push(needsActionMark(t.text, blocks.length === 0 && !titled) ? `!${fountainMarked(t)}` : fountainMarked(t));
+    blocks.push(needsActionMark(t.text, atTop()) ? `!${fountainMarked(t)}` : fountainMarked(t));
   };
 
   lines.forEach((line, i) => {
@@ -237,11 +231,11 @@ export function toFountain(lines: Script, front?: Front): string {
         break;
       case "character": {
         end();
-        const name = escapeMarkup(continued.has(i) ? `${text} ${CONTINUED}` : text);
+        const name = escapeMarkup(continued.has(i) ? asContinued(text) : text);
         // Fountain knows a name by its capitals, with what's said under it.
         const next = lines.slice(i + 1).find((l) => !isBlank(l));
         const speaks = next?.type === "dialogue" || next?.type === "parenthetical";
-        speech = [speaks && readsAsName(name, blocks.length === 0 && !titled) ? name : `@${name}`];
+        speech = [speaks && readsAsName(name, atTop()) ? name : `@${name}`];
         lastInSpeech = "character";
         break;
       }
@@ -265,5 +259,5 @@ export function toFountain(lines: Script, front?: Front): string {
     }
   });
   end();
-  return (titled ? fountainTitlePage(front!) : "") + blocks.join("\n\n") + "\n";
+  return (front ? fountainTitlePage(front) : "") + blocks.join("\n\n") + "\n";
 }

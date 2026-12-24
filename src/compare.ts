@@ -70,7 +70,10 @@ function lineKey(l: ScriptLine): string {
   return `${l.type}\u0001${words.join(" ")}`;
 }
 
-const sectionKey = (s: Section) => `${s.number === 0 ? "" : "scene"}\u0002${s.heading.trim().replace(/\s+/g, " ").toLowerCase()}\u0002${s.lines.map(lineKey).join("\u0002")}`;
+/** Its scene heading, however it's spaced and in capitals or not. */
+const headingOf = (s: Section) => s.heading.trim().replace(/\s+/g, " ").toLowerCase();
+
+const sectionKey = (s: Section) => `${s.number === 0 ? "" : "scene"}\u0002${headingOf(s)}\u0002${s.lines.map(lineKey).join("\u0002")}`;
 
 /** The words of a scene, each with how many times it's there. */
 function wordCounts(s: Section): Map<string, number> {
@@ -90,8 +93,6 @@ function likeness(a: Map<string, number>, b: Map<string, number>): number {
   }
   return size ? (2 * common) / size : 1;
 }
-
-const headingOf = (s: Section) => s.heading.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** The longest run of increasing numbers in a list, as the places in the list they're at. */
 function increasing(xs: readonly number[]): Set<number> {
@@ -115,7 +116,7 @@ function increasing(xs: readonly number[]): Set<number> {
 
 /** A scene's lines in two drafts, lined up: lines that stay; lines changed, side by side; lines only in one. */
 export function lineRows(a: readonly ScriptLine[], b: readonly ScriptLine[]): LineRow[] {
-  const s = steps(a.map(lineKey), b.map(lineKey), (x, y) => x === y, 250_000) ?? [...a.map(() => "del" as const), ...b.map(() => "ins" as const)];
+  const s = steps(a.map(lineKey), b.map(lineKey)) ?? [...a.map(() => "del" as const), ...b.map(() => "ins" as const)];
   const rows: LineRow[] = [];
   let i = 0;
   let j = 0;

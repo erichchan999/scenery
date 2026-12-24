@@ -29,7 +29,7 @@
 // has it kept (`readExported`, a project downloaded). The rest of the
 // controls are Chrome's only.
 
-import { test as base, expect, type ConsoleMessage, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { SERVED_PORT } from "../playwright.config";
 import { DEFAULT_VIEW, serialize, type SavedView } from "../src/fileFormat";
@@ -163,7 +163,7 @@ export const needsClipboard = (page: Page, { text = false } = {}) => {
 };
 
 /** Errors in the page, as they come, but for the noise browsers make over nothing. */
-export function errorsIn(page: Page, ignore: (m: ConsoleMessage) => boolean = () => false) {
+export function errorsIn(page: Page) {
   const errors: string[] = [];
   const noise = [
     "ResizeObserver loop", // something's laid out a frame later; the app ignores it too (main.tsx)
@@ -172,7 +172,7 @@ export function errorsIn(page: Page, ignore: (m: ConsoleMessage) => boolean = ()
   const add = (text: string) => void (noise.some((n) => text.includes(n)) || errors.push(text));
   page.on("pageerror", (e) => add(String(e)));
   page.on("console", (m) => {
-    if (m.type() === "error" && !ignore(m)) add(m.text());
+    if (m.type() === "error") add(m.text());
   });
   return errors;
 }
@@ -330,8 +330,7 @@ export async function loadSample(page: Page, name = SAMPLE_FILE) {
 /** `served`: the start screen, served over http with stand-in file dialogs. Fails the test on any page error. */
 export const test = base.extend<{ served: Page }>({
   served: async ({ page }, use) => {
-    // The test server has no tab icon; Chrome logs asking for it as an error.
-    const errors = errorsIn(page, (m) => m.location().url.endsWith("/favicon.ico"));
+    const errors = errorsIn(page);
     await prepare(page);
     await page.goto(SERVED);
     await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();

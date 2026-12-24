@@ -6,7 +6,7 @@
 // (Enter, Space or ↓ on its button), it has the keyboard: ↑ ↓ go through it,
 // Tab out of it closes it, and closed, it's back on its button.
 
-import { createContext, type ComponentChildren, type JSX, type RefObject } from "preact";
+import { createContext, type ButtonHTMLAttributes, type ComponentChildren, type JSX, type RefObject } from "preact";
 import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { composing, keep } from "../dom";
 import { Caret, CheckIcon, MoreIcon } from "./icons";
@@ -130,6 +130,16 @@ export function Menu({
   );
 }
 
+/** Something in a menu to choose: it closes the menu and does what it says. */
+function MenuItem({ run, ...button }: { run: () => unknown } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const close = useContext(CloseMenu);
+  const choose = () => {
+    close();
+    void run();
+  };
+  return <button type="button" onMouseDown={keep} onClick={choose} {...button} />;
+}
+
 interface ItemProps {
   label: string;
   run: () => unknown;
@@ -139,51 +149,27 @@ interface ItemProps {
   disabled?: boolean;
 }
 
-/** A menu item: chosen, it closes the menu and does what it says. `keys`: what does the same from the keyboard, at its end; `danger`: it deletes something. */
-export function MenuAction({ label, run, icon, keys, title, disabled = false, danger = false }: ItemProps & { keys?: string; danger?: boolean }) {
-  const close = useContext(CloseMenu);
+/** A menu item that does something. `keys`: what does the same from the keyboard, at its end; `danger`: it deletes something. */
+export function MenuAction({ label, icon, keys, danger = false, ...item }: ItemProps & { keys?: string; danger?: boolean }) {
   return (
-    <button
-      type="button"
-      role="menuitem"
-      class={danger ? "danger" : undefined}
-      title={title}
-      disabled={disabled}
-      onMouseDown={keep}
-      onClick={() => {
-        close();
-        void run();
-      }}
-    >
+    <MenuItem role="menuitem" class={danger ? "danger" : undefined} {...item}>
       {icon}
       <span>{label}</span>
       {keys && <kbd>{keys}</kbd>}
-    </button>
+    </MenuItem>
   );
 }
 
 /** A menu item that's on or off; `radio`: one of a few, of which one is on (with anything to show after its label). */
-export function MenuCheck({ label, on, run, icon, title, disabled = false, radio = false, children }: ItemProps & { on: boolean; radio?: boolean; children?: ComponentChildren }) {
-  const close = useContext(CloseMenu);
+export function MenuCheck({ label, icon, on, radio = false, children, ...item }: ItemProps & { on: boolean; radio?: boolean; children?: ComponentChildren }) {
   return (
-    <button
-      type="button"
-      role={radio ? "menuitemradio" : "menuitemcheckbox"}
-      aria-checked={on}
-      title={title}
-      disabled={disabled}
-      onMouseDown={keep}
-      onClick={() => {
-        close();
-        void run();
-      }}
-    >
+    <MenuItem role={radio ? "menuitemradio" : "menuitemcheckbox"} aria-checked={on} {...item}>
       {(!on && icon) || <span class="check">{on && <CheckIcon />}</span>}
       <span>
         {label}
         {children}
       </span>
-    </button>
+    </MenuItem>
   );
 }
 

@@ -23,7 +23,7 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 export const clampZoom = (z: number) => clamp(z, MIN_ZOOM, MAX_ZOOM);
 export const clampSplit = (s: number) => clamp(s, MIN_SPLIT, MAX_SPLIT);
 
-/** Side by side: the cards' share of the width. */
+/** Side by side: the left side's share of the width. */
 export const MIN_SIDE_SPLIT = 0.2;
 export const MAX_SIDE_SPLIT = 0.8;
 export const DEFAULT_SIDE_SPLIT = 0.5;

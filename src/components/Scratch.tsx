@@ -57,32 +57,29 @@ export function Scratch() {
   const [marquee, setMarquee] = useState<Box | null>(null);
 
   useEffect(() => {
-    const el = ref.current!;
-    viewportEl = el;
-    // The wheel zooms around the pointer, with Ctrl or without. Registered by
-    // hand: Preact's onWheel is passive, and we must stop Ctrl+wheel from
-    // zooming the whole page.
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      // The wheel is the button that pans, and easily turns while it's held; and
-      // a box being drawn lies over the cards as they are.
-      if (pan.current || box.current) return;
-      const d = wheelPixels(e, el.clientHeight);
-      const cam = camera.value;
-      if (!e.ctrlKey && !e.metaKey && (e.shiftKey || d.y === 0)) {
-        // Shift+wheel, or a wheel that tilts, scrolls sideways.
-        camera.value = { ...cam, pan: { x: cam.pan.x - (d.x || d.y), y: cam.pan.y } };
-        return;
-      }
-      const r = el.getBoundingClientRect();
-      camera.value = zoomAt(cam, { x: e.clientX - r.left, y: e.clientY - r.top }, Math.exp(-d.y * 0.002));
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
+    viewportEl = ref.current;
     return () => {
-      el.removeEventListener("wheel", onWheel);
       viewportEl = null;
     };
   }, []);
+
+  // The wheel zooms around the pointer, with Ctrl or without.
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    // The wheel is the button that pans, and easily turns while it's held; and
+    // a box being drawn lies over the cards as they are.
+    if (pan.current || box.current) return;
+    const el = ref.current!;
+    const d = wheelPixels(e, el.clientHeight);
+    const cam = camera.value;
+    if (!e.ctrlKey && !e.metaKey && (e.shiftKey || d.y === 0)) {
+      // Shift+wheel, or a wheel that tilts, scrolls sideways.
+      camera.value = { ...cam, pan: { x: cam.pan.x - (d.x || d.y), y: cam.pan.y } };
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    camera.value = zoomAt(cam, { x: e.clientX - r.left, y: e.clientY - r.top }, Math.exp(-d.y * 0.002));
+  };
 
   // Middle-drag anywhere pans. Left-drag on empty background draws a
   // selection box (Shift adds to what's already selected); a plain left
@@ -163,6 +160,7 @@ export function Scratch() {
         onPointerMove={onPointerMove}
         onPointerUp={endPan}
         onPointerCancel={endPan}
+        onWheel={onWheel}
         onDblClick={onDblClick}
         onScroll={onScroll}
         // Stop Windows' middle-click autoscroll from taking over.

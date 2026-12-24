@@ -1,6 +1,5 @@
-/* Dark: and the full list of what a theme sets. Every
-   theme block sets all of these; the stylesheets (src/styles/) use nothing
-   else for colour. */
+/* Dark, and the full list of what a theme sets. Every theme block sets all
+   of these; the stylesheets (src/styles/) use nothing else for colour. */
 :root {
   color-scheme: dark;
 

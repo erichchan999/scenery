@@ -1,16 +1,9 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box, firstLines, timelineEndSpot } from "./fixtures";
+import { test, expect, box, card, emptyScratchSpot, firstLines, timelineEndSpot } from "./fixtures";
 
-const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const C1 = "INT. TAXI - NIGHT\nRuth drives the empty city, listening to her late husband's voice notes.";
 const editingCard = (page: Page) => page.locator(".card.editing");
 const actLabels = (page: Page) => page.locator(".divider-label");
-
-/** Bottom right of the scratch area: empty in the sample board. */
-async function emptyScratchSpot(page: Page) {
-  const vp = await box(page, ".viewport");
-  return { x: vp.x + vp.width - 260, y: vp.y + vp.height - 120 };
-}
 
 test("after clicking a button, Enter edits the card selected with a box instead of pressing the button again", async ({ app: page }) => {
   const pct = page.locator(".scratch .zoom-controls .pct");

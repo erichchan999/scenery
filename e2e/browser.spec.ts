@@ -7,10 +7,8 @@
 
 import { test as base, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { SERVED } from "./fakeFiles";
-import { addSceneAtEnd as addScene, answer } from "./fixtures";
-import { serialize } from "../src/fileFormat";
-import { sampleBoard } from "../src/sample";
+import { SERVED, errorsIn } from "./fakeFiles";
+import { addSceneAtEnd as addScene, answer, autoSave, boardList, boardNames, fare, reopenButton, status } from "./fixtures";
 
 function withoutFileAccess() {
   for (const name of ["showOpenFilePicker", "showSaveFilePicker", "showDirectoryPicker"]) {
@@ -19,32 +17,22 @@ function withoutFileAccess() {
   }
 }
 
-/** Fails the test on any page error. */
-function watchErrors(page: Page, errors: string[]) {
-  page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => {
-    if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) errors.push(m.text());
-  });
-}
-
 async function start(page: Page) {
   await page.addInitScript(withoutFileAccess);
   await page.goto(SERVED);
   await expect(page.getByRole("heading", { name: "Scenery" })).toBeVisible();
 }
 
-/** `kept`: the start screen, in a browser that can't save into files. */
+/** `kept`: the start screen, in a browser that can't save into files. Fails the test on any page error. */
 const test = base.extend<{ kept: Page }>({
   kept: async ({ page }, use) => {
-    const errors: string[] = [];
-    watchErrors(page, errors);
+    const errors = errorsIn(page);
     await start(page);
     await use(page);
     expect(errors, "no errors in the page").toEqual([]);
   },
 });
 
-const status = (page: Page) => page.locator(".file-status");
 /** The board is open and everything is kept in the browser. */
 async function kept(page: Page) {
   await expect(status(page)).toHaveText("In this browser");
@@ -66,7 +54,6 @@ async function newBoard(page: Page, name?: string) {
   await page.getByRole("tab", { name: "Cards" }).click();
   await kept(page);
 }
-const autoSave = (page: Page) => page.getByRole("switch", { name: "Auto save" });
 
 /** Open project… and pick a file, as from the browser's Open dialog. */
 async function openFile(page: Page, name: string, text: string) {
@@ -76,12 +63,6 @@ async function openFile(page: Page, name: string, text: string) {
 }
 
 const closeBoard = (page: Page) => page.getByRole("button", { name: "Scenery", exact: true }).click();
-/** The start screen's list of boards; its first row is the last one opened. */
-const boardList = (page: Page) => page.getByRole("region", { name: "Your projects" });
-const boardNames = (page: Page) => boardList(page).locator(".start-board-name");
-const reopen = (page: Page) => boardList(page).getByRole("button", { name: /^Last opened/ });
-
-const fare = (t = "The Last Fare") => serialize({ ...sampleBoard(), title: t }, { split: 0.5, pan: { x: 30, y: 50 }, zoom: 0.8, timelineZoom: 0.6, tab: "cards", groups: [["cards", "script"]], sideSplit: 0.5, scriptZoom: 1, draft: "d1" });
 
 /** The boards kept in the page's browser, as stored. */
 const stored = (page: Page) =>
@@ -145,8 +126,8 @@ test("New project: named, saved as you go, and reopened after the page is closed
   expect(await stored(page)).toEqual([{ title: "Heist", board: expect.objectContaining({ title: "Heist", timeline: [expect.anything()] }) }]);
 
   await page.reload();
-  await expect(reopen(page)).toContainText("Heist");
-  await reopen(page).click();
+  await expect(reopenButton(page)).toContainText("Heist");
+  await reopenButton(page).click();
   await expect(page.locator(".timeline .card .text")).toContainText(["INT. BANK - DAY"]);
   await kept(page);
 });
@@ -171,14 +152,14 @@ test("several boards: all in one list on the start screen, the last one opened f
   await closeBoard(page);
   await expect(boardNames(page)).toHaveText(["Untitled"]);
   await expect(boardList(page).locator(".start-board-file")).toHaveText(["Empty · In this browser"]);
-  await expect(reopen(page)).toContainText("Untitled");
+  await expect(reopenButton(page)).toContainText("Untitled");
   await expect(page.getByRole("button", { name: /Reopen/ })).toHaveCount(0);
 
   await newBoard(page);
   await expect(title(page)).toHaveText("Untitled 2");
   await closeBoard(page);
   await expect(boardNames(page)).toHaveText(["Untitled 2", "Untitled"]);
-  await expect(reopen(page)).toContainText("Untitled 2");
+  await expect(reopenButton(page)).toContainText("Untitled 2");
 
   await boardList(page).getByRole("listitem").nth(1).locator(".start-board-open").click();
   await expect(title(page)).toHaveText("Untitled");
@@ -241,7 +222,7 @@ test("Ctrl+S downloads a copy of the board as a file, clearing the dot; it carri
 
   // Still no dot after reopening.
   await page.reload();
-  await reopen(page).click();
+  await reopenButton(page).click();
   await kept(page);
   await expect(unsavedDot(page)).toHaveCount(0);
 
@@ -281,10 +262,9 @@ test("a change made in another tab is picked up on coming back to this one", asy
   await kept(page);
 
   const other = await context.newPage();
-  const errors: string[] = [];
-  watchErrors(other, errors);
+  const errors = errorsIn(other);
   await start(other);
-  await reopen(other).click();
+  await reopenButton(other).click();
   await expect(other.locator(".timeline .card")).toHaveCount(12);
   await addScene(other, "EXT. PIER - DAWN");
   await kept(other);

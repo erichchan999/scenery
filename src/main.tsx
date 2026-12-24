@@ -1,7 +1,9 @@
 import { render } from "preact";
 import { App } from "./components/App";
 import { Tooltip } from "./components/Tooltip";
-import { autoSave, notice, startUp } from "./files";
+import { autoSave, startUp } from "./files";
+import { notice } from "./dialogs";
+import { hasFiles } from "./dom";
 import { installBodyClipboard } from "./bodyClip";
 import { installClipboard } from "./cardClipboard";
 import { APP_NAME } from "./appName";
@@ -39,7 +41,7 @@ applyTheme();
 // nothing, rather than the browser opening it in place of the app.
 for (const type of ["dragover", "drop"] as const) {
   window.addEventListener(type, (e) => {
-    if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    if (hasFiles(e)) e.preventDefault();
   });
 }
 

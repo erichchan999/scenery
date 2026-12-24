@@ -13,10 +13,9 @@ import { readClip } from "../scriptClip";
 import { copyBody, draws, readBodyClip, writeBody } from "../bodyClip";
 import { cleanBody, isComing, isEmptyBody, spotifyLink, textBlock } from "../blocks";
 import { pictureFiles, placeForPicture, whenIn } from "../pictures";
-import { notice } from "../files";
-import { pictureOpen } from "../dialogs";
+import { notice, pictureOpen } from "../dialogs";
 import { TYPING_PAUSE, halfWritten } from "../store";
-import { composing, keep, shortcutKey } from "../dom";
+import { composing, hasFiles, keep, shortcutKey } from "../dom";
 import { CheckIcon, CloseIcon, CopyIcon, PictureIcon, ScriptIcon, SpotifyIcon } from "./icons";
 import { Marked } from "./Marked";
 import { useEscape } from "./Menu";
@@ -52,7 +51,6 @@ function GrowingText({
   label,
   focus,
   keys,
-  onFocus,
   onBlur,
   onPaste,
   onCopy,
@@ -65,7 +63,6 @@ function GrowingText({
   label: string;
   focus?: boolean;
   keys?: (e: KeyboardEvent) => void;
-  onFocus?: () => void;
   onBlur?: (e: FocusEvent) => void;
   onPaste?: (e: ClipboardEvent) => void;
   /** Copied from, or cut. */
@@ -93,7 +90,6 @@ function GrowingText({
       data-key={dataKey}
       onInput={(e) => set(e.currentTarget.value)}
       onKeyDown={keys}
-      onFocus={onFocus}
       onBlur={onBlur}
       onPaste={onPaste}
       onCopy={onCopy}
@@ -295,6 +291,8 @@ interface Item {
 let keys = 1;
 const item = (block: Block): Item => ({ key: keys++, block });
 const join = (a: string, b: string) => (a && b ? `${a}\n${b}` : a + b);
+/** What a block says, if it's text. */
+const wordsOf = (b: Block) => (b.type === "text" ? b.text : "");
 
 /** Text first and last, and between any two blocks that aren't text, to write in; text next to text joined. */
 function normalize(items: readonly Item[]): Item[] {
@@ -422,13 +420,10 @@ export function BodyEditor({
       const added = blocks.map(item);
       const i = at ? list.findIndex((x) => x.key === at.key) : -1;
       const tail = item(textBlock(""));
-      let next: Item[];
-      if (i < 0) {
-        const end = list.length - 1; // the text at the end
-        next = [...list.slice(0, end), list[end], ...added, tail];
-      } else {
-        const t = list[i].block.type === "text" ? (list[i].block as { text: string }).text : "";
-        const { at: from, to = from } = at!;
+      let next = [...list, ...added, tail];
+      if (at && i >= 0) {
+        const t = wordsOf(list[i].block);
+        const { at: from, to = from } = at;
         const before = t.slice(0, from).trimEnd();
         const after = t.slice(to).trimStart();
         over = t.slice(before.length, t.length - after.length);
@@ -449,10 +444,9 @@ export function BodyEditor({
    * from its last, the caret between them.
    */
   const pasteBody = (body: readonly Block[], { key, at, to = at }: Place) => {
-    const blocks = body.slice();
-    const lead = blocks[0].type === "text" ? (blocks.shift() as { text: string }).text : "";
-    const last = blocks[blocks.length - 1];
-    const trail = last.type === "text" ? (blocks.pop() as { text: string }).text : "";
+    const lead = wordsOf(body[0]);
+    const trail = wordsOf(body[body.length - 1]);
+    const between = body.slice(lead ? 1 : 0, trail ? -1 : undefined).map(item);
     const tail = item(textBlock(trail));
     change((list) =>
       normalize(
@@ -460,7 +454,7 @@ export function BodyEditor({
           if (x.key !== key || x.block.type !== "text") return [x];
           const t = x.block.text;
           tail.block = textBlock(trail + (trail ? t.slice(to) : t.slice(to).trimStart()));
-          return [{ key, block: textBlock((t.slice(0, at) + lead).trimEnd()) }, ...blocks.map(item), tail];
+          return [{ key, block: textBlock((t.slice(0, at) + lead).trimEnd()) }, ...between, tail];
         }),
       ),
     );
@@ -620,8 +614,6 @@ export function BodyEditor({
     focusText(fresh, 0);
     setFresh(null);
   }, [fresh]);
-
-  const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
 
   return (
     <div

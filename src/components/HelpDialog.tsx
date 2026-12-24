@@ -1,6 +1,7 @@
 import { helpOpen } from "../dialogs";
 import { Modal } from "./Modal";
-import { savesToDisk } from "../files";
+import { savesToDisk } from "../fileDialogs";
+import { keep } from "../dom";
 import type { Tab } from "../model";
 
 const close = () => (helpOpen.value = null);
@@ -145,7 +146,7 @@ export function HelpDialog() {
 export function HelpButton({ tab }: { tab: Tab }) {
   const what = tab === "script" ? "Writing the script" : "Mouse and keyboard";
   return (
-    <button type="button" class="help-button" aria-label={`${what}: help`} title={`${what} (?)`} onMouseDown={(e) => e.preventDefault()} onClick={() => (helpOpen.value = tab)}>
+    <button type="button" class="help-button" aria-label={`${what}: help`} title={`${what} (?)`} onMouseDown={keep} onClick={() => (helpOpen.value = tab)}>
       ?
     </button>
   );

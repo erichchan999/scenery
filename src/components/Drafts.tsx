@@ -28,7 +28,7 @@ async function deleteCurrentDraft() {
 }
 
 /** Compare the draft being worked on with the one before it (the first, with the one after it). */
-function compareDrafts(drafts: readonly { id: string }[], i: number) {
+function openCompare(drafts: readonly { id: string }[], i: number) {
   compareOpen.value = i > 0 ? { older: drafts[i - 1].id, newer: drafts[i].id } : { older: drafts[0].id, newer: drafts[1].id };
 }
 
@@ -99,7 +99,7 @@ export function DraftSwitcher() {
       <MenuAction icon={<PrintIcon />} label="Print…" keys="Ctrl+P" title={`${d.name}, its title page first`} run={printScript} />
       <MenuAction icon={<ExportIcon />} label="Export…" title={`${d.name}, its title page first, as a Final Draft, Fountain, Word or Scenery file`} run={openExport} />
       <hr />
-      <MenuAction icon={<CompareIcon />} label="Compare drafts…" title="Two drafts side by side, scene by scene" disabled={b.drafts.length <= 1} run={() => compareDrafts(b.drafts, i)} />
+      <MenuAction icon={<CompareIcon />} label="Compare drafts…" title="Two drafts side by side, scene by scene" disabled={b.drafts.length <= 1} run={() => openCompare(b.drafts, i)} />
       <MenuAction icon={<TitlePageIcon />} label="Title page…" title={d.locked ? "The draft is locked" : `${d.name}'s title page`} disabled={!!d.locked} run={() => (titlePageOpen.value = true)} />
       <MenuAction icon={<RenameIcon />} label="Rename draft…" run={() => (renameDraftOpen.value = true)} />
       <MenuCheck

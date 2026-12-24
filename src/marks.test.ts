@@ -67,7 +67,7 @@ describe("Word", () => {
   });
 
   it("is a zip of the document's parts, the script's elements in it as paragraphs of their styles", () => {
-    const data = toDocx([lineOf("scene", "int. bus - night"), lineOf("action", "Rain.", "11110")], { title: "The Last Fare", page: emptyTitlePage(), always: true }, new Date(2026, 0, 1));
+    const data = toDocx([lineOf("scene", "int. bus - night"), lineOf("action", "Rain.", "11110")], { title: "The Last Fare", page: emptyTitlePage() }, new Date(2026, 0, 1));
     const text = new TextDecoder().decode(data);
     expect(text.startsWith("PK\u0003\u0004")).toBe(true);
     for (const part of ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels", "word/header1.xml"]) expect(text).toContain(part);
@@ -80,7 +80,7 @@ describe("Word", () => {
 
   it("ends the title page's section in its last paragraph: one of its own would be a line too many, a blank page", () => {
     const page = { ...emptyTitlePage(), authors: "Ruth Okafor", contact: "ruth@example.com" };
-    const text = new TextDecoder().decode(toDocx([lineOf("action", "Rain.")], { title: "The Last Fare", page, always: true }));
+    const text = new TextDecoder().decode(toDocx([lineOf("action", "Rain.")], { title: "The Last Fare", page }));
     expect(text).toMatch(/<w:jc w:val="left"\/><w:sectPr>[^]*?<\/w:sectPr><\/w:pPr><w:r><w:t xml:space="preserve">ruth@example\.com<\/w:t>/);
     expect(text).not.toContain("<w:p><w:pPr><w:sectPr>");
   });

@@ -6,9 +6,10 @@
 // changed. See SCOPE.md, "Importing a draft".
 
 import type { Board, Draft } from "./model";
-import { unusedName, withNewIds } from "./drafts";
+import { withNewIds } from "./drafts";
 import { draftFileTitle } from "./exportDraft";
 import { fileNameFromTitle } from "./fileFormat";
+import { unusedName } from "./words";
 
 /** What importing one of a file's drafts brings: a new draft, named `as`, with its notes and comments. */
 export interface DraftImport {
@@ -27,18 +28,18 @@ export interface DraftImport {
  * with where it's from ("Draft 1 (Back from Len)"). A draft exported by
  * itself is in a file named after it, so that says both ("Heist - Draft 1").
  */
-function newName(t: Draft, title: string, drafts: readonly Pick<Draft, "name">[], from: string): string {
-  if (!drafts.some((d) => d.name.trim().toLowerCase() === t.name.trim().toLowerCase())) return t.name;
+function newName(t: Draft, title: string, taken: readonly string[], from: string): string {
+  if (!taken.some((name) => name.trim().toLowerCase() === t.name.trim().toLowerCase())) return t.name;
   const byItself = from.startsWith(fileNameFromTitle(draftFileTitle({ title }, t), ""));
-  return unusedName(byItself ? from : `${t.name} (${from})`, drafts);
+  return unusedName(byItself ? from : `${t.name} (${from})`, taken);
 }
 
 /** What importing each of a file's drafts (`theirs`, from file `from`, named without its extension) would bring, each named as it would be if all of them came in. */
 export function planImport(ours: Board, theirs: Board, from: string): DraftImport[] {
-  const names: Pick<Draft, "name">[] = ours.drafts.slice();
+  const names = ours.drafts.map((d) => d.name);
   return theirs.drafts.map((t) => {
     const as = newName(t, theirs.title, names, from);
-    names.push({ name: as });
+    names.push(as);
     return { id: t.id, name: t.name, as, notes: t.notes.length, comments: t.comments.length };
   });
 }

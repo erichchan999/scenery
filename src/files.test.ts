@@ -18,7 +18,6 @@ import {
   loadOtherTabVersion,
   newBoard,
   keptBoards,
-  notice,
   openCopy,
   openFromList,
   openHandle,
@@ -34,7 +33,7 @@ import {
 } from "./files";
 import { DEFAULT_VIEW, parseBoardFile, serialize } from "./fileFormat";
 import { listKept, readKept, removeKept, writeKept } from "./browserBoards";
-import { question, titleEditing } from "./dialogs";
+import { notice, question, titleEditing } from "./dialogs";
 import { updateCard } from "./ops";
 import { sampleBoard } from "./sample";
 

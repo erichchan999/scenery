@@ -4,18 +4,13 @@
 // "Comments", "Notes", "Importing a draft" and "Comparing drafts".
 
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, answer, box, twice } from "./fixtures";
+import { test, expect, answer, box, editor, line, lines, linesIn, openScript, twice } from "./fixtures";
 import { SAMPLE_FILE, browserOf, controls, expectOpened, needsClipboard, readBoard, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
 import { sampleBoard, sampleScript } from "../src/sample";
 import type { Board, Comment, Draft, Note } from "../src/model";
 import type { ScriptLine } from "../src/script";
 
-const editor = (page: Page) => page.locator(".script-text");
-const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
-/** Each line's element and text, in a script drawn on the page. */
-const linesIn = (where: Locator) => where.locator(".ln").evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.type, e.textContent ?? ""]));
-const lines = (page: Page) => linesIn(editor(page));
 const draftName = (page: Page) => page.locator(".script-toolbar .draft-label");
 const commentsButton = (page: Page) => page.getByRole("button", { name: /^Comments(: |$)/ });
 const notesButton = (page: Page) => page.getByRole("button", { name: /^Notes(: |$)/ });
@@ -25,11 +20,6 @@ const card = (page: Page, name = "Comment") => margin(page).getByRole("article",
 const noteCard = (page: Page) => margin(page).getByRole("article", { name: "Note", exact: true });
 /** What a comment or note says, in words. */
 const said = (where: Locator) => where.locator(":scope > .body-view > .body-text");
-
-async function openScript(page: Page) {
-  await page.getByRole("tab", { name: "Script" }).click();
-  await expect(editor(page)).toBeFocused();
-}
 
 /**
  * Select from character `from` of line `i` to character `to` of line `j`

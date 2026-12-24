@@ -1,11 +1,9 @@
 import type { ComponentChildren, RefObject } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
 import { composing } from "../dom";
 import { backToScript } from "../scriptHandle";
 import { CloseIcon } from "./icons";
 import { useEscape } from "./Menu";
-
-let nextId = 0;
 
 /** What Tab stops at. */
 const STOPS = "button, input, select, textarea, a[href]";
@@ -64,7 +62,7 @@ export function Modal({ title, says, onClose, wide, children }: { title: string;
   const dialog = useRef<HTMLDivElement>(null);
   useEscape(true, onClose);
   useKeyboardIn(dialog);
-  const id = useRef(`modal-title-${++nextId}`).current;
+  const id = useId();
   const pressOutside = (e: MouseEvent) => {
     if (e.target !== e.currentTarget) return;
     e.preventDefault(); // it would take the keyboard from where closing puts it back

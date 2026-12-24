@@ -21,9 +21,6 @@ export interface Imported {
 /** A file that can't be imported; the message is shown as is. */
 export class ImportError extends Error {}
 
-/** What the file dialogs offer. */
-export const SCRIPT_EXTENSIONS = [".fdx", ".fountain", ".spmd", ".docx", ".txt"];
-
 /** Runs of spaces and tabs as one space, and none at either end. */
 export const tidy = (t: string) => seen(t).replace(/[\s\u00a0]+/g, " ").trim();
 
@@ -121,7 +118,8 @@ const pushMarked = (lines: ScriptLine[], type: ElementType, raw: string, join = 
 /** Fountain's emphasis taken off (where the element has none); escaped characters as themselves. */
 const plain = (t: string) => emphasis(t).text;
 
-const TITLE_KEYS = /^(title|credit|authors?|source|draft date|date|contact(?: info)?|copyright|notes|revision)\s*:(.*)$/i;
+/** A line of a Fountain file's title page: which part of it, and what it says. */
+export const TITLE_KEY = /^(title|credit|authors?|source|draft date|date|contact(?: info)?|copyright|notes|revision)\s*:(.*)$/i;
 
 /** The title page's keys at the top of a Fountain file, and where the script starts after them. */
 function fountainTitlePage(rows: string[]): { title: string; page: TitlePage; next: number } {
@@ -129,11 +127,11 @@ function fountainTitlePage(rows: string[]): { title: string; page: TitlePage; ne
   let title = "";
   let i = 0;
   while (i < rows.length && !rows[i].trim()) i++;
-  if (i >= rows.length || !TITLE_KEYS.test(rows[i])) return { title, page, next: 0 };
+  if (i >= rows.length || !TITLE_KEY.test(rows[i])) return { title, page, next: 0 };
   const values: Record<string, string[]> = {};
   let key = "";
   for (; i < rows.length && rows[i].trim(); i++) {
-    const m = TITLE_KEYS.exec(rows[i]);
+    const m = TITLE_KEY.exec(rows[i]);
     if (m) {
       key = m[1].toLowerCase();
       values[key] = m[2].trim() ? [m[2].trim()] : [];

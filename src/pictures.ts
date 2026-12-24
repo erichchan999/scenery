@@ -3,6 +3,7 @@
 // for looking at beside a script without making the file huge.
 
 import type { Block } from "./model";
+import { baseName } from "./words";
 
 /** The longest side a picture is kept at, in pixels. */
 const PICTURE_SIDE = 1600;
@@ -28,9 +29,6 @@ async function load(src: string): Promise<HTMLImageElement> {
   await img.decode();
   return img;
 }
-
-/** "Rain on glass.jpg" → "Rain on glass". */
-const baseName = (name: string) => name.replace(/\.[^.]+$/, "").trim();
 
 /** A picture from a file (chosen, dropped or pasted), as a block; throws if it isn't one the browser can show. */
 export async function pictureFromFile(file: File): Promise<Block> {

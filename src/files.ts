@@ -26,38 +26,31 @@ import {
 import { kvGet, kvSet } from "./idb";
 import {
   askToKeepStorage,
-  chooseFile,
   createKept,
-  download,
   findKeptByFile,
   findKeptByText,
   listKept,
   readKept,
   releaseFile,
   removeKept,
-  unusedTitle,
   writeKept,
   type Kept,
   type KeptFields,
   type KeptInfo,
 } from "./browserBoards";
-import { ask, finishTitle, titleEditing } from "./dialogs";
+import { chooseFile, download, pickToOpen, pickToSave, pickingFile, savesToDisk } from "./fileDialogs";
+import { ask, finishTitle, notice, titleEditing } from "./dialogs";
 import { APP_NAME } from "./appName";
 import { sameGroups } from "./tabs";
 import { recall, remember } from "./prefs";
+import { errorName, errorText, unusedName } from "./words";
 
 /** Autosave waits this long after the last change. */
 export const SAVE_DELAY = 800;
 
 // The app's old name, kept so the file dialogs still open in the folder they remember.
 const PICKER_ID = "scene-cards";
-const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} project`, accept: { [FILE_TYPE]: [FILE_EXTENSION] } }];
-
-/** This browser can write into files on disk (Chrome, Edge...). */
-export const savesToDisk = typeof window !== "undefined" && "showSaveFilePicker" in window && "showOpenFilePicker" in window;
-
-/** This browser can't (Firefox, Safari...): files only come in by Open project… and go out as downloads. */
-export const downloadsOnly = typeof window !== "undefined" && !savesToDisk;
+const PROJECT_FILE: FilePickerAcceptType = { description: `${APP_NAME} project`, accept: { [FILE_TYPE]: [FILE_EXTENSION] } };
 
 // ---------- What the UI shows ----------
 
@@ -106,9 +99,6 @@ export interface Problem {
  * meanwhile); one with the browser's copy stops all saving until it's dealt with.
  */
 export const problem = signal<Problem | null>(null);
-
-/** A passing message, e.g. a file that couldn't be opened. Dismissable. */
-export const notice = signal<string | null>(null);
 
 /** The id of the last board opened, if it's still kept here: the top of the start screen's list. */
 export const lastOpened = signal<string | null>(null);
@@ -248,9 +238,6 @@ function stop(place: ProblemPlace, kind: ProblemKind, message: string) {
   }
   showState();
 }
-
-export const errorName = (e: unknown) => (e instanceof Error ? e.name : "");
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Problems reported from more than one place.
 const changedInAnotherTab = () => stop("browser", "conflict", `${board.value.title} was changed in another tab since it was last saved here.`);
@@ -441,7 +428,7 @@ if (typeof window !== "undefined") {
 export async function checkOutside() {
   const open = kept;
   // (Not while a file's being chosen: if it's the board's own, the Save dialog has emptied it.)
-  if (!open || writing || picking) return;
+  if (!open || writing || pickingFile()) return;
   if (!open.problem) {
     // A save that starts and finishes during the read makes what was read out of date.
     const known = open.modified;
@@ -601,23 +588,6 @@ export async function retrySave() {
 
 // ---------- Saving to a file ----------
 
-/** A file dialog is up, or on its way: a second click or key press (a double-click's) doesn't ask for another, which the browser would refuse. */
-let picking = false;
-
-/** Run a file picker; null if the user cancelled it, or there's one up already. */
-async function pick<T>(fn: () => Promise<T>): Promise<T | null> {
-  if (picking) return null;
-  picking = true;
-  try {
-    return await fn();
-  } catch (e) {
-    if (errorName(e) !== "AbortError") notice.value = `The browser couldn't show the file dialog. ${errorText(e)}`;
-    return null;
-  } finally {
-    picking = false;
-  }
-}
-
 async function askToEdit(f: FileSystemFileHandle): Promise<boolean> {
   try {
     let state = await f.queryPermission({ mode: "readwrite" });
@@ -653,7 +623,7 @@ export async function saveAs() {
   if (!savesToDisk) return downloadCopy();
   const current = file.handle?.name;
   const suggestedName = current?.toLowerCase().endsWith(FILE_EXTENSION) ? current : fileNameFromTitle(board.value.title);
-  const h = await pick(() => window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
+  const h = await pickToSave(suggestedName, PROJECT_FILE, PICKER_ID);
   if (h) await saveAsHandle(h);
 }
 
@@ -708,7 +678,7 @@ function downloadCopy() {
  */
 export async function exportFile(suggestedName: string, data: string | Uint8Array, type: FilePickerAcceptType) {
   if (!savesToDisk) return download(suggestedName, data);
-  const h = await pick(() => window.showSaveFilePicker({ suggestedName, types: [type], startIn: "documents", id: "scenery-export" }));
+  const h = await pickToSave(suggestedName, type, "scenery-export");
   if (h) await exportToHandle(h, data);
 }
 
@@ -924,7 +894,7 @@ async function makeBoard() {
   // On the tab last used, the tabs arranged as they were.
   const view: SavedView = { ...DEFAULT_VIEW, ...lastView() };
   try {
-    b = emptyBoard(unusedTitle(UNTITLED, (await listKept()).map((i) => i.title)), new Date().toISOString());
+    b = emptyBoard(unusedName(UNTITLED, (await listKept()).map((i) => i.title)), new Date().toISOString());
     k = await createKept({ title: b.title, text: serialize(b, view), inFile: true });
   } catch (e) {
     notice.value = `Couldn't start a new project: ${cantKeep(e)}`;
@@ -937,10 +907,10 @@ async function makeBoard() {
 export async function openBoard() {
   if (!(await boardLeft()) || !(await readyToLeave()) || !clickStillCounts()) return;
   if (savesToDisk) {
-    const picked = await pick(() => window.showOpenFilePicker({ types: FILE_TYPES, startIn: "documents", id: PICKER_ID }));
-    if (picked?.[0]) await openHandle(picked[0]);
+    const h = await pickToOpen(PROJECT_FILE, PICKER_ID);
+    if (h) await openHandle(h);
   } else {
-    const f = await chooseFile();
+    const f = await chooseFile([FILE_EXTENSION]);
     if (f) await openCopy(f);
   }
 }

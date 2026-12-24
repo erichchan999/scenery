@@ -1,9 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, box } from "./fixtures";
+import { test, expect, box, card, emptyScratchSpot } from "./fixtures";
 
 type Pt = { x: number; y: number };
 
-const card = (page: Page, id: string) => page.locator(`[data-card-id="${id}"]`);
 const order = (page: Page) => page.locator(".timeline .card").evaluateAll((els) => els.map((e) => e.getAttribute("data-card-id")));
 const scratchIds = (page: Page) => page.locator(".scratch .card").evaluateAll((els) => els.map((e) => e.getAttribute("data-card-id")));
 
@@ -24,11 +23,6 @@ async function drag(page: Page, from: Pt, to: Pt) {
   await press(page, from);
   await page.mouse.move(to.x, to.y, { steps: 10 });
   await page.mouse.up();
-}
-/** Bottom right of the scratch area: empty in the sample board. */
-async function emptyScratchSpot(page: Page): Promise<Pt> {
-  const vp = await box(page, ".viewport");
-  return { x: vp.x + vp.width - 300, y: vp.y + vp.height - 130 };
 }
 
 test.describe("in the scratch area", () => {

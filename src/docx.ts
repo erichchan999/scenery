@@ -1,17 +1,17 @@
-// The script as a Word document (.docx), for File → Export: each element a
+// The script as a Word document (.docx): the title page, then each element a
 // paragraph of its own style, laid out as the page prints it (Courier 12pt
 // on US Letter, each element in its place, blank lines before as the
-// script has them), bold, italic and underlined text as it's marked, the
-// title page first if it's shown, and page numbers top right from page 2.
-// Word wraps the text and breaks the pages itself, so there are no (MORE)s;
-// the automatic (CONT'D)s are written in, as they print.
+// script has them), bold, italic and underlined text as it's marked, and
+// page numbers top right from page 2. Word wraps the text and breaks the
+// pages itself, so there are no (MORE)s; the automatic (CONT'D)s are written
+// in, as they print.
 //
 // A .docx is a zip of XML files: it's put together here by hand (stored,
 // not compressed), so nothing has to be loaded to do it.
 
 import { BOLD, CONTINUED, ELEMENT, ELEMENTS, ITALIC, PAGE, UNDERLINE, atLeft, continuedLines, isBlank, printed, runsOf, spaceBefore, trimMarked, type ElementType, type Script } from "./script";
 import { titlePageRows, titlePageText } from "./titlePage";
-import { withFront, xml, type Front } from "./exportScript";
+import { xml, type Front } from "./exportScript";
 
 // ---------- Zip ----------
 
@@ -99,7 +99,6 @@ const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-
 /** Twentieths of a point: a character across is a tenth of an inch (144), a line down a sixth (240). */
 const CHAR = 144;
 const LINE = 240;
@@ -173,8 +172,7 @@ function documentXml(lines: Script, front?: Front): string {
   const continued = continuedLines(lines);
   const left = atLeft(lines);
   const body: string[] = [];
-  const titled = withFront(front);
-  if (titled) {
+  if (front) {
     // The title page is a section of its own: no page number on it, and the script's pages count from 1.
     // The break goes in its last paragraph: a paragraph of its own would be a line more than the page has.
     const page = titlePageParagraphs(front);
@@ -195,7 +193,7 @@ function documentXml(lines: Script, front?: Front): string {
   if (previous === null) body.push(paragraph("Action", []));
   const sect =
     `<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/>${PAGE_SIZE}` +
-    `${titled ? '<w:pgNumType w:start="1"/>' : ""}<w:titlePg/></w:sectPr>`;
+    `${front ? '<w:pgNumType w:start="1"/>' : ""}<w:titlePg/></w:sectPr>`;
   return XML_HEAD + `<w:document xmlns:w="${W}" xmlns:r="${R}"><w:body>${body.join("")}${sect}</w:body></w:document>`;
 }
 
@@ -227,7 +225,7 @@ const DOCUMENT_RELS =
   '<Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>' +
   "</Relationships>";
 
-/** The script (and its title page, if there's one to write) as a .docx file. */
+/** The script (after its title page, if it's given one) as a .docx file. */
 export function toDocx(lines: Script, front?: Front, when?: Date): Uint8Array {
   const enc = new TextEncoder();
   const file = (name: string, text: string) => ({ name, data: enc.encode(text) });

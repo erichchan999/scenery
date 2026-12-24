@@ -25,7 +25,6 @@ import {
   nextDraftName,
   randomId,
   removeDraft,
-  unusedName,
   updateComment,
   updateDraft,
   updateNote,
@@ -36,6 +35,7 @@ import { editBetween, mapAnchors, textBetween, type Anchored, type Edit } from "
 import { cleanBody, isEmptyBody, sameBody } from "./blocks";
 import { applyImport } from "./importDraft";
 import { recall, recallJSON, remember } from "./prefs";
+import { unusedName } from "./words";
 
 /** The project's content, cards and script: what undo/redo and saving cover. */
 export const board = signal<Board>(emptyBoard(UNTITLED));
@@ -325,6 +325,12 @@ function requestCaret(sel: Sel | null) {
   scriptCaretRequest.value = { sel, n: (scriptCaretRequest.value?.n ?? 0) + 1 };
 }
 
+/** The script's caret (or selection) somewhere else than it was: in another draft, or another script. */
+export function putCaret(sel: Sel) {
+  scriptSel.value = sel;
+  requestCaret(sel);
+}
+
 export function undo() {
   stopEditing();
   const h = historyOf(tab.value);
@@ -505,9 +511,7 @@ export function showDraft(id: string) {
     if (left) followScript(left.draft);
     activeComment.value = null;
     activeNote.value = composer.value?.note ?? null;
-    const sel = draftSels.get(id) ?? caretAt(0, 0);
-    scriptSel.value = sel;
-    requestCaret(sel);
+    putCaret(draftSels.get(id) ?? caretAt(0, 0));
     syncHistory();
   });
 }
@@ -678,11 +682,7 @@ export function setCommentStatus(id: string, status: CommentStatus) {
 
 /** Delete a comment and its replies. */
 export function deleteComment(id: string) {
-  change((b) => {
-    const d = currentDraft(b);
-    if (!d.comments.some((c) => c.id === id)) return b;
-    return updateDraft(b, d.id, (x) => ({ ...x, comments: x.comments.filter((c) => c.id !== id) }));
-  }, "script");
+  changeDraftNotes((d) => (d.comments.some((c) => c.id === id) ? { ...d, comments: d.comments.filter((c) => c.id !== id) } : d));
   if (activeComment.value === id) activeComment.value = null;
 }
 
@@ -700,10 +700,7 @@ export function editReply(id: string, rid: string, body: readonly Block[]) {
 }
 
 export function deleteReply(id: string, rid: string) {
-  change((b) => {
-    const d = currentDraft(b);
-    return updateDraft(b, d.id, (x) => updateComment(x, id, (c) => (c.replies.some((r) => r.id === rid) ? { ...c, replies: c.replies.filter((r) => r.id !== rid) } : c)));
-  }, "script");
+  changeDraftNotes((d) => updateComment(d, id, (c) => (c.replies.some((r) => r.id === rid) ? { ...c, replies: c.replies.filter((r) => r.id !== rid) } : c)));
 }
 
 /** Write a note on part of the draft being worked on (`element`: on the whole element `from` is in); it's picked out. Null if it says nothing. */
@@ -732,11 +729,7 @@ export function editNote(id: string, body: readonly Block[]) {
 /** Delete a note, and the comments on it. */
 export function deleteNote(id: string) {
   if (isLocked()) return;
-  change((b) => {
-    const d = currentDraft(b);
-    if (!d.notes.some((n) => n.id === id)) return b;
-    return updateDraft(b, d.id, (x) => ({ ...x, notes: x.notes.filter((n) => n.id !== id), comments: x.comments.filter((c) => c.note !== id) }));
-  }, "script");
+  changeDraftNotes((d) => (d.notes.some((n) => n.id === id) ? { ...d, notes: d.notes.filter((n) => n.id !== id), comments: d.comments.filter((c) => c.note !== id) } : d));
   batch(() => {
     if (activeNote.value === id) activeNote.value = null;
     // A comment being written on it: there's nothing for it to be on now.
@@ -836,7 +829,7 @@ export function importAsDraft(name: string, script: Script, titlePage: TitlePage
   const before = board.value;
   const d: Draft = {
     id: randomId("d_"),
-    name: unusedName(name.trim() || nextDraftName(before.drafts), before.drafts),
+    name: unusedName(name.trim() || nextDraftName(before.drafts), before.drafts.map((x) => x.name)),
     made: now(),
     script,
     titlePage: titlePage ?? currentDraft(before).titlePage,

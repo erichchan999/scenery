@@ -48,13 +48,13 @@ export const DEFAULT_CREDIT = "Written by";
 
 export const emptyTitlePage = (): TitlePage => ({ credit: "", authors: "", source: "", draft: "", contact: "" });
 
-/** Something's written on it (more than a credit): the script prints and exports with a title page. */
+/** Something's written on it, more than a credit. */
 export const hasTitlePage = (t: TitlePage) => [t.authors, t.source, t.draft, t.contact].some((s) => s.trim() !== "");
 
 /**
- * Someone who made a draft, a comment or a reply. There are no accounts
- * yet: each browser is someone, with an id of its own, and everyone shows
- * as "Guest". An account will fill this in.
+ * Someone who wrote a comment or a reply. There are no accounts yet: each
+ * browser is someone, with an id of its own, and everyone shows as "Guest".
+ * An account will fill this in.
  */
 export interface Person {
   name: string;

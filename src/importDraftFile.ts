@@ -6,11 +6,10 @@
 
 import { board, importDrafts, showTab } from "./store";
 import { BoardFileError, parseBoardFile, titleFromFileName } from "./fileFormat";
-import { errorText, notice } from "./files";
 import { planImport, type DraftImport } from "./importDraft";
-import { importOffer } from "./dialogs";
+import { importOffer, notice } from "./dialogs";
 import type { Board } from "./model";
-import { count } from "./words";
+import { count, errorText } from "./words";
 
 /** Import a project file's drafts: the one it has straight in; or ask which of them (ImportDraftDialog). */
 export function importProject(name: string, text: string) {

@@ -59,6 +59,9 @@ export function textAt(p: Point): { node: Node; offset: number } | null {
   return r ? { node: r.startContainer, offset: r.startOffset } : null;
 }
 
+/** Whether what's being dragged is files, from outside the window. */
+export const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+
 /** Whether a point in the window is over an element. */
 export function isOver(el: Element | null, p: Point | null) {
   if (!el || !p) return false;

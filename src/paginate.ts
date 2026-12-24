@@ -13,9 +13,9 @@
 // The editor lays its pages out from the same layout, so they're the printed ones.
 
 import {
-  CONTINUED,
   ELEMENT,
   PAGE,
+  asContinued,
   atLeft,
   continuedLines,
   isBlank,
@@ -233,8 +233,7 @@ export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: b
     const blank = isBlank(line);
     if (blank && !emptyLines) return;
     const p = blank ? { text: "", style: "" } : line.type === "parenthetical" ? printed(line) : trimMarked(printed(line), false);
-    let text = p.text;
-    if (line.type === "character" && continued.has(i)) text += ` ${CONTINUED}`;
+    const text = continued.has(i) ? asContinued(p.text) : p.text;
     const place = left.has(i) ? "action" : line.type;
     blocks.push({ line: i, source: line.text, type: line.type, place, text, marks: p.style, rows: wrap(text, ELEMENT[place].width), before: spaceBefore(line.type, previous) });
     previous = line.type;
@@ -361,8 +360,7 @@ export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: b
       newPage();
       const resume = best.next[0];
       page.start = { line: resume.block.line, at: typedAt(resume.block, resume.offset) };
-      const again = /\(\s*CONT(?:'|’|\.|INU)/i.test(cue.text) ? cue.text : `${cue.text} ${CONTINUED}`;
-      name = asPrinted(cue, wrap(again, ELEMENT.character.width));
+      name = asPrinted(cue, wrap(asContinued(cue.text), ELEMENT.character.width));
       parts = best.next;
       before = 0;
       first = false;

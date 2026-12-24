@@ -8,12 +8,12 @@
 
 import { batch } from "@preact/signals";
 import { LOCKED, activeComment, activeNote, board, composer, currentDraft, isHalfWritten, isLocked, setShown, showComments, showNotes, showResolved, type Composer } from "../store";
-import { isOnNothing, rangeAt } from "../anchors";
+import { isOnNothing, rangeAt, type Anchored } from "../anchors";
 import { isOpen } from "../drafts";
 import { clampSel, comparePos, isCollapsed, type Pos, type Sel } from "../script";
 import { gliding, highlight } from "../dom";
 import { backToScript, lastSel, scriptEditor } from "../scriptHandle";
-import { notice } from "../files";
+import { notice } from "../dialogs";
 import type { ScriptEditor } from "../scriptEditor";
 
 /** The card of a comment or note still being written, among the others. */
@@ -109,31 +109,24 @@ export function backFrom(pending: Composer, sel: Sel) {
   else document.querySelector<HTMLElement>(`${card(pending.note)} .more > button`)?.focus({ preventScroll: true });
 }
 
+/** Which of these has `p` in its text: in more than one, the one that starts last, as it's the one most likely meant. */
+function around(p: Pos, items: readonly (Anchored & { id: string })[]): string | null {
+  let found: (typeof items)[number] | null = null;
+  for (const x of items) {
+    if (isOnNothing(x) || comparePos(x.from, p) > 0 || comparePos(p, x.to) > 0) continue;
+    if (!found || comparePos(x.from, found.from) >= 0) found = x;
+  }
+  return found?.id ?? null;
+}
+
 /** The caret's moved in the script: the comment and the note it's in are picked out (or none, if it's in none). */
 export function pickAt(p: Pos) {
   if (composer.peek()) return;
   const d = currentDraft();
-  const inside = (a: { from: Pos; to: Pos }) => comparePos(a.from, p) <= 0 && comparePos(p, a.to) <= 0;
-  let comment: string | null = null;
-  if (showComments.peek()) {
-    const resolved = showResolved.peek();
-    let found: { from: Pos; id: string } | null = null;
-    for (const c of d.comments) {
-      if (c.note !== null || !(resolved || isOpen(c)) || isOnNothing(c) || !inside(c)) continue;
-      // Inside more than one: the one that starts last, as it's the one most likely meant.
-      if (!found || comparePos(c.from, found.from) >= 0) found = c;
-    }
-    comment = found?.id ?? null;
-  }
-  let note: string | null = null;
-  if (showNotes.peek()) {
-    let found: { from: Pos; id: string } | null = null;
-    for (const n of d.notes) {
-      if (isOnNothing(n) || !inside(n)) continue;
-      if (!found || comparePos(n.from, found.from) >= 0) found = n;
-    }
-    note = found?.id ?? null;
-  }
+  const resolved = showResolved.peek();
+  const onText = d.comments.filter((c) => c.note === null && (resolved || isOpen(c)));
+  const comment = showComments.peek() ? around(p, onText) : null;
+  const note = showNotes.peek() ? around(p, d.notes) : null;
   batch(() => {
     if (activeComment.peek() !== comment) activeComment.value = comment;
     if (activeNote.peek() !== note) activeNote.value = note;

@@ -4,7 +4,7 @@ import { steps } from "./textDiff";
 describe("steps", () => {
   /** What the steps keep, checking they walk both lists to their ends. */
   const kept = (a: string[], b: string[]) => {
-    const s = steps(a, b, (x, y) => x === y)!;
+    const s = steps(a, b)!;
     let i = 0;
     let j = 0;
     const out: string[] = [];
@@ -24,11 +24,11 @@ describe("steps", () => {
   it("lines up two lists: what stays, what goes, what comes in", () => {
     expect(kept(["a", "b", "c"], ["a", "x", "c", "d"])).toEqual(["a", "c"]);
     expect(kept(["a", "b", "c", "d"], ["b", "d", "e"])).toEqual(["b", "d"]);
-    expect(steps([], ["a"], (x, y) => x === y)).toEqual(["ins"]);
+    expect(steps([], ["a"])).toEqual(["ins"]);
   });
 
   it("gives up on lists too long to compare", () => {
     const many = (s: string) => Array.from({ length: 600 }, (_, i) => `${s} ${i}`);
-    expect(steps(many("a"), many("b"), (x, y) => x === y, 250_000)).toBeNull();
+    expect(steps(many("a"), many("b"))).toBeNull();
   });
 });

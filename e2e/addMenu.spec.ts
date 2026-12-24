@@ -1,15 +1,9 @@
 import type { Page } from "@playwright/test";
-import { test, expect, box, firstLines, twice } from "./fixtures";
+import { test, expect, box, emptyScratchSpot, firstLines, twice } from "./fixtures";
 
 const menu = (page: Page) => page.locator(".add-menu");
 const search = (page: Page) => page.getByRole("combobox", { name: "Search what to add" });
 const scratchCards = (page: Page) => page.locator(".scratch .card");
-
-/** Bottom right of the scratch area: empty in the sample board. */
-async function emptyScratchSpot(page: Page) {
-  const vp = await box(page, ".viewport");
-  return { x: vp.x + vp.width - 300, y: vp.y + vp.height - 140 };
-}
 
 test("Tab over the scratch area opens a menu at the pointer; Enter adds a card there to type into", async ({ app: page }) => {
   const spot = await emptyScratchSpot(page);

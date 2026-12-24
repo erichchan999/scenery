@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { test, expect } from "./fixtures";
+import { test, expect, editor, line, lines, openScript } from "./fixtures";
 import { SAMPLE_FILE, browserOf, controls, expectOpened, getControls, needsChrome, needsClipboard, readBoard, readExported, readFile, savesToFiles, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, parseBoardFile, serialize } from "../src/fileFormat";
 import { firstDraft } from "../src/drafts";
@@ -10,19 +10,8 @@ import { toFdx, toFountain } from "../src/exportScript";
 import { toDocx, zip } from "../src/docx";
 import { emptyTitlePage } from "../src/model";
 
-const editor = (page: Page) => page.locator(".script-text");
 const scriptTab = (page: Page) => page.getByRole("tab", { name: "Script" });
 const cardsTab = (page: Page) => page.getByRole("tab", { name: "Cards" });
-
-/** Each line of the script as the editor has it: its element and its text as typed. */
-const lines = (page: Page) =>
-  page.locator(".script-text .ln").evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.type, e.textContent ?? ""]));
-const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
-
-async function openScript(page: Page) {
-  await scriptTab(page).click();
-  await expect(editor(page)).toBeFocused();
-}
 
 /** The Script tab, its script emptied: one empty scene heading, ready to type. */
 async function blankScript(page: Page) {
@@ -994,7 +983,7 @@ test.describe("export", () => {
     await scriptMenu(page).click();
     await page.getByRole("menuitemcheckbox", { name: "Show title page" }).click();
     await expect(page.locator(".screen-title-page")).toHaveCount(0);
-    const front = { title: "The Last Fare", page: sampleBoard().drafts[0].titlePage, always: true };
+    const front = { title: "The Last Fare", page: sampleBoard().drafts[0].titlePage };
     await exportAs(page, "Final Draft");
     await expect(exportDialog(page)).toHaveCount(0);
     await expect.poll(() => readFile(page, "The Last Fare.fdx").catch(() => "")).toBe(toFdx(sampleScript(), front));
