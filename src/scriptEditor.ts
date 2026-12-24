@@ -214,7 +214,7 @@ export class ScriptEditor {
 
     root.addEventListener("compositionstart", this.onComposing);
     root.addEventListener("compositionend", () => {
-      this.composing = false;
+      this.setComposing(false);
       // Typed with an input method while the text can't change: it goes again (see onInput).
       if (this.locked) this.owner.refused?.();
     });
@@ -840,13 +840,19 @@ export class ScriptEditor {
     this.apply(r.lines, r.caret);
   }
 
+  /** An input method is composing, or has done: the stylesheet's told too (see "An empty line" in script.css). */
+  private setComposing(on: boolean) {
+    this.composing = on;
+    this.root.classList.toggle("composing", on);
+  }
+
   /**
    * An input method starts composing. What's selected goes first, leaving
    * things as a letter typed over it would: a browser composing in its place
    * can lose the marks round it or, over lines, leave each step in the text.
    */
   private onComposing = () => {
-    this.composing = true;
+    this.setComposing(true);
     this.closePopups();
     this.composed = null;
     const sel = (this.before = this.selection());

@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures";
-import { SAMPLE_FILE, browserOf, controls, expectOpened, getControls, needsChrome, needsClipboard, readBoard, readFile, savesToFiles, writeFile } from "./fakeFiles";
-import { DEFAULT_VIEW, serialize } from "../src/fileFormat";
+import { SAMPLE_FILE, browserOf, controls, expectOpened, getControls, needsChrome, needsClipboard, readBoard, readExported, readFile, savesToFiles, writeFile } from "./fakeFiles";
+import { DEFAULT_VIEW, parseBoardFile, serialize } from "../src/fileFormat";
 import { firstDraft } from "../src/drafts";
 import { sampleBoard, sampleScript } from "../src/sample";
 import type { ElementType, ScriptLine } from "../src/script";
@@ -930,12 +930,13 @@ test.describe("pages", () => {
 const scriptMenu = (page: Page) => page.getByRole("button", { name: "Script menu" });
 /** The drafts menu: what's done with the draft being worked on (importing, printing, exporting). */
 const draftsMenu = (page: Page) => page.locator(".script-toolbar .draft-name");
+const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export this draft" });
 
 /** The drafts menu → Export…, and the kind of file chosen. */
-async function exportAs(page: Page, kind: "Final Draft" | "Fountain" | "Word") {
+async function exportAs(page: Page, kind: "Final Draft" | "Fountain" | "Word" | "Scenery") {
   await draftsMenu(page).click();
   await page.getByRole("menuitem", { name: "Export…" }).click();
-  await page.getByRole("dialog", { name: "Export the script" }).getByRole("button", { name: new RegExp(`^${kind} `) }).click();
+  await exportDialog(page).getByRole("button", { name: new RegExp(`^${kind} `) }).click();
 }
 
 test.describe("export", () => {
@@ -948,7 +949,7 @@ test.describe("export", () => {
     await expect(page.locator(".screen-title-page")).toHaveCount(0);
     const front = { title: "The Last Fare", page: sampleBoard().drafts[0].titlePage, always: true };
     await exportAs(page, "Final Draft");
-    await expect(page.getByRole("dialog", { name: "Export the script" })).toHaveCount(0);
+    await expect(exportDialog(page)).toHaveCount(0);
     await expect.poll(() => readFile(page, "The Last Fare.fdx").catch(() => "")).toBe(toFdx(sampleScript(), front));
     expect((await getControls(page)).suggested).toBe("The Last Fare.fdx");
 
@@ -965,18 +966,75 @@ test.describe("export", () => {
     // Next time, the kind last used has the keyboard: Enter exports to it again.
     await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Export…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Export the script" });
-    await expect(dialog.getByRole("button", { name: /^Word / })).toBeFocused();
+    await expect(exportDialog(page).getByRole("button", { name: /^Word / })).toBeFocused();
     // Nothing to say about the title page: it always goes.
-    await expect(dialog).not.toContainText("title page");
+    await expect(exportDialog(page)).not.toContainText("title page");
+  });
+
+  test("to Scenery: a project with only this draft in it, named after both; brought back in, it's a new draft named as its file is", async ({ app: page }) => {
+    const file = "The Last Fare - Draft 2.scenery";
+    await openScript(page);
+    await draftsMenu(page).click();
+    await page.getByRole("menuitem", { name: "New draft", exact: true }).click();
+    await expect(draftsMenu(page)).toHaveText("Draft 2");
+    await line(page, 1).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(", LATER");
+    await exportAs(page, "Scenery");
+    await expect.poll(() => readExported(page, file).catch(() => "")).not.toBe("");
+    expect((await getControls(page)).suggested).toBe(file);
+    const { board, view } = parseBoardFile(await readExported(page, file));
+    expect(board).toMatchObject({ title: "The Last Fare", cards: {}, timeline: [], scratch: {} });
+    expect(board.drafts.map((d) => d.name)).toEqual(["Draft 2"]);
+    expect(board.drafts[0].script[1].text).toBe("INT. TAXI - NIGHT, LATER");
+    expect(board.drafts[0].titlePage).toEqual(sampleBoard().drafts[0].titlePage);
+    expect(view).toMatchObject({ tab: "script", draft: board.drafts[0].id });
+    // The project carries on as it was, in its own file.
+    await expect(page.locator(".file-status")).toHaveText(savesToFiles(page) ? SAMPLE_FILE : "In this browser");
+    await expect(page.locator(".banner")).toHaveCount(0);
+
+    // Brought back into it.
+    await controls(page, { open: file });
+    await draftsMenu(page).click();
+    await page.getByRole("menuitem", { name: "Import new draft…" }).click();
+    await expect(draftsMenu(page)).toHaveText("The Last Fare - Draft 2");
+    await expect(page.locator(".banner")).toContainText(`Imported “${file}” as a new draft, “The Last Fare - Draft 2”.`);
+
+    // Opened: a project of its own, on that draft.
+    await controls(page, { open: file });
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: "Open project…" }).click();
+    await expectOpened(page, file);
+    await expect(page.locator(".board-title")).toHaveText("The Last Fare");
+    await expect(scriptTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(draftsMenu(page)).toHaveText("Draft 2");
+    await expect(line(page, 1)).toHaveText("INT. TAXI - NIGHT, LATER");
+    await cardsTab(page).click();
+    await expect(page.locator(".card")).toHaveCount(0);
+  });
+
+  test("never over the project's own file: that has what it had, though the Save dialog emptied it, and it says so", async ({ app: page }) => {
+    needsChrome(page, "choose the project's own file");
+    await openScript(page);
+    await expect.poll(async () => (await readBoard(page, SAMPLE_FILE)).view.tab).toBe("script");
+    const before = await readFile(page, SAMPLE_FILE);
+    await controls(page, { save: SAMPLE_FILE, slowPick: 300 });
+    await exportAs(page, "Scenery");
+    await expect(page.locator(".banner")).toContainText(
+      `${SAMPLE_FILE} is this project's own file, so nothing was exported over it. Export it again under another name.`,
+    );
+    expect(await readFile(page, SAMPLE_FILE)).toBe(before);
+    await expect(page.locator(".script-text .ln")).toHaveCount(sampleScript().length);
+    await expect(page.locator(".file-status")).toHaveText(SAMPLE_FILE);
+    await expect(page.locator(".file-status")).toHaveAttribute("data-state", "saved");
   });
 
   test("cancelling either dialog does nothing; an empty script has nothing to export", async ({ app: page }) => {
     await openScript(page);
     await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Export…" }).click();
-    await page.getByRole("dialog", { name: "Export the script" }).getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByRole("dialog", { name: "Export the script" })).toHaveCount(0);
+    await exportDialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(exportDialog(page)).toHaveCount(0);
 
     // Elsewhere there's only the one: it downloads at once.
     if (savesToFiles(page)) {
@@ -992,7 +1050,7 @@ test.describe("export", () => {
     await draftsMenu(page).click();
     await page.getByRole("menuitem", { name: "Export…" }).click();
     await expect(page.locator(".banner")).toContainText("There's nothing to export yet: the script is empty.");
-    await expect(page.getByRole("dialog", { name: "Export the script" })).toHaveCount(0);
+    await expect(exportDialog(page)).toHaveCount(0);
   });
 
   test("each tab has its own menu: the script's on the Script tab, the cards' on the Cards tab; the File menu, the project's; the drafts menu, a draft's", async ({ app: page }) => {

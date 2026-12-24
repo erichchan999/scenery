@@ -249,9 +249,11 @@ export const SpotifyIcon = draw(
 /** Lines pulled apart: show what's folded away between them. */
 export const UnfoldIcon = draw(<path d="M12 22v-6M12 8V2M4 12H2M10 12H8M16 12h-2M22 12h-2M15 19l-3 3-3-3M15 5l-3-3-3 3" />);
 
-/** The kinds of file a script goes out as. Final Draft: a script's page, with its heading, a name and a speech. */
+/** The kinds of file a draft goes out as. Final Draft: a script's page, with its heading, a name and a speech. */
 export const FinalDraftIcon = draw(<path d={`${PAGE}M8 12h7M11 15h2M9.5 18h5`} />);
 /** Fountain: plain text. */
 export const PlainTextIcon = draw(<path d={`${PAGE}M9 14v-1.5h6V14M12 12.5V18M11 18h2`} />);
 /** Word. */
 export const WordIcon = draw(<path d={`${PAGE}M8.2 12.5 10 18l2-4.5 2 4.5 1.8-5.5`} />);
+/** Scenery's own: a hill across the page and a sun, as in its mark. */
+export const SceneryIcon = draw(<path d={`${PAGE}M4 17.5c2.6-3.4 5-3.6 7.6-1.4s5.4 2.3 8.4-1.1M9 10h.01`} />);

@@ -7,6 +7,7 @@ import {
   changedSinceSave,
   checkOutside,
   closeBoard,
+  exportToHandle,
   fileName,
   hasUnsavedChanges,
   idle,
@@ -826,6 +827,64 @@ describe("Save As", () => {
     expect(copy.board.cards.c1.text).toBe("Draft 2");
     expect(original.board.cards.c1.text).toBe("Draft 1");
     expect(await listKept()).toMatchObject([{ name: "Fare draft2.scenery" }]);
+  });
+});
+
+describe("exporting", () => {
+  /** A file that's there already, chosen in the Save dialog to be written over: Chrome has emptied it by then. */
+  const chosen = (f: FakeFile & FileSystemFileHandle) => {
+    f.outside("");
+    return f;
+  };
+
+  it("writes a file of its own; the board carries on in the one it has", async () => {
+    const f = sampleFile();
+    await openHandle(f);
+    const out = file("Fare - Draft 1.scenery");
+    await exportToHandle(out, "a draft");
+    expect(out.content).toBe("a draft");
+    expect(notice.value).toBeNull();
+    expect(fileName.value).toBe("Fare.scenery");
+    write("Rewritten");
+    await waitForAutosave();
+    expect(f.board.cards.c1.text).toBe("Rewritten");
+    expect(out.content).toBe("a draft");
+  });
+
+  it("never goes over the board's own file: that has again what it had, what isn't saved to it yet still isn't, and it says so", async () => {
+    setAutoSave(false);
+    const f = sampleFile();
+    await openHandle(f);
+    write("Not saved yet");
+    await exportToHandle(chosen(f), "a draft");
+    expect(f.board).toEqual(sampleBoard());
+    expect(notice.value).toBe("Fare.scenery is this project's own file, so nothing was exported over it. Export it again under another name.");
+    expect(problem.value).toBeNull();
+    expect(board.value.cards.c1.text).toBe("Not saved yet");
+    expect(changedSinceSave.value).toBe(true);
+    await checkOutside(); // nothing's wrong with the file
+    expect(problem.value).toBeNull();
+    await save(true);
+    expect(f.board.cards.c1.text).toBe("Not saved yet");
+  });
+
+  it("over another board's file takes it from that board, which is then only kept here", async () => {
+    const f = sampleFile("Heist.scenery");
+    await openHandle(f);
+    const first = lastOpened.value!;
+    await newBoard();
+    await exportToHandle(chosen(f), "a draft");
+    expect(f.content).toBe("a draft");
+    expect((await listKept()).find((b) => b.id === first)).toMatchObject({ hasFile: false, inFile: false, name: "The Last Fare" });
+  });
+
+  it("that can't be written says so", async () => {
+    await openHandle(sampleFile());
+    const out = file("Fare.fdx");
+    out.failNext = new DOMException("Disk full", "QuotaExceededError");
+    await exportToHandle(out, "a draft");
+    expect(notice.value).toBe("Couldn't export to Fare.fdx. Disk full");
+    expect(problem.value).toBeNull();
   });
 });
 

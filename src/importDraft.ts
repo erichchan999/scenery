@@ -7,6 +7,8 @@
 
 import type { Board, Draft } from "./model";
 import { unusedName, withNewIds } from "./drafts";
+import { draftFileTitle } from "./exportDraft";
+import { fileNameFromTitle } from "./fileFormat";
 
 /** What importing one of a file's drafts brings: a new draft, named `as`, with its notes and comments. */
 export interface DraftImport {
@@ -20,15 +22,22 @@ export interface DraftImport {
   comments: number;
 }
 
-/** The name a draft coming in gets: its own, or, if a draft here has that, with where it's from ("Draft 1 (Back from Len)"). */
-const newName = (t: Draft, drafts: readonly Pick<Draft, "name">[], from: string) =>
-  drafts.some((d) => d.name.trim().toLowerCase() === t.name.trim().toLowerCase()) ? unusedName(`${t.name} (${from})`, drafts) : t.name;
+/**
+ * The name a draft coming in gets: its own; or, if a draft here has that,
+ * with where it's from ("Draft 1 (Back from Len)"). A draft exported by
+ * itself is in a file named after it, so that says both ("Heist - Draft 1").
+ */
+function newName(t: Draft, title: string, drafts: readonly Pick<Draft, "name">[], from: string): string {
+  if (!drafts.some((d) => d.name.trim().toLowerCase() === t.name.trim().toLowerCase())) return t.name;
+  const byItself = from.startsWith(fileNameFromTitle(draftFileTitle({ title }, t), ""));
+  return unusedName(byItself ? from : `${t.name} (${from})`, drafts);
+}
 
 /** What importing each of a file's drafts (`theirs`, from file `from`, named without its extension) would bring, each named as it would be if all of them came in. */
 export function planImport(ours: Board, theirs: Board, from: string): DraftImport[] {
   const names: Pick<Draft, "name">[] = ours.drafts.slice();
   return theirs.drafts.map((t) => {
-    const as = newName(t, names, from);
+    const as = newName(t, theirs.title, names, from);
     names.push({ name: as });
     return { id: t.id, name: t.name, as, notes: t.notes.length, comments: t.comments.length };
   });

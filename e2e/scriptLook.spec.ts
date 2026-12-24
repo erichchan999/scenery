@@ -4,10 +4,11 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, box } from "./fixtures";
-import { controls, expectOpened, writeFile } from "./fakeFiles";
+import { controls, expectOpened, needsChrome, writeFile } from "./fakeFiles";
 import { DEFAULT_VIEW, serialize, type SavedView } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
 import type { Board, Comment, Draft, Note } from "../src/model";
+import { ELEMENT, ELEMENTS, type ElementType } from "../src/script";
 
 const editor = (page: Page) => page.locator(".script-text");
 const line = (page: Page, i: number) => page.locator(".script-text .ln").nth(i);
@@ -276,6 +277,86 @@ test.describe("finding text", () => {
     expect(word.right, "it was under the panel").toBeGreaterThan(panel.x);
     expect(word.top).toBeLessThan(panel.bottom);
     expect(await places(page)).toEqual({ covered: false, inView: true });
+  });
+});
+
+test.describe("what an empty line says it is", () => {
+  /** How far apart two pictures of the same size are, where they differ most: 0 the same, 255 black for white. */
+  const apart = (page: Page, a: Buffer, b: Buffer) =>
+    page.evaluate(
+      async (pictures) => {
+        const [x, y] = await Promise.all(
+          pictures.map(async (p) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${p}`;
+            await img.decode();
+            const canvas = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+            const drawn = canvas.getContext("2d")!;
+            drawn.drawImage(img, 0, 0);
+            return drawn.getImageData(0, 0, img.width, img.height).data;
+          }),
+        );
+        return x.length === y.length ? x.reduce((most, v, i) => Math.max(most, Math.abs(v - y[i])), 0) : 255;
+      },
+      [a.toString("base64"), b.toString("base64")],
+    );
+
+  /**
+   * Each element in turn, on a line of its own in an empty script: what the
+   * line says it is before anything's typed, and the same word typed there,
+   * are the same to the pixel (once what it says is as dark as what's typed;
+   * and but for rounding, which can put a pixel one shade out in Chrome).
+   */
+  async function expectWhereTyped(page: Page, script: string) {
+    await page.evaluate(() => document.documentElement.style.setProperty("--page-quiet", "var(--page-text)"));
+    const current = page.locator(`${script} .ln.current`);
+    const each: ElementType[] = ["transition", ...ELEMENTS]; // the transition that opens a script is at the left
+    for (const [i, type] of each.entries()) {
+      await page.keyboard.press(`Control+${ELEMENTS.indexOf(type) + 1}`);
+      if (type === "parenthetical") {
+        // Made one, a line has its brackets: the empty one is another after it.
+        await page.keyboard.type("a");
+        await page.keyboard.press("Shift+Enter");
+      }
+      await expect(current).toHaveAttribute("data-type", type);
+      await expect(current).toHaveClass(/empty/);
+      const says = await current.screenshot();
+      await page.keyboard.type(ELEMENT[type].name);
+      expect(await apart(page, says, await current.screenshot()), `${type}, line ${i + 1}`).toBeLessThan(4);
+      await page.keyboard.press("Enter");
+    }
+  }
+
+  for (const zoom of [1, 1.3]) {
+    test(`is just where it would be if it were typed, and in capitals if that would be, at ${zoom * 100}%`, async ({ app: page }) => {
+      await open(page, withDraft({ script: [{ type: "scene", text: "" }] }), { scriptZoom: zoom });
+      await expectWhereTyped(page, ".script-text");
+    });
+  }
+
+  test("so too in a comment's script", async ({ app: page }) => {
+    await open(page, sampleBoard());
+    await line(page, 5).click();
+    await page.keyboard.press("Control+Alt+m");
+    await page.getByRole("article", { name: "New comment" }).getByRole("button", { name: "Script" }).click();
+    await expect(page.locator(".snippet-text")).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await expectWhereTyped(page, ".snippet-text");
+  });
+
+  test("goes while an input method is composing there, and is back if that comes to nothing", async ({ app: page }) => {
+    needsChrome(page, "compose");
+    await open(page, withDraft({ script: [{ type: "action", text: "" }] }));
+    const says = () => page.locator(".ln.current").evaluate((ln) => getComputedStyle(ln, "::before").content);
+    expect(await says()).toBe('"Action"');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
+    await expect(line(page, 0)).toHaveText("に");
+    expect(await says()).toBe("none");
+    await cdp.send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
+    await expect(line(page, 0)).toHaveText("");
+    expect(await says()).toBe('"Action"');
   });
 });
 

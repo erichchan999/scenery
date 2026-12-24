@@ -31,7 +31,7 @@ switch that off).
 | Drafts | The script has drafts, all in the one project and file: a new one copies the draft you're on (its notes and open comments too), and every draft stays editable. ‹ › and a menu in the Script tab's toolbar go from one to another. Two drafts compare side by side, scene by scene. Save As copies the whole project, drafts and all |
 | Comments | On the script only, Google Docs style: select some text, comment, reply, resolve. A comment can have some script in it (a change you'd make, in the script's own format, to copy into the script), pictures and songs on Spotify. Each comment belongs to its draft. Everyone is **Guest** until there are accounts; the file keeps who wrote what for when there are. A copy of the project sent out to be read and sent back comes in with **Import new draft…** in the drafts menu: its drafts as new drafts, comments and all, beside yours |
 | Notes | The writer's own, beside the script: pictures, songs on Spotify, script, words, on some of the text or a whole element, with a dotted line from it to the note. Notes can be commented on |
-| Export | Cards: print a beat sheet. Script: print the draft you're on or save it as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all |
+| Export | Cards: print a beat sheet. Script: print the draft you're on or save it as PDF; Final Draft (`.fdx`), Fountain (`.fountain`) and Word (`.docx`) files, title page and all; or that draft by itself as a new project (`.scenery`), its notes and comments too |
 | Import | Script: Final Draft (`.fdx`), Fountain, Word (`.docx`), or text laid out as a screenplay, as a new draft; another project's drafts, those you choose (plain text also pastes into either tab) |
 | Look | Light (to begin with) or Dark, switched by a sun-and-moon switch in the top bar. A choice for this browser, not saved with the project |
 
@@ -278,8 +278,9 @@ switch that off).
   comes before it above it. So too when another draft, or an undo, puts the
   caret somewhere out of sight; if it's in sight already, nothing moves.
 - The empty line the caret is on says in grey what it is ("Action",
-  "Character"...), so you can see what you're about to type. A new project's
-  script is one empty scene.
+  "CHARACTER"...), each letter just where it would be if you typed the word
+  there, so you can see what you're about to type. A new project's script is
+  one empty scene.
 
 | Element | Where it sits on the paper | Capitals | Enter goes on to |
 |---|---|---|---|
@@ -465,14 +466,14 @@ marks the app's own choice.
 - A script has one draft or more, each a whole script with its own title
   page and its own comments. A new project has one, **Draft 1**.
 - The toolbar shows the draft you're on, **‹ Draft 2 ▾ ›**: ‹ and › go to the
-  draft before and after it; the name opens a menu of every draft (with the
-  day each was made; many scroll by themselves, opening at the one you're on,
-  with the rest of the menu always under them), then three groups: what makes
-  drafts, **New draft** and **Import new draft…** (see Importing a script,
-  Importing a draft); what sends the one you're on out, **Print…** and
-  **Export…** (see Print and export); and the rest, **Compare drafts…** (see
-  Comparing drafts), **Title page…** (see Title page), **Rename draft…**,
-  **Lock draft** and **Delete draft…**.
+  draft before and after it; the name opens a menu of every draft, by name
+  (many scroll by themselves, opening at the one you're on, with the rest of
+  the menu always under them), then three groups: what makes drafts, **New
+  draft** and **Import new draft…** (see Importing a script, Importing a
+  draft); what sends the one you're on out, **Print…** and **Export…** (see
+  Print and export); and the rest, **Compare drafts…** (see Comparing
+  drafts), **Title page…** (see Title page), **Rename draft…**, **Lock
+  draft** and **Delete draft…**.
 - **New draft** copies the draft you're on, its title page, its notes and
   its comments still open (copies of them: dealing with one in the new
   draft leaves the old draft's as it was). It goes at the end, named **Draft 3**
@@ -499,7 +500,8 @@ marks the app's own choice.
   Printing, exporting, the title page and the page count are the draft
   you're on; the start screen says how many drafts a project has.
 - A Save As copy of the project (draft1.scenery, draft2.scenery...) still
-  works as before; it copies every draft.
+  works as before; it copies every draft. For one draft in a file of its
+  own, export it (see Print and export).
 
 ### Comments
 - On the Script tab only, like a shared document's: select some text and
@@ -633,8 +635,10 @@ marks the app's own choice.
   from it comes in as **a new draft** at the end, its notes, comments and
   replies with it, even one that looks the same as a draft here: nothing
   is laid over the drafts you have. It's named for where it's from if
-  this project has a draft of that name ("Draft 1 (Back from Len)"). You
-  compare them and copy over what you want.
+  this project has a draft of that name ("Draft 1 (Back from Len)"), or
+  just as its file is if that has the draft's name in it already, as one
+  exported by itself does ("Heist - Draft 1"). You compare them and copy
+  over what you want.
 - A copy with one draft comes straight in, and says so ("Imported “Back
   from Len.scenery” as a new draft, “Draft 1 (Back from Len)”"). One with
   more asks which, in a short list headed with the file's name: **All 3
@@ -904,9 +908,18 @@ you're on, its title page always first (hidden on the Script tab or not):
   with what follows it, the page number at the top right from page 2, and
   the title page as its own first page. Word lays out its own pages, so
   (MORE) isn't written; the automatic (CONT'D)s are.
+- **Scenery** (`.scenery`): a new project with only this draft in it, to send
+  out to be read, say, or to go on from: its script, title page, notes and
+  comments (resolved ones too), as they are, and still locked if it is. It
+  has the project's title, since that's on the title page, but not its
+  cards. It opens on the Script tab, and comes back in as Importing a draft
+  says.
 - Chrome shows its Save dialog, suggesting the project's title
-  (`Heist.fdx`); the project carries on in its own file. Firefox and Safari
-  download the file.
+  (`Heist.fdx`), and for a Scenery file the draft's name after it
+  (`Heist - Draft 2.scenery`), so that it isn't taken for the project's own.
+  The project carries on in its own file; if that's the one chosen, it's
+  left as it was, and a banner says to export under another name. Firefox
+  and Safari download the file.
 - With nothing in the script, each says there's nothing to print or export.
 - No scene numbers or revision marks (see Out of scope).
 

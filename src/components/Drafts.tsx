@@ -15,7 +15,6 @@ import { count } from "../words";
 import { Modal } from "./Modal";
 import { Menu, MenuAction, MenuCheck, MenuHeading } from "./Menu";
 import { Caret, ChevronLeftIcon, ChevronRightIcon, CompareIcon, DeleteIcon, ExportIcon, ImportIcon, LockIcon, LockedIcon, NewIcon, PrintIcon, RenameIcon, TitlePageIcon } from "./icons";
-import { shortWhen } from "./When";
 
 /** Delete the draft being worked on, if that's what's meant; the last one can't go. */
 async function deleteCurrentDraft() {
@@ -50,7 +49,7 @@ function DraftList() {
   return (
     <div ref={list} class="draft-list" role="group" aria-label="Drafts">
       {b.drafts.map((x) => (
-        <MenuCheck radio key={x.id} label={x.name} title={x.locked ? `${x.name} (locked)` : x.name} on={x.id === current} keys={shortWhen(x.made)} run={() => showDraft(x.id)}>
+        <MenuCheck radio key={x.id} label={x.name} title={x.locked ? `${x.name} (locked)` : x.name} on={x.id === current} run={() => showDraft(x.id)}>
           {x.locked && <LockIcon />}
         </MenuCheck>
       ))}
@@ -98,7 +97,7 @@ export function DraftSwitcher() {
       <MenuAction icon={<ImportIcon />} label="Import new draft…" title="A script (Final Draft, Fountain, Word, text), or drafts from another project, as new drafts" run={importAny} />
       <hr />
       <MenuAction icon={<PrintIcon />} label="Print…" keys="Ctrl+P" title={`${d.name}, its title page first`} run={printScript} />
-      <MenuAction icon={<ExportIcon />} label="Export…" title={`${d.name}, its title page first, as a Final Draft, Fountain or Word file`} run={openExport} />
+      <MenuAction icon={<ExportIcon />} label="Export…" title={`${d.name}, its title page first, as a Final Draft, Fountain, Word or Scenery file`} run={openExport} />
       <hr />
       <MenuAction icon={<CompareIcon />} label="Compare drafts…" title="Two drafts side by side, scene by scene" disabled={b.drafts.length <= 1} run={() => compareDrafts(b.drafts, i)} />
       <MenuAction icon={<TitlePageIcon />} label="Title page…" title={d.locked ? "The draft is locked" : `${d.name}'s title page`} disabled={!!d.locked} run={() => (titlePageOpen.value = true)} />

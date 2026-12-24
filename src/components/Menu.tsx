@@ -135,14 +135,12 @@ interface ItemProps {
   run: () => unknown;
   /** Before its label (one that's on or off has a tick there while it's on). In a menu, every item has one or none does. */
   icon?: JSX.Element;
-  /** Its keys (or, in the drafts menu, when the draft was made), at its end. */
-  keys?: string;
   title?: string;
   disabled?: boolean;
 }
 
-/** A menu item: chosen, it closes the menu and does what it says. `danger`: it deletes something. */
-export function MenuAction({ label, run, icon, keys, title, disabled = false, danger = false }: ItemProps & { danger?: boolean }) {
+/** A menu item: chosen, it closes the menu and does what it says. `keys`: what does the same from the keyboard, at its end; `danger`: it deletes something. */
+export function MenuAction({ label, run, icon, keys, title, disabled = false, danger = false }: ItemProps & { keys?: string; danger?: boolean }) {
   const close = useContext(CloseMenu);
   return (
     <button
@@ -165,7 +163,7 @@ export function MenuAction({ label, run, icon, keys, title, disabled = false, da
 }
 
 /** A menu item that's on or off; `radio`: one of a few, of which one is on (with anything to show after its label). */
-export function MenuCheck({ label, on, run, icon, keys, title, disabled = false, radio = false, children }: ItemProps & { on: boolean; radio?: boolean; children?: ComponentChildren }) {
+export function MenuCheck({ label, on, run, icon, title, disabled = false, radio = false, children }: ItemProps & { on: boolean; radio?: boolean; children?: ComponentChildren }) {
   const close = useContext(CloseMenu);
   return (
     <button
@@ -185,7 +183,6 @@ export function MenuCheck({ label, on, run, icon, keys, title, disabled = false,
         {label}
         {children}
       </span>
-      {keys && <kbd>{keys}</kbd>}
     </button>
   );
 }

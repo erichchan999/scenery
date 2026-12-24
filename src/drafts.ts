@@ -138,6 +138,9 @@ export function addDeleted(deleted: readonly string[], ids: readonly string[]): 
 /** What someone is called: their name, or (as everyone is, until there are accounts) "Guest". */
 export const personName = (b: Pick<Board, "people">, id: string) => b.people[id]?.name.trim() || GUEST;
 
+/** Everyone who wrote a comment or a reply on these drafts, by id. */
+export const writersOf = (drafts: readonly Draft[]) => new Set(drafts.flatMap((d) => d.comments.flatMap((c) => [c.by, ...c.replies.map((r) => r.by)])));
+
 /** `b` knowing person `id`, as a guest if they're new to it. */
 export function withPerson(b: Board, id: string): Board {
   if (!id || b.people[id]) return b;

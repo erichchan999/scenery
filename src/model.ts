@@ -135,7 +135,7 @@ export interface Draft {
   id: string;
   /** "Draft 2", "Studio notes"... */
   name: string;
-  /** When it was made (ISO 8601). */
+  /** When it was made (ISO 8601): kept with it, though nothing shows it. */
   made: string;
   /** The screenplay, line by line: always at least one line. */
   script: readonly ScriptLine[];

@@ -100,11 +100,11 @@ export async function findKeptByFile(file: FileSystemFileHandle): Promise<Kept |
 }
 
 /**
- * `file` is now the board `id`'s file: any other board kept here that had it
- * doesn't any more (its contents were just written over), so it no longer
- * counts as in a file. Best effort: a board that can't be updated is left.
+ * `file` has just been written over: any board kept here that had it (but
+ * `id`, if it's now that one's) doesn't any more, so it no longer counts as
+ * in a file. Best effort: a board that can't be updated is left.
  */
-export async function releaseFile(file: FileSystemFileHandle, id: string) {
+export async function releaseFile(file: FileSystemFileHandle, id?: string) {
   for (const k of await kvList<Kept>(PREFIX)) {
     if (k.id === id || !k.file) continue;
     try {

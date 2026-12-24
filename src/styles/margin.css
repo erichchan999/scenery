@@ -142,15 +142,6 @@
 .snippet .ln[data-type="dialogue"] { margin-left: 14%; margin-right: 12%; }
 .snippet .ln[data-type="transition"] { text-align: right; }
 .snippet-text .ln[data-contd]::after { content: " (CONT'D)"; }
-.snippet-text:focus .ln.empty.current::before,
-.snippet-text .ln.empty:only-child::before {
-  content: attr(data-name);
-  position: absolute;
-  left: 0.4ch; /* clear of the caret */
-  color: var(--page-quiet);
-  text-transform: none;
-  pointer-events: none;
-}
 /* Its Copy button (a picture's and a song's too), over its corner: clear of what it says. */
 .block-copy { user-select: none; position: absolute; top: -10px; right: -6px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: var(--shadow-button); }
 .block-copy:hover { color: var(--text); border-color: var(--line-hover); }

@@ -14,6 +14,7 @@ import { arrangeTabs, board, camera, draftId, groups, lastView, loadBoard, repla
 import {
   DEFAULT_VIEW,
   FILE_EXTENSION,
+  FILE_TYPE,
   emptyBoard,
   fileNameFromTitle,
   loadBoardFile,
@@ -50,7 +51,7 @@ export const SAVE_DELAY = 800;
 
 // The app's old name, kept so the file dialogs still open in the folder they remember.
 const PICKER_ID = "scene-cards";
-const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} project`, accept: { "application/x-scenery+json": [FILE_EXTENSION] } }];
+const FILE_TYPES: FilePickerAcceptType[] = [{ description: `${APP_NAME} project`, accept: { [FILE_TYPE]: [FILE_EXTENSION] } }];
 
 /** This browser can write into files on disk (Chrome, Edge...). */
 export const savesToDisk = typeof window !== "undefined" && "showSaveFilePicker" in window && "showOpenFilePicker" in window;
@@ -284,10 +285,11 @@ function keptFailed(e: unknown) {
   else stop("browser", "error", `Couldn't keep ${title} in this browser. ${errorText(e)}`);
 }
 
-async function writeTo(h: FileSystemFileHandle, b: Board, view: SavedView) {
+/** Write `data` as all that's in a file, or, if that goes wrong, leave the file as it is. */
+async function writeTo(h: FileSystemFileHandle, data: string | Uint8Array) {
   const w = await h.createWritable();
   try {
-    await w.write(serialize(b, view));
+    await w.write(data as FileSystemWriteChunkType);
     await w.close();
   } catch (e) {
     await w.abort().catch(() => {});
@@ -365,7 +367,7 @@ async function writeFile(open: BrowserCopy, b: Board, view: SavedView) {
       if (kept === open && f === file.handle) stop("file", "conflict", `${f.name} was changed outside ${APP_NAME} since it was last saved here.`);
       return;
     }
-    await writeTo(f, b, view);
+    await writeTo(f, serialize(b, view));
     const after = await f.getFile();
     if (kept !== open || f !== file.handle) return;
     file.modified = after.lastModified;
@@ -438,7 +440,8 @@ if (typeof window !== "undefined") {
  */
 export async function checkOutside() {
   const open = kept;
-  if (!open || writing) return;
+  // (Not while a file's being chosen: if it's the board's own, the Save dialog has emptied it.)
+  if (!open || writing || picking) return;
   if (!open.problem) {
     // A save that starts and finishes during the read makes what was read out of date.
     const known = open.modified;
@@ -664,7 +667,7 @@ export async function saveAsHandle(h: FileSystemFileHandle) {
   // has its new file when it's opened again.
   writing = (async () => {
     try {
-      await writeTo(h, b, view);
+      await writeTo(h, serialize(b, view));
       const modified = (await h.getFile()).lastModified;
       if (kept !== open) return;
       file = { handle: h, modified, board: b, view, problem: null };
@@ -695,6 +698,54 @@ function downloadCopy() {
     file.view = view;
     schedule();
   }
+}
+
+// ---------- Exporting ----------
+
+/**
+ * Save `data` as a file of its own, where you choose; or download it, where
+ * the browser can't write into files. The board carries on in the file it has.
+ */
+export async function exportFile(suggestedName: string, data: string | Uint8Array, type: FilePickerAcceptType) {
+  if (!savesToDisk) return download(suggestedName, data);
+  const h = await pick(() => window.showSaveFilePicker({ suggestedName, types: [type], startIn: "documents", id: "scenery-export" }));
+  if (h) await exportToHandle(h, data);
+}
+
+export async function exportToHandle(h: FileSystemFileHandle, data: string | Uint8Array) {
+  while (writing) await writing;
+  // One write at a time, as in `save`: it may be the board's own file that was chosen.
+  writing = writeExport(h, data);
+  await writing;
+  writing = null;
+  schedule(); // anything changed while writing
+}
+
+async function writeExport(h: FileSystemFileHandle, data: string | Uint8Array) {
+  const own = file;
+  try {
+    if (own.handle && (await h.isSameEntry(own.handle))) {
+      await giveBack(own, h);
+      notice.value = `${h.name} is this project's own file, so nothing was exported over it. Export it again under another name.`;
+      return;
+    }
+    await writeTo(h, data);
+    // Written over another board's file? That board doesn't have it any more.
+    await releaseFile(h).catch(() => {});
+  } catch (e) {
+    notice.value = `Couldn't export to ${h.name}. ${errorText(e)}`;
+  }
+}
+
+/** The board's own file, which the Save dialog emptied when it was chosen for something else, gets back what it had. */
+async function giveBack(own: FileCopy, h: FileSystemFileHandle) {
+  const had = own.board ?? board.value;
+  // Till that's written, it has nothing: if it can't be, the next save knows to write it all.
+  own.board = null;
+  own.modified = (await h.getFile()).lastModified;
+  await writeTo(h, serialize(had, own.view));
+  own.modified = (await h.getFile()).lastModified;
+  own.board = had;
 }
 
 // ---------- Opening and creating ----------

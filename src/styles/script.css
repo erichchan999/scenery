@@ -104,17 +104,17 @@
 .script-text .ln[data-contd]::after { content: " (CONT'D)"; color: var(--page-quiet); }
 /* Where a line goes over to the next page: an empty block as tall as the space to there. */
 .script-text .page-turn { display: block; height: 0; }
-/* An empty line says what it is, clear of the caret: the one being typed in, or a new script's first. */
-.script-text:focus .ln.empty.current::before,
-.script-text .ln.empty:only-child::before {
+/* An empty line says what it is, to the letter where it'd be if that were typed there (so its place on the line
+   and its capitals are the line's own): the one being typed in, or a new script's first; in a comment's or a
+   note's script too. Not with an input method composing there: that's on the page before it's in the script. */
+:is(.script-text, .snippet-text):not(.composing) .ln.empty:only-child::before,
+:is(.script-text, .snippet-text):focus:not(.composing) .ln.empty.current::before {
   content: attr(data-name);
   position: absolute;
-  left: 0.4ch;
+  inset: 0 0 auto;
   color: var(--page-quiet);
-  text-transform: none;
   pointer-events: none;
 }
-.script-text .ln.empty[data-type="transition"]:not([data-at-left])::before { left: auto; right: 0.4ch; }
 
 /* What pops up at the line being written, to choose from: made as the app's menus are, but for its
    place, which is over everything. (Each line's height, and what's round them: also in ScriptTab.tsx.) */

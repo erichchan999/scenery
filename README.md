@@ -3,11 +3,12 @@
 Write a screenplay, and lay out its scenes on index cards. A project has two
 tabs: **Script**, a screenplay editor that keeps to the standard format as you
 type (prints it, title page and all, exports it to Final Draft, Fountain
-and Word, and imports scripts from them or from text as new drafts), and
-**Cards**, a freeform **scratch area** for loose ideas above a **timeline**
-that is the story. The two are separate; use either or both. It's one page
-that runs in the browser. Every project is kept in the browser's own storage,
-and in Chrome or Edge it can also be saved to a `.scenery` file on your disk.
+and Word, or as a project of its own, and imports scripts from them or from
+text as new drafts), and **Cards**, a freeform **scratch area** for loose
+ideas above a **timeline** that is the story. The two are separate; use
+either or both. It's one page that runs in the browser. Every project is
+kept in the browser's own storage, and in Chrome or Edge it can also be
+saved to a `.scenery` file on your disk.
 
 Live at <https://scenery-42v.pages.dev>. How it behaves, and what it
 deliberately leaves out: [SCOPE.md](SCOPE.md).
@@ -75,7 +76,7 @@ much of what they'd get wrong, not all of it.
 | `src/anchors.ts` | Where comments and notes are as the script changes: they move with the text round them |
 | `src/blocks.ts`, `src/pictures.ts` | What notes, comments and replies say (text, script, a picture, a song on Spotify), and pictures shrunk to keep in the project |
 | `src/compare.ts`, `src/textDiff.ts` | Two drafts compared scene by scene |
-| `src/exportScript.ts`, `src/docx.ts`, `src/exportScriptFile.ts` | The script as Final Draft, Fountain and Word files, and choosing which and saving it |
+| `src/exportScript.ts`, `src/docx.ts`, `src/exportDraft.ts`, `src/exportScriptFile.ts` | The script as Final Draft, Fountain and Word files, or a draft as a project of its own, and choosing which and saving it |
 | `src/importScript.ts`, `src/importDocx.ts`, `src/importScriptFile.ts` | Final Draft, Fountain, Word and laid-out text read in as a new draft, and picking or dropping the file (a script or a project) |
 | `src/importDraft.ts`, `src/importDraftFile.ts` | Another project file's drafts brought in as new drafts, and which of them to import |
 | `src/titlePage.ts` | The title page laid out: what goes in the middle and at the bottom corners |

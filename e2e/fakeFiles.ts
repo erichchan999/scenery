@@ -9,6 +9,8 @@
 //   cancel        the next dialog is cancelled
 //   slowDialog    milliseconds a dialog is up before it's answered (this and
 //                 the next two: or till it's set to less)
+//   slowPick      milliseconds the next Save dialog, closed, takes to hand over
+//                 the file chosen: empty by then, with the page in front again
 //   permission    what Chrome would say about edit permission; starts at
 //                 "prompt", as after reopening the page
 //   grant         whether asking for permission gets a yes
@@ -24,7 +26,8 @@
 // and go out as downloads. The same calls work there all the same, by that
 // way: `writeFile` keeps a file for the chooser that `open` answers, and
 // `readFile` gives what was downloaded, or the project open as the browser
-// has it kept. The rest of the controls are Chrome's only.
+// has it kept (`readExported`, a project downloaded). The rest of the
+// controls are Chrome's only.
 
 import { test as base, expect, type ConsoleMessage, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -39,6 +42,7 @@ export interface FileControls {
   open?: string;
   cancel?: boolean;
   slowDialog?: number;
+  slowPick?: number;
   permission: PermissionState;
   grant: boolean;
   failWrite?: string;
@@ -59,7 +63,7 @@ export function install() {
     ctl().cancel = false;
     return new DOMException("The user aborted a request.", "AbortError");
   };
-  const wait = async (slow: "slowDialog" | "slowWrite" | "slowRead") => {
+  const wait = async (slow: "slowDialog" | "slowPick" | "slowWrite" | "slowRead") => {
     const from = Date.now();
     while (Date.now() - from < (ctl()[slow] ?? 0)) await new Promise((r) => setTimeout(r, 10));
   };
@@ -83,9 +87,12 @@ export function install() {
       const name = ctl().save ?? opts?.suggestedName ?? "Untitled.scenery";
       ctl().save = undefined;
       const h = await (await root()).getFileHandle(name, { create: true });
-      // Like the real dialog: the chosen file starts out empty.
+      // Like the real dialog: the chosen file starts out empty, and the page has the focus back before the app has the file.
       const w = await createWritable.call(h);
       await w.close();
+      window.dispatchEvent(new Event("focus"));
+      await wait("slowPick");
+      ctl().slowPick = undefined;
       return h;
     });
   w.showOpenFilePicker = () =>
@@ -288,6 +295,15 @@ export async function readFile(page: Page, name: string): Promise<string> {
 }
 
 export const readBoard = async (page: Page, name: string) => JSON.parse(await readFile(page, name));
+
+/** What a project file the app exported says: where it can't write files, one it downloaded. */
+export async function readExported(page: Page, name: string): Promise<string> {
+  const disk = elsewhere.get(page);
+  if (!disk) return readFile(page, name);
+  const file = disk.files.get(name);
+  if (!file) throw new Error(`There's no ${name}.`);
+  return file.toString();
+}
 
 export const SAMPLE_FILE = "The Last Fare.scenery";
 

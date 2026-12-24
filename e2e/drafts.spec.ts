@@ -1273,7 +1273,7 @@ test.describe("drafts", () => {
     await expect(card(page)).toHaveCount(2);
 
     await page.locator(".draft-name").click();
-    await expect(page.getByRole("menuitemradio")).toHaveText([/Draft 1/, /Draft 2/]);
+    await expect(page.getByRole("menuitemradio")).toHaveText(["Draft 1", "Draft 2"]); // their names, and that's all
     await expect(page.getByRole("menuitemradio", { name: /Draft 1/ })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("menuitemradio", { name: /Draft 2/ }).click();
     await expect(line(page, 5)).toHaveText("Ruth smiles at nothing. She plays it again. Twice.");

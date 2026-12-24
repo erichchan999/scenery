@@ -1,19 +1,21 @@
 // The drafts menu → Export…: which kind of file (ExportDialog), then the
-// draft's script and its title page as a Final Draft, Fountain or Word
-// file, saved where you choose (Chrome, Edge) or downloaded (elsewhere).
-// See exportScript.ts and docx.ts for what's in each.
+// draft you're on as one, saved where you choose (Chrome, Edge) or
+// downloaded (elsewhere). For other programs, that's its script and title
+// page (exportScript.ts, docx.ts); for this one, all of it (exportDraft.ts).
 
 import { board, currentDraft } from "./store";
-import { errorName, errorText, notice, savesToDisk } from "./files";
-import { download } from "./browserBoards";
-import { fileNameFromTitle } from "./fileFormat";
-import { isEmptyScript, type Script } from "./script";
+import { exportFile, notice } from "./files";
+import { FILE_EXTENSION, FILE_TYPE, fileNameFromTitle } from "./fileFormat";
+import type { Board, Draft } from "./model";
+import { isEmptyScript } from "./script";
 import { toFdx, toFountain, type Front } from "./exportScript";
 import { toDocx } from "./docx";
+import { draftFile, draftFileTitle } from "./exportDraft";
 import { exportOpen } from "./dialogs";
 import { recall, remember } from "./prefs";
+import { APP_NAME } from "./appName";
 
-export type ExportFormat = "fdx" | "fountain" | "docx";
+export type ExportFormat = "fdx" | "fountain" | "docx" | "scenery";
 
 interface Format {
   /** As the Export dialog names it. */
@@ -24,8 +26,13 @@ interface Format {
   /** As the Save dialog names it. */
   description: string;
   type: string;
-  make: (lines: Script, front?: Front) => string | Uint8Array;
+  /** What the file's called: the project's title, if it doesn't say. */
+  title?: (b: Board, d: Draft) => string;
+  make: (b: Board, d: Draft) => string | Uint8Array;
 }
+
+/** The title page always goes with the script, even with only the title on it (hidden on the Script tab or not). */
+const front = (b: Board, d: Draft): Front => ({ title: b.title, page: d.titlePage, always: true });
 
 export const FORMATS: Record<ExportFormat, Format> = {
   fdx: {
@@ -34,7 +41,7 @@ export const FORMATS: Record<ExportFormat, Format> = {
     extension: ".fdx",
     description: "Final Draft script",
     type: "application/xml",
-    make: toFdx,
+    make: (b, d) => toFdx(d.script, front(b, d)),
   },
   fountain: {
     name: "Fountain",
@@ -42,7 +49,7 @@ export const FORMATS: Record<ExportFormat, Format> = {
     extension: ".fountain",
     description: "Fountain script",
     type: "text/plain",
-    make: toFountain,
+    make: (b, d) => toFountain(d.script, front(b, d)),
   },
   docx: {
     name: "Word",
@@ -50,7 +57,16 @@ export const FORMATS: Record<ExportFormat, Format> = {
     extension: ".docx",
     description: "Word document",
     type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    make: toDocx,
+    make: (b, d) => toDocx(d.script, front(b, d)),
+  },
+  scenery: {
+    name: APP_NAME,
+    use: "A new project with only this draft in it, notes and comments too",
+    extension: FILE_EXTENSION,
+    description: `${APP_NAME} project`,
+    type: FILE_TYPE,
+    title: draftFileTitle,
+    make: draftFile,
   },
 };
 
@@ -64,50 +80,17 @@ export function lastExportFormat(): ExportFormat {
   return EXPORT_FORMATS.includes(f as ExportFormat) ? (f as ExportFormat) : "fdx";
 }
 
-const nothingToExport = () => isEmptyScript(currentDraft(board.value).script);
-
 /** The drafts menu → Export…: ask which kind of file; or say why there's nothing to export. */
 export function openExport() {
-  if (nothingToExport()) {
-    notice.value = "There's nothing to export yet: the script is empty.";
-    return;
-  }
-  exportOpen.value = true;
+  if (isEmptyScript(currentDraft(board.value).script)) notice.value = "There's nothing to export yet: the script is empty.";
+  else exportOpen.value = true;
 }
 
-/** Export the draft being worked on, asking where to (or downloading it); or say why there's nothing to export. */
-export async function exportScript(format: ExportFormat) {
-  const b = board.value;
-  const draft = currentDraft(b);
-  const lines = draft.script;
-  if (nothingToExport()) {
-    notice.value = "There's nothing to export yet: the script is empty.";
-    return;
-  }
+/** Export the draft you're on as this kind of file, asking where to (or downloading it). */
+export async function exportAs(format: ExportFormat) {
   remember(LAST_FORMAT, format);
-  const f = FORMATS[format];
-  // The title page always goes with it, even with only the title on it (hidden on the Script tab or not).
-  const data = f.make(lines, { title: b.title, page: draft.titlePage, always: true });
-  const name = fileNameFromTitle(b.title, f.extension);
-  if (!savesToDisk) return download(name, data);
-
-  let h: FileSystemFileHandle;
-  try {
-    h = await window.showSaveFilePicker({
-      suggestedName: name,
-      types: [{ description: f.description, accept: { [f.type]: [f.extension] } }],
-      startIn: "documents",
-      id: "scenery-export",
-    });
-  } catch (e) {
-    if (errorName(e) !== "AbortError") notice.value = `The browser couldn't show the file dialog. ${errorText(e)}`;
-    return;
-  }
-  try {
-    const w = await h.createWritable();
-    await w.write(typeof data === "string" ? data : new Blob([data as BlobPart]));
-    await w.close();
-  } catch (e) {
-    notice.value = `Couldn't export to ${h.name}. ${errorText(e)}`;
-  }
+  const b = board.value;
+  const d = currentDraft(b);
+  const { title, extension, description, type, make } = FORMATS[format];
+  await exportFile(fileNameFromTitle(title?.(b, d) ?? b.title, extension), make(b, d), { description, accept: { [type]: [extension] } });
 }

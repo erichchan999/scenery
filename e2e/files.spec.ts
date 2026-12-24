@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, controls, getControls, openSampleBoard, readBoard, writeFile } from "./fakeFiles";
+import { SAMPLE_FILE, test, expect, controls, getControls, openSampleBoard, readBoard, writeFile } from "./fakeFiles";
 import { APP, addSceneAtEnd as addScene, answer } from "./fixtures";
 import { serialize } from "../src/fileFormat";
 import { sampleBoard } from "../src/sample";
@@ -510,6 +510,16 @@ test("Save As, then again: each copy keeps its own version", async ({ served: pa
   await saved(page, "Fare draft2.scenery");
   expect((await readBoard(page, "Fare draft2.scenery")).timeline).toHaveLength(16);
   expect((await readBoard(page, "Fare.scenery")).timeline).toHaveLength(15);
+});
+
+test("Save As over the project's own file saves it there, though the Save dialog has emptied the file by the time the page is in front again", async ({ served: page }) => {
+  await openSampleBoard(page);
+  await controls(page, { save: SAMPLE_FILE, slowPick: 300 });
+  await page.keyboard.press("Control+Shift+s");
+  await expect.poll(async () => (await getControls(page)).slowPick).toBeUndefined();
+  await expect(page.locator(".timeline .card")).toHaveCount(12);
+  await saved(page, SAMPLE_FILE);
+  expect((await readBoard(page, SAMPLE_FILE)).timeline).toHaveLength(15);
 });
 
 test("renaming the board is saved", async ({ served: page }) => {

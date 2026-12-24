@@ -28,7 +28,7 @@ import {
 } from "./model";
 import { DEFAULT_SIDE_SPLIT, DEFAULT_SPLIT, clampScriptZoom, clampSideSplit, clampSplit, clampZoom } from "./geometry";
 import { clampPos, comparePos, readScript, type Pos, type Script, type ScriptLine } from "./script";
-import { FIRST_DRAFT, draftNumberName, firstDraft } from "./drafts";
+import { FIRST_DRAFT, draftNumberName, firstDraft, writersOf } from "./drafts";
 import { wholeElement } from "./anchors";
 import { readBody } from "./blocks";
 import { isNumber, isObject, list, newlines, str } from "./read";
@@ -43,6 +43,8 @@ const FORMAT = "scenery";
  */
 const VERSION = 5;
 export const FILE_EXTENSION = ".scenery";
+/** What a project file is, for the browser's file dialogs. */
+export const FILE_TYPE = "application/x-scenery+json";
 
 /** View state saved alongside the project. */
 export interface SavedView {
@@ -344,7 +346,7 @@ function readDrafts(data: unknown): Draft[] {
 
 /** Everyone who wrote a comment or reply in `drafts`, by id; each a name (everyone is "Guest" for now). */
 function readPeople(data: unknown, drafts: readonly Draft[]): Record<string, Person> {
-  const wrote = new Set(drafts.flatMap((d) => d.comments.flatMap((c) => [c.by, ...c.replies.map((r) => r.by)])));
+  const wrote = writersOf(drafts);
   const people: Record<string, Person> = {};
   for (const [raw, p] of Object.entries(isObject(data) ? data : {})) {
     const id = safeId(raw);

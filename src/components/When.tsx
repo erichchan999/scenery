@@ -1,4 +1,4 @@
-// When something was done (a comment written, a draft made), shown short.
+// When something was done (a comment written, a project changed), shown short.
 
 /** "3:04 PM" today, "Dec 20" this year, "Dec 20, 2025" before; "" if `at` (a time as files keep it, or in milliseconds) isn't one. */
 export function shortWhen(at: string | number, now = new Date()): string {

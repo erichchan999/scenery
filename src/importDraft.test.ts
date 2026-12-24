@@ -70,6 +70,18 @@ describe("importing a project's drafts", () => {
     expect(applyImport(ours, theirs, ["d_len", "d_b"], opts()).drafts.map((d) => d.name)).toEqual(["Draft 1", "Len's pass", "Draft 1 (Len) 2"]);
   });
 
+  it("names one that was exported by itself, and has its name in its file's already, as its file is", () => {
+    const ours = project(draft({ id: "d_2", name: "Draft 2" }));
+    const as = (from: string, title = "Heist") => planImport(ours, { ...project(draft({ id: "d_2", name: "Draft 2" })), title }, from)[0].as;
+    expect(as("Heist - Draft 2")).toBe("Heist - Draft 2");
+    expect(as("Heist - Draft 2 LEN")).toBe("Heist - Draft 2 LEN");
+    expect(as("Back from Len")).toBe("Draft 2 (Back from Len)");
+    // As a file's name has the title: without what one can't have.
+    expect(as("Who - Draft 2 (1)", "Who?")).toBe("Who - Draft 2 (1)");
+    // Not if there's no need: no draft here has its name.
+    expect(planImport(project(draft()), project(draft({ id: "d_2", name: "Draft 2" })), "Heist - Draft 2")[0].as).toBe("Draft 2");
+  });
+
   it("asked for none, changes nothing", () => {
     const ours = project(draft());
     expect(applyImport(ours, project(draft()), [], opts())).toBe(ours);
