@@ -360,6 +360,7 @@ export class ScriptEditor {
    */
   layOutPages(breaks: readonly PageBreak[], origin: HTMLElement): number[] | null {
     if (this.composing) return null;
+    const sel = this.selection();
     // First, laid out as if there were no pages: the margins the stylesheet gives, the blocks empty.
     for (const el of this.pushed) el.style.marginTop = "";
     this.pushed.clear();
@@ -396,17 +397,9 @@ export class ScriptEditor {
       return { el, end: (el.getBoundingClientRect().top - top) / em - margin, margin };
     });
 
-    // A caret where a line now goes over to the next page is on that page: after the break.
-    const s = window.getSelection();
-    const at = s?.focusNode;
-    const atLine = at?.parentElement?.closest(".ln");
-    const turn = s?.isCollapsed && at instanceof Text && atLine && s.focusOffset === at.data.length ? turnAfter(at, atLine) : null;
-    if (turn && atLine) {
-      const walker = document.createTreeWalker(atLine, NodeFilter.SHOW_TEXT);
-      walker.currentNode = turn;
-      const next = walker.nextNode();
-      if (next) s!.collapse(next, 0);
-    }
+    // What's selected stays selected: Safari loses its place in text that's cut in two or put back
+    // together. (And a caret where a line now goes over to the next page is on that page: see pointOf.)
+    if (sel) this.setSelection(sel);
 
     // Then each break pushed down to its page, everything after it going down with it.
     let shift = 0;
@@ -532,14 +525,20 @@ export class ScriptEditor {
     return !!s && inLine(s.anchorNode) && inLine(s.focusNode);
   }
 
+  /** Have the page's selection from one place in the script to another, if it isn't already. */
+  private setSelection({ anchor, focus }: Sel) {
+    const s = window.getSelection();
+    const [an, ao] = this.pointOf(anchor);
+    const [fn, fo] = this.pointOf(focus);
+    if (s && (s.anchorNode !== an || s.anchorOffset !== ao || s.focusNode !== fn || s.focusOffset !== fo)) s.setBaseAndExtent(an, ao, fn, fo);
+  }
+
   /** Select in the script (and give it the keyboard). */
   select(sel: Sel, scroll = true) {
     if (this.lines.length === 0) return;
     const s = clampSel(this.lines, sel);
     if (document.activeElement !== this.root) this.root.focus({ preventScroll: true });
-    const [an, ao] = this.pointOf(s.anchor);
-    const [fn, fo] = this.pointOf(s.focus);
-    window.getSelection()?.setBaseAndExtent(an, ao, fn, fo);
+    this.setSelection(s);
     this.markCurrent(s.focus.line);
     if (scroll) this.reveal(s.focus.line);
     this.noteCaret();

@@ -139,6 +139,18 @@ describe("Fountain", () => {
     expect(r.lines).toEqual([L("action", "He walks in."), L("action", "She waits."), L("action", "Night falls."), L("action", "Dawn.")]);
   });
 
+  it("takes notes and a boneyard begun and never ended for text, at once however many there are", () => {
+    const text = "[[ /* ".repeat(50_000);
+    expect(parseFountain(`INT. A - DAY\n\n${text}`).lines[1].text).toBe(text.trim());
+    const notes = "[[ ".repeat(100_000);
+    expect(parseFountain(`${notes}\n\n]]`).lines.map((l) => l.text)).toEqual([notes.trim(), "]]"]);
+  });
+
+  it("doesn't lose what's between a note that's never ended and the next one: a note has no empty line in it, only ones of two spaces", () => {
+    const r = parseFountain("She waits. [[Too slow?\n\nINT. BANK - NIGHT\n\nHe runs. [[Or\n  \nwalks?]]\n");
+    expect(r.lines).toEqual([L("action", "She waits. [[Too slow?"), L("scene", "INT. BANK - NIGHT"), L("action", "He runs.")]);
+  });
+
   it("gets back what it exports with Fountain's own marks in it, or that Fountain would take for something else", () => {
     const lines = [
       L("character", "AUTHOR: BOB"),
@@ -260,6 +272,17 @@ describe("Final Draft", () => {
   it("keeps a heading's own numbers (its scene number is kept apart)", () => {
     const r = parseFdx(toFdx([L("scene", "INT. APARTMENT 4B - DAY"), L("scene", "EXT. HIGHWAY 101")]));
     expect(r.lines).toEqual([L("scene", "INT. APARTMENT 4B - DAY"), L("scene", "EXT. HIGHWAY 101")]);
+  });
+
+  it("takes elements it doesn't know for action, and leaves entities it doesn't as they are, whatever they're called", () => {
+    const text = (type: string, t: string) => `<Paragraph Type="${type}"><Text>${t}</Text></Paragraph>`;
+    const r = parseFdx(`<FinalDraft><Content>${text("End of Act", "Rain.")}${text("constructor", "More rain.")}${text("__proto__", "&hearts; &constructor;")}</Content></FinalDraft>`);
+    expect(r.lines).toEqual([L("action", "Rain."), L("action", "More rain."), L("action", "&hearts; &constructor;")]);
+  });
+
+  it("gives up at once on a file of things begun and never ended", () => {
+    for (const begun of ["<!--", "<![CDATA[", "<?x", "<a b='", "<a>", "<a></b>"])
+      expect(() => parseFdx("<FinalDraft><Content>" + begun.repeat(50_000))).toThrow("There's no script in it");
   });
 
   it("says so when it isn't one", () => {

@@ -195,18 +195,22 @@ function typedAt(b: Block, offset: number): number {
 }
 
 /**
- * The places a part can break at the end of a sentence: what stays (wrapped)
- * and where the rest starts, the latest first. Only where the rest has
- * something in it.
+ * The places a part can break at the end of a sentence with what stays in
+ * `space` rows: what does (wrapped), and where the rest starts, the latest
+ * first. Only where the rest has something in it.
  */
-function sentenceBreaks(part: Part): { here: WrappedRow[]; next: number }[] {
-  const text = part.block.text.slice(part.offset);
+function sentenceBreaks(part: Part, space: number): { here: WrappedRow[]; next: number }[] {
+  // A paragraph can go on for pages: no further than a sentence could end that fits.
+  const beyond = part.rows[space + 2];
+  const text = part.block.text.slice(part.offset, beyond && part.offset + beyond.at);
   const width = ELEMENT[part.block.place].width;
   const out: { here: WrappedRow[]; next: number }[] = [];
   // (Chinese and Japanese put no space after a full stop, which is one of their own.)
   for (const m of text.matchAll(/(?:[.?!…]+["'”’)\]]* +|[。？！]+["'”’」』）]* *)(?=\S)/g)) {
     const end = m.index + m[0].trimEnd().length;
-    out.push({ here: wrap(text.slice(0, end), width), next: part.offset + m.index + m[0].length });
+    const here = wrap(text.slice(0, end), width);
+    if (here.length > space) break;
+    out.push({ here, next: part.offset + m.index + m[0].length });
   }
   return out.reverse();
 }
@@ -264,7 +268,7 @@ export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: b
       if (gap(b, before) + part.rows.length <= room()) return putPart(part, before);
       const space = room() - gap(b, before);
       const min = fresh() ? 1 : 2;
-      const cut = canBreak ? sentenceBreaks(part).find((s) => s.here.length <= space && s.here.length >= min && restOf(part, s.next).rows.length >= min) : undefined;
+      const cut = canBreak ? sentenceBreaks(part, space).find((s) => s.here.length >= min && restOf(part, s.next).rows.length >= min) : undefined;
       if (cut) {
         putPart(part, before, cut.here);
         part = restOf(part, cut.next);
@@ -304,13 +308,15 @@ export function paginate(lines: Script, { emptyLines = false }: { emptyLines?: b
       for (let k = 0; k < parts.length && used < space; k++) {
         const p = parts[k];
         if (p.block.type === "dialogue") {
-          const options = sentenceBreaks(p).map((s) => ({ here: s.here, next: [restOf(p, s.next), ...parts.slice(k + 1)] }));
-          if (k + 1 < parts.length) options.unshift({ here: p.rows, next: parts.slice(k + 1) });
+          const after = parts.slice(k + 1);
+          const min = strict ? 2 : 1;
+          const options = sentenceBreaks(p, space - used).map((s) => ({ here: s.here, next: () => [restOf(p, s.next), ...after] }));
+          if (after.length && used + p.rows.length <= space) options.unshift({ here: p.rows, next: () => after });
           for (const o of options) {
-            if (used + o.here.length > space) continue;
-            const min = strict ? 2 : 1;
-            if (used + o.here.length < min || rowsOf(o.next) < min) continue;
-            if (!best || used + o.here.length > rowsOf(parts.slice(0, best.index)) + best.here.length) best = { index: k, here: o.here, next: o.next };
+            if (used + o.here.length < min) continue;
+            const next = o.next();
+            if (rowsOf(next) < min) continue;
+            if (!best || used + o.here.length > rowsOf(parts.slice(0, best.index)) + best.here.length) best = { index: k, here: o.here, next };
             break; // the options run latest first: the first that fits is the most that fits
           }
         }

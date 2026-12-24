@@ -40,15 +40,17 @@ export function push(lines: ScriptLine[], type: ElementType, text: string, join 
 function tidyMarked({ text, style }: MarkedText): MarkedText {
   let t = "";
   let s = "";
+  /** After a space, or at the start: another space isn't wanted. */
+  let spaced = true;
   for (let i = 0; i < text.length; i++) {
     if (!seen(text[i])) continue;
-    if (/[\s\u00a0]/.test(text[i])) {
-      if (t === "" || t.endsWith(" ")) continue;
-      t += " ";
-    } else t += text[i];
+    const space = /[\s\u00a0]/.test(text[i]);
+    if (space && spaced) continue;
+    t += space ? " " : text[i];
     s += style[i] ?? "0";
+    spaced = space;
   }
-  return t.endsWith(" ") ? { text: t.slice(0, -1), style: s.slice(0, -1) } : { text: t, style: s };
+  return spaced ? { text: t.slice(0, -1), style: s.slice(0, -1) } : { text: t, style: s };
 }
 
 /** A name that ends in a full stop: "JOHN JR.", "MR. T.". */
@@ -153,13 +155,46 @@ function fountainTitlePage(rows: string[]): { title: string; page: TitlePage; ne
   return { title, page, next: i };
 }
 
-/** The text without its notes, [[like this]], and what's in the boneyard: a character no text has holds the place of each. */
-const withoutAsides = (text: string) =>
-  text
-    .replace(/\[\[[\s\S]*?\]\]|\/\*[\s\S]*?\*\//g, "\ufdd3")
-    // Where they have a line to themselves, that goes too: what's said on either side of it is still one speech.
-    .replace(/^[ \t]*\ufdd3[ \t\ufdd3]*\n/gm, "")
-    .replace(/\ufdd3/g, "");
+/**
+ * The text without its notes, [[like this]], and what's in the boneyard. One
+ * begun and never ended is text. So is a note with an empty line in it (it
+ * can only go on over a line of two spaces): a [[ left open would otherwise
+ * take the script with it, up to the end of the next note.
+ */
+function withoutAsides(text: string): string {
+  /** Where the next of these is, looked for again only once it's passed: any number of notes could be begun before it. */
+  const next = (what: RegExp) => {
+    let at = -1;
+    return (from: number) => {
+      if (at < from) {
+        what.lastIndex = from;
+        at = what.exec(text)?.index ?? Infinity;
+      }
+      return at;
+    };
+  };
+  const noteEnd = next(/\]\]/g);
+  const boneyardEnd = next(/\*\//g);
+  const emptyLine = next(/\n[ \t]?(?=\n)/g);
+  let out = "";
+  let from = 0;
+  const begins = /\[\[|\/\*/g;
+  for (let m; (m = begins.exec(text)); ) {
+    const inside = begins.lastIndex;
+    const note = m[0] === "[[";
+    const end = note ? noteEnd(inside) : boneyardEnd(inside);
+    if (end === Infinity || (note && emptyLine(inside) < end)) continue;
+    // A character no text has holds its place.
+    out += `${text.slice(from, m.index)}\ufdd3`;
+    from = begins.lastIndex = end + 2;
+  }
+  return (
+    (out + text.slice(from))
+      // Where they have a line to themselves, that goes too: what's said on either side of it is still one speech.
+      .replace(/^[ \t]*\ufdd3[ \t\ufdd3]*\n/gm, "")
+      .replace(/\ufdd3/g, "")
+  );
+}
 
 /** Page breaks, sections and synopses. */
 const LEFT_OUT = /^(?:={3,}$|#|=(?!=))/;
@@ -261,7 +296,7 @@ export interface XNode {
   children: (XNode | string)[];
 }
 
-const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'", nbsp: "\u00a0" };
+const ENTITIES = new Map(Object.entries({ lt: "<", gt: ">", amp: "&", quot: '"', apos: "'", nbsp: "\u00a0" }));
 
 const decode = (t: string) =>
   t.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
@@ -269,14 +304,21 @@ const decode = (t: string) =>
       const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : m;
     }
-    return ENTITIES[e.toLowerCase()] ?? m;
+    return ENTITIES.get(e.toLowerCase()) ?? m;
   });
 
-/** Just enough of an XML reader for a Final Draft file (or a Word document's parts): elements, their attributes and text. */
+/** How deep elements go. No script's go nearly this far, and what's read goes down a call for each. */
+const DEEPEST = 500;
+
+/**
+ * Just enough of an XML reader for a Final Draft file (or a Word document's
+ * parts): elements, their attributes and text. A comment, or the like,
+ * that's never ended goes on to the end.
+ */
 export function parseXml(text: string): XNode {
   const root: XNode = { name: "", attrs: {}, children: [] };
   const stack = [root];
-  const token = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<[?!][\s\S]*?>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)|</g;
+  const token = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[([\s\S]*?)(?:\]\]>|$)|<[?!][\s\S]*?(?:>|$)|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)|</g;
   for (const m of text.matchAll(token)) {
     const top = stack[stack.length - 1];
     if (m[1] !== undefined) top.children.push(m[1]);
@@ -284,7 +326,8 @@ export function parseXml(text: string): XNode {
     else if (m[3]) {
       if (m[2]) {
         // Closes the nearest open element of that name, and any left open inside it.
-        const at = stack.map((n) => n.name).lastIndexOf(m[3]);
+        let at = stack.length - 1;
+        while (at > 0 && stack[at].name !== m[3]) at--;
         if (at > 0) stack.length = at;
         continue;
       }
@@ -292,7 +335,7 @@ export function parseXml(text: string): XNode {
       for (const a of (m[4] ?? "").matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = decode(a[2] ?? a[3] ?? "");
       const node: XNode = { name: m[3], attrs, children: [] };
       top.children.push(node);
-      if (!m[5]) stack.push(node);
+      if (!m[5] && stack.length < DEEPEST) stack.push(node);
     }
   }
   return root;
@@ -336,17 +379,16 @@ function markedTextOf(p: XNode): MarkedText {
   return { text, style };
 }
 
-const FDX_TYPES: Record<string, ElementType> = {
-  "scene heading": "scene",
-  action: "action",
-  general: "action",
-  character: "character",
-  parenthetical: "parenthetical",
-  dialogue: "dialogue",
-  lyrics: "dialogue",
-  transition: "transition",
-  shot: "shot",
-};
+/** What Final Draft's paragraphs come in as; those of any other type (General, New Act...), as action. */
+const FDX_TYPES = new Map<string, ElementType>([
+  ["scene heading", "scene"],
+  ["character", "character"],
+  ["parenthetical", "parenthetical"],
+  ["dialogue", "dialogue"],
+  ["lyrics", "dialogue"],
+  ["transition", "transition"],
+  ["shot", "shot"],
+]);
 
 /** The paragraphs of a <Content>, in order, those of dual dialogue one speech after the other. */
 function paragraphs(content: XNode): XNode[] {
@@ -433,7 +475,7 @@ export function parseFdx(text: string): Imported {
   if (!fd || !content) throw new ImportError("It isn't a Final Draft script.");
   const lines: ScriptLine[] = [];
   for (const p of paragraphs(content)) {
-    const type = FDX_TYPES[(p.attrs.Type ?? "").toLowerCase()] ?? "action";
+    const type = FDX_TYPES.get((p.attrs.Type ?? "").toLowerCase()) ?? "action";
     const t = markedTextOf(p);
     push(lines, type, t.text, false, t.style);
   }

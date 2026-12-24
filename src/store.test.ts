@@ -583,6 +583,15 @@ describe("comments", () => {
     expect(comments()).toEqual([expect.objectContaining({ id, from: at(1, 5), to: at(1, 7) })]);
   });
 
+  it("are still by who wrote them, back from before a version loaded with nothing of theirs in it", () => {
+    addComment({ from: at(1, 0), to: at(1, 4) }, textBody("Pours?"));
+    const b = board.value;
+    replaceBoard({ ...b, drafts: b.drafts.map((d) => ({ ...d, comments: [] })), people: {} });
+    undo();
+    expect(comments()).toHaveLength(1);
+    expect(board.value.people).toEqual({ [me()]: { name: "Guest" } });
+  });
+
   it("stay on their words as a line is made a parenthetical and back", () => {
     editScript([line("MAYA", "character"), line("beat then smiles", "dialogue")], caretAt(0, 0), caretAt(1, 16));
     addComment({ from: at(1, 5), to: at(1, 9) }, textBody("Why?"));

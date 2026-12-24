@@ -108,6 +108,14 @@ describe("unzip", () => {
   });
 });
 
+describe("unzip, of a file made to unpack to more than there's memory for", () => {
+  it("stops at the most a document can be, in all", async () => {
+    const z = await deflatedZip(["a.xml", "b.xml"].map((name) => ({ name, data: new Uint8Array(60_000) })));
+    expect((await unzip(z, () => true, 120_000)).size).toBe(2);
+    await expect(unzip(z, () => true, 119_999)).rejects.toThrow("It's too big to be a script.");
+  });
+});
+
 describe("Word", () => {
   it("gets back the script it exports, title page and all", async () => {
     const page = { ...emptyTitlePage(), credit: "Screenplay by", authors: "Ruth Okafor\nLen Hale", source: "Based on a true story", draft: "First draft\n3 March 2026", contact: "ruth@example.com\n555 0100" };

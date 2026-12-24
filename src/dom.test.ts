@@ -1,9 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { elementKey } from "./dom";
+import { elementKey, shortcutKey } from "./dom";
 
 /** A key press on the digit row: `n` the digit's key, `typed` what it types (the digit, unless said). */
 const press = (n: number, mods: Partial<KeyboardEvent> = {}, typed = String(n)) =>
   ({ code: `Digit${n}`, key: typed, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods }) as KeyboardEvent;
+
+describe("a shortcut's key", () => {
+  it("is what it types, or where it is if that isn't a letter or a digit", () => {
+    expect(shortcutKey({ key: "S", code: "KeyS", ctrlKey: true } as KeyboardEvent)).toBe("s");
+    expect(shortcutKey({ key: "ы", code: "KeyS", ctrlKey: true } as KeyboardEvent)).toBe("s");
+    expect(shortcutKey({ key: "ś", code: "KeyS", ctrlKey: true, altKey: true } as KeyboardEvent)).toBe("ś");
+  });
+
+  it("is none, for the key press Chrome makes up when something it offers to fill in is chosen, which has no key", () => {
+    expect(shortcutKey(new Event("keydown") as KeyboardEvent)).toBe("");
+  });
+});
 
 describe("Ctrl+1 … Ctrl+7: the script's elements", () => {
   afterEach(() => vi.unstubAllGlobals());

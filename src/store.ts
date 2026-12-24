@@ -286,6 +286,8 @@ function apply(current: Board, from: Board, to: Board): Board {
   if (drafts !== next.drafts) next = { ...next, drafts: drafts.length ? drafts : next.drafts };
   const deleted = applyIds(next.deleted, from.deleted, to.deleted);
   if (deleted !== next.deleted) next = { ...next, deleted };
+  // Whoever wrote what's back is known again: a version loaded since may have had nothing of theirs.
+  if (Object.keys(to.people).some((id) => !(id in next.people))) next = { ...next, people: { ...to.people, ...next.people } };
   return next;
 }
 

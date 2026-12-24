@@ -114,6 +114,7 @@ function onKeyDown(e: KeyboardEvent) {
 
   if (isTextField(e.target)) return; // text fields (and the script) have their own undo, Delete, Enter
   if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return; // pressing a focused button
+  if (e.key === "Backspace") e.preventDefault(); // some browsers go back a page, out of the project
 
   // The history of the tab being worked in: the cards', or the draft's.
   const history = historyKey(e);

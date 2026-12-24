@@ -255,6 +255,13 @@ test.describe("selection actions", () => {
     await expect(page.locator(".app")).toHaveAttribute("data-can-redo", "true");
   });
 
+  test("Backspace with nothing selected does nothing, where some browsers would go back a page", async ({ app: page }) => {
+    await page.evaluate(() => window.addEventListener("keydown", (e) => (document.body.dataset.stopped = String(e.defaultPrevented))));
+    await page.keyboard.press("Backspace");
+    await expect(page.locator("body")).toHaveAttribute("data-stopped", "true");
+    await expect(page.locator(".timeline .card")).toHaveCount(12);
+  });
+
   test("shortcuts work on a non-Latin keyboard layout too, by the key's place; AltGr still types", async ({ app: page }) => {
     /** Press a key as a layout reports it; true if the app took it (prevented the browser's own). */
     const press = (key: string, code: string, altKey = false) =>

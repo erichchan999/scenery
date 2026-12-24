@@ -748,6 +748,53 @@ test.describe("pages", () => {
     await expect(page.locator(".script-toolbar .script-pages")).toHaveText(/^Page 2 of/);
   });
 
+  test("typed in, a paragraph that goes over to the next page keeps the caret in place as where it goes over moves", async ({ app: page }) => {
+    const paragraph = Array.from({ length: 14 }, (_, i) => `She turns the key ${i + 1} times, and nothing happens at all.`).join(" ");
+    const script = [...Array.from({ length: 22 }, (_, i) => L("action", `Line ${i + 1}.`)), L("action", paragraph)];
+    await writeFile(page, "Paragraph.scenery", serialize({ ...sampleBoard(), drafts: [firstDraft(script)] }, { ...DEFAULT_VIEW, tab: "script" }));
+    await controls(page, { open: "Paragraph.scenery" });
+    await page.keyboard.press("Control+o");
+    await expectOpened(page, "Paragraph.scenery");
+    const turn = page.locator(".page-turn");
+    await expect(turn).toHaveCount(1);
+    /** How much of the paragraph is before the caret; and before where it goes over to page two. */
+    const before = () =>
+      page.evaluate(() => {
+        const { focusNode, focusOffset } = getSelection()!;
+        const r = document.createRange();
+        const turn = document.querySelector(".page-turn")!;
+        r.setStart(turn.closest(".ln")!, 0);
+        r.setEnd(focusNode!, focusOffset);
+        const caret = r.toString().length;
+        r.setEndBefore(turn);
+        return { caret, turn: r.toString().length };
+      });
+
+    // First on page one, just after the first sentence; then on page two, at the start of the last.
+    for (const start of [paragraph.indexOf(" She turns the key 2"), paragraph.lastIndexOf("She turns")]) {
+      await line(page, 22).evaluate((el, start) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let t = walker.nextNode() as Text; t; t = walker.nextNode() as Text) {
+          if (start <= t.data.length) return getSelection()!.collapse(t, start);
+          start -= t.data.length;
+        }
+      }, start);
+      const { caret, turn: was } = await before();
+      const turns = new Set([was]);
+      const typed = " He waits a while, and then he says it again.";
+      for (let i = 1; i <= typed.length; i++) {
+        await page.keyboard.type(typed[i - 1]);
+        const now = await before();
+        expect(now.caret, `the caret, after “${typed.slice(0, i)}”`).toBe(caret + i);
+        turns.add(now.turn);
+      }
+      if (start < was) expect(turns.size).toBeGreaterThan(2);
+      expect((await lines(page))[22][1]).toBe(paragraph.slice(0, caret) + typed + paragraph.slice(caret));
+      await page.keyboard.press("Control+z");
+      expect((await lines(page))[22][1]).toBe(paragraph);
+    }
+  });
+
   test("a click on the page beside the text or below it puts the caret in the text", async ({ app: page }) => {
     await openScript(page);
     await page.locator(".script-scroll").evaluate((s) => (s.scrollTop = s.scrollHeight));

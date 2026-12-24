@@ -37,8 +37,11 @@ import { emptyTitlePage, type TitlePage } from "./model";
 
 const NOT_WORD = "It isn't a Word document.";
 
+/** The most what's read of a document can be, unpacked (in bytes): a small zip can be made to unpack to more than there's memory for. */
+const MOST = 100 * 2 ** 20;
+
 /** A zip's files whose names `wanted` asks for, unpacked; by their names in lower case. */
-export async function unzip(bytes: Uint8Array, wanted: (name: string) => boolean): Promise<Map<string, Uint8Array>> {
+export async function unzip(bytes: Uint8Array, wanted: (name: string) => boolean, most = MOST): Promise<Map<string, Uint8Array>> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   // The end of its directory: the last thing in it, but for a comment of up to 64K.
   let end = -1;
@@ -64,18 +67,28 @@ export async function unzip(bytes: Uint8Array, wanted: (name: string) => boolean
     if (!wanted(name)) continue;
     if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) throw new ImportError(NOT_WORD);
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    const data = bytes.subarray(start, start + size);
-    if (method === 0) out.set(name, data);
-    else if (method === 8) out.set(name, await inflate(data));
-    else throw new ImportError("It's packed in a way Scenery can't unpack. Open it in Word and save it again.");
+    const packed = bytes.subarray(start, start + size);
+    if (method !== 0 && method !== 8) throw new ImportError("It's packed in a way Scenery can't unpack. Open it in Word and save it again.");
+    const data = method === 0 ? packed : await inflate(packed, most);
+    most -= data.length;
+    out.set(name, data);
   }
   return out;
 }
 
-/** Deflated data unpacked, by the browser. */
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** Deflated data unpacked, by the browser: `most` bytes of it, at most. */
+async function inflate(data: Uint8Array, most: number): Promise<Uint8Array> {
+  const unpacked = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const parts: BlobPart[] = [];
+  for (let r; !(r = await unpacked.read()).done; ) {
+    most -= r.value.length;
+    if (most < 0) {
+      void unpacked.cancel();
+      throw new ImportError("It's too big to be a script.");
+    }
+    parts.push(r.value);
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
 /** A zip, as a .docx is. */

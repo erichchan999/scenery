@@ -17,9 +17,11 @@ export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 22
  * The key of a Ctrl (or Cmd) shortcut, lowercase. On a non-Latin layout
  * Ctrl+S types "Ctrl+ы" (and on AZERTY Ctrl+0 is "Ctrl+à"): go by where the
  * key is instead. Not with Alt: on Windows AltGr is Ctrl+Alt, and AltGr+S is
- * how Polish types "ś".
+ * how Polish types "ś". ("" when Chrome fills in a text box with something it
+ * offered: that comes as a key press too, with no key.)
  */
 export function shortcutKey(e: KeyboardEvent): string {
+  if (!e.key) return "";
   const byPlace = (e.ctrlKey || e.metaKey) && !e.altKey && !/^[a-z0-9]$/i.test(e.key) && /^(Key[A-Z]|Digit\d)$/.test(e.code);
   return byPlace ? e.code.slice(-1).toLowerCase() : e.key.toLowerCase();
 }

@@ -235,6 +235,14 @@ describe("paginate", () => {
     expect(texts(pages[1])[0]).toBe("MAYA (CONT'D)");
   });
 
+  it("is no slower page for page over a paragraph that goes on for many", () => {
+    // (Five thousand sentences: looking at them all at every page took far longer than a test has.)
+    const width = 35;
+    const pages = paginate([L("character", "MAYA"), L("dialogue", sentences(5000, width)), L("action", sentences(5000, width))]);
+    expect(pages.length).toBeGreaterThan(100);
+    for (const p of pages) expect(p.rows.length).toBeLessThanOrEqual(PAGE.lines);
+  });
+
   it("finds the page a line is on", () => {
     const pages = paginate(actions(60));
     expect(pageAt(pages, 0)).toBe(0);
