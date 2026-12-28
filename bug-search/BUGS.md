@@ -20,9 +20,14 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 
 | ID | Title | Severity | Status | Nights seen | Last seen |
 |---|---|---|---|---|---|
-| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 1 | 2026-12-28 |
-| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 1 | 2026-12-28 |
-| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 1 | 2026-12-28 |
+| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 2 | 2026-12-29 |
+| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 1 | 2026-12-29 |
+| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 2 | 2026-12-29 |
+| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 1 | 2026-12-29 |
+| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 1 | 2026-12-29 |
+| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 1 | 2026-12-29 |
+| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 1 | 2026-12-29 |
+| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 2 | 2026-12-29 |
 
 ## Open
 
@@ -34,8 +39,8 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 - **Status:** Open
 - **Where:** `src/store.ts:399` (`replaceBoard`), `src/store.ts:278` (`apply`), `src/store.ts:255` (`applyDraft`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-28, `94f80ea`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** When the project changes somewhere else (in another
 browser tab, or its file on disk), or on Revert to saved, the app loads that
@@ -83,6 +88,62 @@ or redone leave alone any part that isn't still as the step left it: the cards
 and a draft unless its `script` is. Tried in a throwaway copy: these
 reproductions pass, and so do all 434 of the app's unit tests.
 
+### BUG-004
+
+**Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back**
+
+- **Severity:** High (script, notes or comments vanish without a word, and that's saved a moment later)
+- **Status:** Open
+- **Where:** `src/store.ts:796` (`imported`), `src/store.ts:228` (`applyList`), `src/store.ts:278` (`apply`)
+- **First seen:** 2026-12-29, `9473640`
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Two or more drafts brought in at once from a project file
+are one undo step, in the history of the first of them. Undoing it takes out
+all of them, even one that's been worked on since; redoing it puts them back
+as they were in the file.
+
+1. Drafts menu → Import new draft…, a `.scenery` file with two drafts, both
+   ticked. You're on the first.
+2. Go to the second (›) and write something.
+3. Go back to the first (‹) and press Ctrl+Z.
+4. Press Ctrl+Y.
+
+**Expected.** What was written in the second is still there. SCOPE.md, "Undo":
+"On the Script tab each draft has its own history, so Ctrl+Z never takes back
+a change to another draft." At the least, Ctrl+Y undoes the Ctrl+Z.
+
+**Actual.** After step 3 both drafts are gone, with what was written; after
+step 4 both are back, but the second is as it was in the file. (Until the page
+is closed, Ctrl+Z and then Ctrl+Y on the *second* draft gets it back, but
+nothing says so.)
+
+**Reproduce**
+
+```sh
+npx vitest run --config bug-search/repro/vitest.config.ts BUG-004
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-004
+```
+
+2 of the 3 unit tests fail (`expected [ '', 'Ours.' ] to include 'Written
+since.'`), and the browser test fails as the second draft doesn't have
+`Written since.` after Ctrl+Y.
+
+**Likely cause.** `applyList` takes out every draft that the step brought in,
+whatever's been done to it since, and `apply` puts back the copies the step
+kept. BUG-001 is also `apply` not looking at what's changed since, but its
+suggested fix is only for steps made by `replaceBoard`, so it doesn't fix this.
+
+**Suggested fix.** When an import is undone, keep any draft it brought in whose
+own history has something to undo (`draftHistories.get(id)?.undo.length`):
+it's been worked on. Redo then finds it already there and leaves it. (Comparing
+the draft with the step's copy isn't enough if it's by `===`: a change made and
+undone leaves a new object that says the same.) SCOPE.md, "Importing a draft",
+says that Ctrl+Z takes the whole import back, so that would need a word about
+this. Tried in a throwaway copy: these reproductions pass, and so do all 434
+unit tests and the 130 browser tests of drafts and the script.
+
 ### BUG-002
 
 **Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently**
@@ -91,8 +152,8 @@ reproductions pass, and so do all 434 of the app's unit tests.
 - **Status:** Open
 - **Where:** `src/paginate.ts:39` (`thirds`), used in `wrap` at `src/paginate.ts:125`
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-28, `94f80ea`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** An emoji made of several characters (👍🏽, 🇦🇺, 👩‍👩‍👧) is
 drawn about two columns wide, but laid out as wide as its characters add up
@@ -128,6 +189,167 @@ now). Not tried. How wide emoji are drawn depends on the computer's emoji
 font; about two columns is what they measured here, on Linux (2.08). Windows
 draws a flag as two letters, so flags may differ there.
 
+### BUG-005
+
+**Undoing a rename of the project takes back a later rename made on the other tab**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/store.ts:280` (`apply`)
+- **First seen:** 2026-12-29, `9473640`
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Renaming the project goes in the history of the tab (or
+the draft) it's done on. Undoing one rename sets the title to what it was
+before it, even if it's been renamed again since, somewhere else.
+
+1. On the Cards tab, rename "Untitled" to "Heist".
+2. On the Script tab, rename it to "The Last Fare".
+3. On the Cards tab, press Ctrl+Z.
+
+The same happens if an imported script named the project and it's been renamed
+on the Cards tab since: undoing the import puts back "Untitled".
+
+**Expected.** Still "The Last Fare". SCOPE.md, "Undo": "Ctrl+Z on the Cards tab
+never takes back something done on the Script tab, and the reverse. Renaming
+the project goes in the history of the tab it was renamed on."
+
+**Actual.** "Untitled". Ctrl+Y on the Cards tab gives "Heist", not "The Last
+Fare".
+
+**Reproduce**
+
+```sh
+npx vitest run --config bug-search/repro/vitest.config.ts BUG-005
+```
+
+2 of the 3 tests fail (`expected 'Untitled' to be 'The Last Fare'`).
+
+**Likely cause.** `apply` sets the title if it isn't already what the step
+says, not only if it's still what the step made it.
+
+**Suggested fix.** `next.title === from.title` in place of `next.title !==
+to.title` on that line. Tried in a throwaway copy: these reproductions pass, and
+so do all 434 unit tests.
+
+### BUG-006
+
+**A comment on a note can cut the note's words off in the middle of an emoji, showing "�"**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/blocks.ts:65` (`bodySummary`), used at `src/components/Comments.tsx:84`
+- **First seen:** 2026-12-29, `9473640`
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** A comment on a note says "On a note: " and the note's
+first words, cut to 48 characters. The cut counts UTF-16 units, so an emoji
+where it falls is cut in two.
+
+**Expected.** The emoji whole, or left out, as for the text a comment was on
+(`OnNothing` in `src/components/Body.tsx`, "not in the middle of an emoji").
+
+**Actual.** For a note that says `The street where they first meet, in the rain
+🌧🌧🌧 at night`, the words end in half an emoji, drawn as "�", then "…".
+
+**Reproduce**
+
+```sh
+npx vitest run --config bug-search/repro/vitest.config.ts BUG-006
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-006
+```
+
+1 of the 2 unit tests fails, and the browser test does (the card's text isn't
+well formed: `Expected: true`, `Received: false`).
+
+**Likely cause.** `t.slice(0, max - 1)` on a string.
+
+**Suggested fix.** Cut `Array.from(t)` instead, as `OnNothing` does. Tried in a
+throwaway copy: these reproductions pass, and so do all 434 unit tests.
+
+### BUG-007
+
+**Compare drafts says a scene was moved when one of two identical scenes was cut or added**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/compare.ts:162` (`compareDrafts`)
+- **First seen:** 2026-12-29, `9473640`
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Where a script has scenes that are word for word the same
+(most likely headings with nothing under them yet, in an outline), cutting the
+first of them, or putting one in before another, makes the comparison say that
+one was moved.
+
+**Expected.** With `INT. CAR - DAY`, `INT. HOUSE - DAY`, `INT. CAR - DAY` in the
+older draft and the first cut in the newer: "Scenes: 1 cut". Nothing was moved,
+and SCOPE.md, "Comparing drafts", has **Moved from** for a scene from "another
+place".
+
+**Actual.** "Scenes: 1 cut, 1 moved": the house is "Moved from 2", and the last
+scene is the one shown as cut.
+
+**Reproduce**
+
+```sh
+npx vitest run --config bug-search/repro/vitest.config.ts BUG-007
+```
+
+2 of the 3 tests fail (`moved` is 1, and `same` 1, where they should be 0 and 2).
+
+**Likely cause.** Scenes that are the same are matched "first come, first
+matched", so the car that's left is matched with the one that was cut, which
+is before the house.
+
+**Suggested fix.** Match the scenes that are the same and in the same order
+first (`steps` in `src/textDiff.ts`, on the two lists of `sectionKey`s), then
+those left over as now. Tried in a throwaway copy: these reproductions pass,
+and so do all 434 unit tests.
+
+### BUG-008
+
+**A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/components/ScriptTab.tsx:169` (`usePageLayout`) and `:356`
+- **First seen:** 2026-12-29, `9473640`
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Where a speech goes over to the next page, the character's
+name is given again at the top of it, with (CONT'D). If the name is marked
+bold, italic or underlined, it's printed so there, but on screen it's plain.
+(`9473640` made that name the colour of the script, but not its marks; it was
+plain before that too.)
+
+**Expected.** The same in both. SCOPE.md, "Pages": the name again and (MORE)
+"show on the page, as they print"; and "Print and export": "Bold, italic and
+underline print as they show."
+
+**Actual.** In print, `MAYA` is bold; on screen, at the top of page 2, it isn't.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-008
+```
+
+3 of the 4 tests fail, each at `on screen` (`Expected ["bold"]`, `Received []`);
+the plain name, a control, passes.
+
+**Likely cause.** The page's row has the name's marks (`style`), but only its
+`text` is kept for the screen.
+
+**Suggested fix.** Keep `r.style` in `Aside` too, compare it where the old ones
+are kept if nothing changed, and draw it with `<Marked>`, as print does. Tried in
+a throwaway copy: these reproductions pass, and so do the 130 browser tests of
+drafts and the script.
+
 ## Unverified
 
 Seen, but not certain to be a bug, or not possible to check here.
@@ -142,8 +364,8 @@ Seen, but not certain to be a bug, or not possible to check here.
   before anyone changes it.
 - **Where:** `src/store.ts:773` (`setShown`), `src/store.ts:485` (`toggleLock`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-28, `94f80ea`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-29, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** With a new comment half written, Comments → Show comments
 twice (off and on again) leaves no trace of it, and nothing's asked. The same
@@ -181,4 +403,5 @@ The last 30 runs, newest first.
 
 | Date | Commit | Area covered | Browsers | Result |
 |---|---|---|---|---|
+| 2026-12-29 | `9473640` | The one new commit (the name again over a page, in the script's colour). In depth: comments, notes and drafts (where they stay as the script changes, undo, importing drafts), and comparing drafts. Also by random use: comments and notes, up to 23 cards at once; where random edits (hundreds of thousands) leave a comment; 20,000 random pairs of drafts compared | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified). New: BUG-004, BUG-005, BUG-006, BUG-007, BUG-008. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-28 | `94f80ea` | First run. The commits of 23 and 24 December; then, in depth, importing and exporting scripts (Final Draft, Fountain, Word, laid-out text). Also by random use: the undo histories, saving and reopening, the script editor's keys, where lines wrap, the whole interface | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | New: BUG-001, BUG-002, BUG-003 (unverified). Build, 434 unit tests and 366 Chrome tests all pass |
