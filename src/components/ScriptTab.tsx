@@ -124,6 +124,7 @@ interface Aside {
   /** In lines (em) from the top of the pages. */
   top: number;
   text: string;
+  more?: boolean;
 }
 
 /** The rows at the top of a page that give again the name of a character whose speech went over to it. */
@@ -166,7 +167,7 @@ function usePageLayout(pages: Page[], sheet: { current: HTMLElement | null }, sc
       const next: Aside[] = [];
       pages.forEach((p, i) => {
         if (i > 0) nameAgain(p).forEach((r, j) => next.push({ top: i * PAGE_STEP + PAGE.top + j, text: r.text }));
-        if (p.rows.at(-1)?.kind === "more" && i < ends.length) next.push({ top: ends[i], text: "(MORE)" });
+        if (p.rows.at(-1)?.kind === "more" && i < ends.length) next.push({ top: ends[i], text: "(MORE)", more: true });
       });
       setAsides((old) => (old.length === next.length && old.every((a, i) => Math.abs(a.top - next[i].top) < 0.01 && a.text === next[i].text) ? old : next));
       // The text moved: its marks and the cards beside it go with it.
@@ -351,7 +352,7 @@ export function ScriptTab() {
                   </div>
                 ))}
                 {asides.map((a, i) => (
-                  <div key={i} class="page-aside" style={{ top: `${a.top}em`, left: `${ELEMENT.character.left}ch` }}>
+                  <div key={i} class={a.more ? "page-aside page-more" : "page-aside"} style={{ top: `${a.top}em`, left: `${ELEMENT.character.left}ch` }}>
                     {a.text}
                   </div>
                 ))}
