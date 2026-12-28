@@ -531,6 +531,9 @@ test.describe("writing", () => {
       .locator(".script-text .ln[data-type=character]")
       .evaluateAll((els) => els.map((e) => getComputedStyle(e, "::after").content));
     expect(contd).toEqual(["none", "\" (CONT'D)\"", "none", "none"]);
+    // In the name's own colour.
+    const [name, after] = await line(page, 3).evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e, "::after").color]);
+    expect(after).toBe(name);
   });
 
   test("copy and paste keep the lines' elements; plain text comes in as lines of the element it's pasted into", async ({ app: page }) => {
@@ -709,6 +712,9 @@ test.describe("pages", () => {
     await expectOpened(page, "Speech.scenery");
 
     await expect(page.locator(".page-aside")).toHaveText(["(MORE)", "MAYA (CONT'D)"]);
+    // The name again is in the script's own colour.
+    const ink = await page.locator(".script-text").evaluate((e) => getComputedStyle(e).color);
+    await expect(page.locator(".page-aside").last()).toHaveCSS("color", ink);
     const rows = await rowsOnPages(page);
     // Page one ends with the speech's first lines, and (MORE) under them; page two goes on after the name.
     const at = (start: string) =>
