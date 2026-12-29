@@ -20,14 +20,17 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 
 | ID | Title | Severity | Status | Nights seen | Last seen |
 |---|---|---|---|---|---|
-| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 2 | 2026-12-29 |
-| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 1 | 2026-12-29 |
-| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 2 | 2026-12-29 |
-| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 1 | 2026-12-29 |
-| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 1 | 2026-12-29 |
-| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 1 | 2026-12-29 |
-| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 1 | 2026-12-29 |
-| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 2 | 2026-12-29 |
+| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 3 | 2026-12-30 |
+| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 2 | 2026-12-30 |
+| [BUG-009](#bug-009) | After a card is dragged, Ctrl+S in a browser that can't write files downloads nothing, but shows as saved | Medium | Open | 1 | 2026-12-30 |
+| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 3 | 2026-12-30 |
+| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 2 | 2026-12-30 |
+| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 2 | 2026-12-30 |
+| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 2 | 2026-12-30 |
+| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 2 | 2026-12-30 |
+| [BUG-010](#bug-010) | Words left selected in the top bar or a notice keep Ctrl+C, Ctrl+X and Ctrl+V from a card clicked since | Low | Open | 1 | 2026-12-30 |
+| [BUG-011](#bug-011) | A card deleted while Shift+drag draws a box is counted as selected again, though it's gone | Low | Open | 1 | 2026-12-30 |
+| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 3 | 2026-12-30 |
 
 ## Open
 
@@ -39,8 +42,8 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 - **Status:** Open
 - **Where:** `src/store.ts:399` (`replaceBoard`), `src/store.ts:278` (`apply`), `src/store.ts:255` (`applyDraft`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** When the project changes somewhere else (in another
 browser tab, or its file on disk), or on Revert to saved, the app loads that
@@ -96,8 +99,8 @@ reproductions pass, and so do all 434 of the app's unit tests.
 - **Status:** Open
 - **Where:** `src/store.ts:796` (`imported`), `src/store.ts:228` (`applyList`), `src/store.ts:278` (`apply`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Two or more drafts brought in at once from a project file
 are one undo step, in the history of the first of them. Undoing it takes out
@@ -144,6 +147,63 @@ says that Ctrl+Z takes the whole import back, so that would need a word about
 this. Tried in a throwaway copy: these reproductions pass, and so do all 434
 unit tests and the 130 browser tests of drafts and the script.
 
+### BUG-009
+
+**After a card is dragged, Ctrl+S in a browser that can't write files downloads nothing, but shows as saved**
+
+- **Severity:** Medium (no work is lost from the browser, but the backup it
+  says was made wasn't)
+- **Status:** Open
+- **Where:** `src/drag.ts:138` (`onUp`), `src/drag.ts:143` (`cancel`), `src/drag.ts:266` (the `click` listener)
+- **First seen:** 2026-12-30, `9473640`
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** After a card is dragged, the next click that
+isn't made with the mouse is swallowed. Where files can't be written (Firefox,
+Safari, Brave), Ctrl+S and Ctrl+O work by the app clicking a link or a file
+box itself, so they do nothing.
+
+1. In a browser that can't write into files, open a project's cards.
+2. Drag a scene somewhere else in the timeline, or out into the scratch area.
+3. Press Ctrl+S.
+
+In any browser, Chrome with files too, a button pressed from the keyboard
+(Enter or Space on File, say) does nothing the first time after a drag.
+
+**Expected.** A copy is downloaded. SCOPE.md, "In browsers that can't save into
+files": "Ctrl+S (File → Download a copy) saves the project as it is now as
+`Title.scenery` ... It clears the dot." Ctrl+O shows the Open dialog.
+
+**Actual.** Nothing is downloaded, and nothing says so; the dot that means
+"not in a file yet" goes, as if it had been. A second Ctrl+S does download it.
+Ctrl+O shows no dialog the first time.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-009
+```
+
+3 of the 4 tests fail (the download's `name` is `null` where it should be
+`The Last Fare.scenery`, while `says` is `saved`); the one with a card clicked,
+not dragged, is a control and passes. It was run in Chrome with its file access
+taken away, as `e2e/browser.spec.ts` does; not in Firefox or Safari themselves.
+
+**Likely cause.** Letting go of a card sets `suppressClick`, so that the click
+that comes of it doesn't start editing. Where the card dragged has moved in the
+page by then, the browser makes no such click, and `suppressClick` stays on
+until the next press of the mouse. The next click from anywhere else, `a.click()`
+in `download` and `input.click()` in `chooseFile` (`src/fileDialogs.ts`) among
+them, is stopped in its place.
+
+**Suggested fix.** Turn it off again just after the button's let go: the click
+that comes of it, if there is one, comes before any timer. So
+`setTimeout(() => (suppressClick = false))` in `onUp`, and for a drag cancelled
+with Esc, on the `pointerup` after it. Tried in a throwaway copy: these
+reproductions pass, and so do all
+434 unit tests and 366 Chrome tests (with BUG-009's, BUG-010's and BUG-011's fixes in together).
+
 ### BUG-002
 
 **Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently**
@@ -152,8 +212,8 @@ unit tests and the 130 browser tests of drafts and the script.
 - **Status:** Open
 - **Where:** `src/paginate.ts:39` (`thirds`), used in `wrap` at `src/paginate.ts:125`
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** An emoji made of several characters (👍🏽, 🇦🇺, 👩‍👩‍👧) is
 drawn about two columns wide, but laid out as wide as its characters add up
@@ -197,8 +257,8 @@ draws a flag as two letters, so flags may differ there.
 - **Status:** Open
 - **Where:** `src/store.ts:280` (`apply`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Renaming the project goes in the history of the tab (or
 the draft) it's done on. Undoing one rename sets the title to what it was
@@ -241,8 +301,8 @@ so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/blocks.ts:65` (`bodySummary`), used at `src/components/Comments.tsx:84`
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** A comment on a note says "On a note: " and the note's
 first words, cut to 48 characters. The cut counts UTF-16 units, so an emoji
@@ -277,8 +337,8 @@ throwaway copy: these reproductions pass, and so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/compare.ts:162` (`compareDrafts`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Where a script has scenes that are word for word the same
 (most likely headings with nothing under them yet, in an outline), cutting the
@@ -318,8 +378,8 @@ and so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/components/ScriptTab.tsx:169` (`usePageLayout`) and `:356`
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Where a speech goes over to the next page, the character's
 name is given again at the top of it, with (CONT'D). If the name is marked
@@ -350,6 +410,94 @@ are kept if nothing changed, and draw it with `<Marked>`, as print does. Tried i
 a throwaway copy: these reproductions pass, and so do the 130 browser tests of
 drafts and the script.
 
+### BUG-010
+
+**Words left selected in the top bar or a notice keep Ctrl+C, Ctrl+X and Ctrl+V from a card clicked since**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/cardClipboard.ts:29` (`ours`)
+- **First seen:** 2026-12-30, `9473640`
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Words selected outside the script (a double click on the
+file's name does it, or on a notice) stay selected when a card is clicked, or a
+box is drawn round some in the scratch area. While they are, the keys work on
+the words, not the cards.
+
+1. Double-click the file's name in the top bar.
+2. Click a card. It's selected.
+3. Press Ctrl+C, then Ctrl+V.
+
+**Expected.** A copy of the card. SCOPE.md, "Cards": "Ctrl+C / Ctrl+X / Ctrl+V
+on the selected cards and act breaks". Words left selected in the script don't
+get in the way: `e2e/sideBySide.spec.ts` checks that.
+
+**Actual.** Ctrl+C copies the word, Ctrl+X does nothing and Ctrl+V does nothing,
+until something clears the words (a press on the timeline's empty space, say).
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-010
+```
+
+3 of the 4 tests fail (`Expected: 13`, `Received: 12` cards; or the card cut is
+still there); the one with nothing selected, a control, passes.
+
+**Likely cause.** `ours` leaves the event to the browser if anything on the page
+is selected. A press on a card doesn't clear that, as cards can't be selected as
+text (`user-select: none`). A press on the timeline's empty space does it by
+hand; one on a card, or on the scratch area, doesn't.
+
+**Suggested fix.** `window.getSelection()?.removeAllRanges()` on any press on the
+cards' side that isn't in a text field (`onPointerDownCapture` in `sideProps`,
+`src/components/App.tsx`, does the same sort of thing for the script). Tried in
+a throwaway copy: these reproductions pass, and so do all
+434 unit tests and 366 Chrome tests (with BUG-009's, BUG-010's and BUG-011's fixes in together).
+
+### BUG-011
+
+**A card deleted while Shift+drag draws a box is counted as selected again, though it's gone**
+
+- **Severity:** Low (it takes a key pressed in the middle of a drag, and the
+  next click puts it right)
+- **Status:** Open
+- **Where:** `src/components/Scratch.tsx:119`, `src/components/Timeline.tsx:225`
+- **First seen:** 2026-12-30, `9473640`
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Shift+drag adds to what's selected. If what was selected is
+deleted before the mouse is let go, it's selected again as the box goes on.
+
+1. Select a card.
+2. Hold Shift and start drawing a box from an empty spot.
+3. Still holding the mouse, press Delete, and go on with the box.
+
+**Expected.** Only what the box touches is selected.
+
+**Actual.** The bar counts the deleted card too ("5 selected" with 4 cards
+selected); with nothing in the box, it shows "1 selected" and its buttons, with
+nothing selected.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-011
+```
+
+Both tests fail (`Expected: "4 selected"`, `Received: "5 selected"` in the
+scratch area; 8 and 9 in the timeline).
+
+**Likely cause.** The box keeps what was selected when it was started (`base`)
+and puts it back at every move, whether it's still there or not.
+
+**Suggested fix.** Leave out of `base` whatever `idTaken(board.value, id)` says is
+gone, in both places. Tried in a throwaway copy: these reproductions pass, and so do all
+434 unit tests and 366 Chrome tests (with BUG-009's, BUG-010's and BUG-011's fixes in together).
+
 ## Unverified
 
 Seen, but not certain to be a bug, or not possible to check here.
@@ -364,8 +512,8 @@ Seen, but not certain to be a bug, or not possible to check here.
   before anyone changes it.
 - **Where:** `src/store.ts:773` (`setShown`), `src/store.ts:485` (`toggleLock`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-29, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-30, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** With a new comment half written, Comments → Show comments
 twice (off and on again) leaves no trace of it, and nothing's asked. The same
@@ -403,5 +551,6 @@ The last 30 runs, newest first.
 
 | Date | Commit | Area covered | Browsers | Result |
 |---|---|---|---|---|
+| 2026-12-30 | `9473640` | No new commits since the last run. In depth: the Cards tab (making, editing, dragging, selecting with a box, copying and pasting, the Tab menu, zoom, undo), and how it gets on with the script side by side. Also by random use: 135 sessions of 60 to 80 actions on the cards, checking the selection, undo and redo all the way, and the saved file; and 60 more with keys pressed in the middle of a drag. Read, without finding anything new: opening and saving files | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified), BUG-004, BUG-005, BUG-006, BUG-007, BUG-008. New: BUG-009, BUG-010, BUG-011. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-29 | `9473640` | The one new commit (the name again over a page, in the script's colour). In depth: comments, notes and drafts (where they stay as the script changes, undo, importing drafts), and comparing drafts. Also by random use: comments and notes, up to 23 cards at once; where random edits (hundreds of thousands) leave a comment; 20,000 random pairs of drafts compared | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified). New: BUG-004, BUG-005, BUG-006, BUG-007, BUG-008. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-28 | `94f80ea` | First run. The commits of 23 and 24 December; then, in depth, importing and exporting scripts (Final Draft, Fountain, Word, laid-out text). Also by random use: the undo histories, saving and reopening, the script editor's keys, where lines wrap, the whole interface | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | New: BUG-001, BUG-002, BUG-003 (unverified). Build, 434 unit tests and 366 Chrome tests all pass |
