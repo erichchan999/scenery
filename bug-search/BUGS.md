@@ -20,17 +20,24 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 
 | ID | Title | Severity | Status | Nights seen | Last seen |
 |---|---|---|---|---|---|
-| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 3 | 2026-12-30 |
-| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 2 | 2026-12-30 |
-| [BUG-009](#bug-009) | After a card is dragged, Ctrl+S in a browser that can't write files downloads nothing, but shows as saved | Medium | Open | 1 | 2026-12-30 |
-| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 3 | 2026-12-30 |
-| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 2 | 2026-12-30 |
-| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 2 | 2026-12-30 |
-| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 2 | 2026-12-30 |
-| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 2 | 2026-12-30 |
-| [BUG-010](#bug-010) | Words left selected in the top bar or a notice keep Ctrl+C, Ctrl+X and Ctrl+V from a card clicked since | Low | Open | 1 | 2026-12-30 |
-| [BUG-011](#bug-011) | A card deleted while Shift+drag draws a box is counted as selected again, though it's gone | Low | Open | 1 | 2026-12-30 |
-| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 3 | 2026-12-30 |
+| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 4 | 2026-12-31 |
+| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 3 | 2026-12-31 |
+| [BUG-009](#bug-009) | After a card is dragged, Ctrl+S in a browser that can't write files downloads nothing, but shows as saved | Medium | Open | 2 | 2026-12-31 |
+| [BUG-012](#bug-012) | The start screen left open in one tab says a project has nothing unsaved when it has, and removing it loses that | Medium | Open | 1 | 2026-12-31 |
+| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 4 | 2026-12-31 |
+| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 3 | 2026-12-31 |
+| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 3 | 2026-12-31 |
+| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 3 | 2026-12-31 |
+| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 3 | 2026-12-31 |
+| [BUG-010](#bug-010) | Words left selected in the top bar or a notice keep Ctrl+C, Ctrl+X and Ctrl+V from a card clicked since | Low | Open | 2 | 2026-12-31 |
+| [BUG-011](#bug-011) | A card deleted while Shift+drag draws a box is counted as selected again, though it's gone | Low | Open | 2 | 2026-12-31 |
+| [BUG-013](#bug-013) | With a file changed in two tabs, "Keep mine" asks again, blaming another program | Low | Open | 1 | 2026-12-31 |
+| [BUG-014](#bug-014) | In Firefox and Safari, opening the same file again keeps a second copy if the first was only looked at | Low | Open | 1 | 2026-12-31 |
+| [BUG-015](#bug-015) | A change taken back with Ctrl+Z still shows as not in the file, with Revert to saved on | Low | Open | 1 | 2026-12-31 |
+| [BUG-016](#bug-016) | A look at the project in another tab comes back as a change: nothing to redo any more, and a Ctrl+Z that does nothing | Low | Open | 1 | 2026-12-31 |
+| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 4 | 2026-12-31 |
+| [BUG-017](#bug-017) | Allow saving, after permission was refused, leaves an old version open if the file was changed outside | Low | Unverified | 1 | 2026-12-31 |
+| [BUG-018](#bug-018) | The script's page, made smaller to fit side by side, stays that size once the project's been closed and opened again | Low | Unverified | 1 | 2026-12-31 |
 
 ## Open
 
@@ -42,8 +49,8 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 - **Status:** Open
 - **Where:** `src/store.ts:399` (`replaceBoard`), `src/store.ts:278` (`apply`), `src/store.ts:255` (`applyDraft`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 3
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 4
 
 **What goes wrong.** When the project changes somewhere else (in another
 browser tab, or its file on disk), or on Revert to saved, the app loads that
@@ -99,8 +106,8 @@ reproductions pass, and so do all 434 of the app's unit tests.
 - **Status:** Open
 - **Where:** `src/store.ts:796` (`imported`), `src/store.ts:228` (`applyList`), `src/store.ts:278` (`apply`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Two or more drafts brought in at once from a project file
 are one undo step, in the history of the first of them. Undoing it takes out
@@ -156,8 +163,8 @@ unit tests and the 130 browser tests of drafts and the script.
 - **Status:** Open
 - **Where:** `src/drag.ts:138` (`onUp`), `src/drag.ts:143` (`cancel`), `src/drag.ts:266` (the `click` listener)
 - **First seen:** 2026-12-30, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** After a card is dragged, the next click that
 isn't made with the mouse is swallowed. Where files can't be written (Firefox,
@@ -204,6 +211,55 @@ with Esc, on the `pointerup` after it. Tried in a throwaway copy: these
 reproductions pass, and so do all
 434 unit tests and 366 Chrome tests (with BUG-009's, BUG-010's and BUG-011's fixes in together).
 
+### BUG-012
+
+**The start screen left open in one tab says a project has nothing unsaved when it has, and removing it loses that**
+
+- **Severity:** Medium (work can be lost after being told that nothing would be,
+  but it takes two tabs of the browser)
+- **Status:** Open
+- **Where:** `src/files.ts:428` (`checkOutside`), `src/files.ts:949` (`removeFromList`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** The start screen's list is read when the page opens, and on
+coming back to it from a project, but not on coming back to the page. What it
+says of each project, and what it asks before taking one off, is from then.
+
+1. With Auto save off, leave a project that's all saved to its file: the start
+   screen shows.
+2. In a second tab, open that project, change it, and close it without Ctrl+S.
+   The change is kept in the browser, not in the file.
+3. Back in the first tab, press the project's ×.
+
+**Expected.** "The file itself stays where it is, but changes not saved to it
+will be lost.", as the second tab says. SCOPE.md, "Files": the start screen has
+"every project kept in this browser"; and of a project open in two tabs, "a
+change in one is picked up on coming back to the other".
+
+**Actual.** "The file itself stays where it is." Press Remove, and the changes
+are gone. Also, a project made in the second tab isn't in the first's list until
+the page is loaded again.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-012
+```
+
+2 of the 3 tests fail (`Expected substring: "changes not saved to it will be
+lost"`, `Received string: "... The file itself stays where it is. ..."`; and 1
+project listed where there are 2); what the second tab says, a control, passes.
+
+**Likely cause.** `checkOutside`, run on coming back to the page, does nothing
+with no project open, and `removeFromList` goes by the list as it was drawn.
+
+**Suggested fix.** In `checkOutside`, `refreshList()` if the start screen's
+showing; and in `removeFromList`, read the project's record again before asking.
+Tried in a throwaway copy, with the fixes for BUG-012 to BUG-017 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
 ### BUG-002
 
 **Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently**
@@ -212,8 +268,8 @@ reproductions pass, and so do all
 - **Status:** Open
 - **Where:** `src/paginate.ts:39` (`thirds`), used in `wrap` at `src/paginate.ts:125`
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 3
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 4
 
 **What goes wrong.** An emoji made of several characters (👍🏽, 🇦🇺, 👩‍👩‍👧) is
 drawn about two columns wide, but laid out as wide as its characters add up
@@ -257,8 +313,8 @@ draws a flag as two letters, so flags may differ there.
 - **Status:** Open
 - **Where:** `src/store.ts:280` (`apply`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Renaming the project goes in the history of the tab (or
 the draft) it's done on. Undoing one rename sets the title to what it was
@@ -301,8 +357,8 @@ so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/blocks.ts:65` (`bodySummary`), used at `src/components/Comments.tsx:84`
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** A comment on a note says "On a note: " and the note's
 first words, cut to 48 characters. The cut counts UTF-16 units, so an emoji
@@ -337,8 +393,8 @@ throwaway copy: these reproductions pass, and so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/compare.ts:162` (`compareDrafts`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Where a script has scenes that are word for word the same
 (most likely headings with nothing under them yet, in an outline), cutting the
@@ -378,8 +434,8 @@ and so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/components/ScriptTab.tsx:169` (`usePageLayout`) and `:356`
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Where a speech goes over to the next page, the character's
 name is given again at the top of it, with (CONT'D). If the name is marked
@@ -418,8 +474,8 @@ drafts and the script.
 - **Status:** Open
 - **Where:** `src/cardClipboard.ts:29` (`ours`)
 - **First seen:** 2026-12-30, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Words selected outside the script (a double click on the
 file's name does it, or on a notice) stay selected when a card is clicked, or a
@@ -466,8 +522,8 @@ a throwaway copy: these reproductions pass, and so do all
 - **Status:** Open
 - **Where:** `src/components/Scratch.tsx:119`, `src/components/Timeline.tsx:225`
 - **First seen:** 2026-12-30, `9473640`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Shift+drag adds to what's selected. If what was selected is
 deleted before the mouse is let go, it's selected again as the box goes on.
@@ -498,6 +554,189 @@ and puts it back at every move, whether it's still there or not.
 gone, in both places. Tried in a throwaway copy: these reproductions pass, and so do all
 434 unit tests and 366 Chrome tests (with BUG-009's, BUG-010's and BUG-011's fixes in together).
 
+### BUG-013
+
+**With a file changed in two tabs, "Keep mine" asks again, blaming another program**
+
+- **Severity:** Low (nothing's lost, and a second press puts it right)
+- **Status:** Open
+- **Where:** `src/files.ts:563` (`keepMineHere`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Where the project has a file and Auto save is on, the other
+tab has saved its change to the file as well. After Keep mine, this tab takes
+that for a change made outside the app.
+
+1. Open a project with a file in two tabs.
+2. Change it in the second, then in the first before the first has picked that
+   up (side by side, within a second of each other).
+3. The first says that it was changed in another tab. Press **Keep mine**.
+
+**Expected.** Yours is kept, and saved to the file. SCOPE.md, "Files": "the
+second to save gets a banner, **Load the other tab's version** ... or **Keep
+mine**, and keeps nothing more until you choose."
+
+**Actual.** Another banner: "The Last Fare.scenery was changed outside Scenery
+since it was last saved here", with **Load the file's version** or **Keep mine,
+overwrite the file**. Until that's pressed, the file has the other tab's
+version. With no file, Keep mine is the end of it.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-013
+```
+
+The test with a file fails (the second banner, where there should be none); the
+one without, a control, passes. The tab isn't told that it's been come back to,
+as its `focus` event would have it pick up the change first.
+
+**Likely cause.** `keepMineHere` forgets what the browser's record was, but not
+what this tab last knew of the file (`file.modified`), which the other tab's save
+has moved on.
+
+**Suggested fix.** In `keepMineHere`, read the record first, and if its file is
+the one open here, take over its `fileModified` (and set `file.board` to null, so
+that it's written). A change made by another program since still asks.
+Tried in a throwaway copy, with the fixes for BUG-012 to BUG-017 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
+### BUG-014
+
+**In Firefox and Safari, opening the same file again keeps a second copy if the first was only looked at**
+
+- **Severity:** Low (a second copy of the project in the list, easily removed)
+- **Status:** Open
+- **Where:** `src/browserBoards.ts:86` (`findKeptByText`), used in `src/files.ts:864` (`openCopy`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Where files can't be written, Open project… looks for a copy
+of the file kept already. It finds one only if where it was left looking is the
+same too: the tab, zoom, scrolling of the cards, draft.
+
+1. In such a browser, open a `.scenery` file.
+2. Click the other tab. Change nothing. (A project left side by side needs no
+   click: the script's page makes itself narrower to fit, and that counts.)
+3. Click the app's name, then open the same file again.
+
+**Expected.** One project in the list. SCOPE.md, "In browsers that can't save
+into files": "Opening the same file again unchanged opens the copy already
+kept"; and "Files": "scrolling and zooming alone don't count" as changes.
+
+**Actual.** Two, both "The Last Fare", and another each time. (There's no dot
+beside it: the app itself says that the first has nothing the file doesn't.)
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-014
+```
+
+2 of the 3 tests fail (`Expected: 1`, `Received: 2`); opened and closed with
+nothing looked at, a control, passes. It was run in Chrome with its file access
+taken away, as `e2e/browser.spec.ts` does; not in Firefox or Safari themselves.
+
+**Likely cause.** `findKeptByText` compares the whole of the file's text, its
+`view` too.
+
+**Suggested fix.** Compare what comes before `"view"`, which is always last (or
+what's read from each, without its view).
+Tried in a throwaway copy, with the fixes for BUG-012 to BUG-017 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
+### BUG-015
+
+**A change taken back with Ctrl+Z still shows as not in the file, with Revert to saved on**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/store.ts:342` (`undo`), `src/store.ts:361` (`redo`), `src/files.ts:186` (`behindFile`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** With Auto save off (or no file yet), a change and then
+Ctrl+Z leave the project as the file has it, but the dot that means "changes the
+file doesn't have" stays on. So too for saving, Ctrl+Z, then Ctrl+Y.
+
+**Expected.** No dot, and Revert to saved greyed out. SCOPE.md, "Files": "A dot
+after the name means there are changes the file doesn't have that won't get there
+by themselves", and Revert to saved is "Greyed out when there's nothing to
+revert."
+
+**Actual.** The dot shows, Revert to saved can be pressed, and taking the project
+off the start screen warns that "changes not saved to it will be lost". Ctrl+S
+clears it.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-015
+```
+
+2 of the 3 tests fail (the dot's there, and `Expected: disabled`, `Received:
+enabled`); a change not taken back, a control, passes.
+
+**Likely cause.** Whether the file has everything goes by the project being the
+very object that was saved, and undoing makes a new one (`apply`), though it says
+the same.
+
+**Suggested fix.** In `undo`, if the project is still as the step left it
+(`board.value === step.after`), go back to `step.before` itself rather than a copy
+made by `apply`; the same the other way round in `redo`.
+Tried in a throwaway copy, with the fixes for BUG-012 to BUG-017 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
+### BUG-016
+
+**A look at the project in another tab comes back as a change: nothing to redo any more, and a Ctrl+Z that does nothing**
+
+- **Severity:** Low (it takes two tabs, and a comment written and deleted)
+- **Status:** Open
+- **Where:** `src/files.ts:480` (`takeKeptVersion`), `src/files.ts:510` (`takeFileVersion`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Coming back to a tab, the version another one kept is loaded
+as an undo step unless it's the same as the one here. It's found to be different
+when nothing was changed, if everything someone wrote in comments has been
+deleted.
+
+1. In a new project, write a line, comment on it, and delete the comment.
+2. Write some more, and take it back with Ctrl+Z.
+3. In another tab, open the project and click Cards. Change nothing.
+4. Back in the first tab, press Ctrl+Y.
+
+**Expected.** What was taken back in step 2 is there again. SCOPE.md, "Undo":
+every change "can be undone and redone ... for the whole session".
+
+**Actual.** Nothing happens, and it can't be had back. There's a step to undo
+instead, which does nothing. (That step covers the whole project, so undoing it
+later can also take back work on the other tab, as in BUG-001.)
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-016
+```
+
+The second test fails (`data-can-redo` is `false`, and `Expected: "INT. DINER -
+NIGHT"`, `Received: "INT. DINER"`); without the comment, a control, it passes.
+
+**Likely cause.** The two are compared as JSON. The project here still has the
+commenter in `people`; on reading a file, whoever has nothing in it is left out
+(`readPeople` in `src/fileFormat.ts`).
+
+**Suggested fix.** Compare with the project here as it would read back:
+`parseBoardFile(serialize(board.value, view)).board`, in both places.
+Tried in a throwaway copy, with the fixes for BUG-012 to BUG-017 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
 ## Unverified
 
 Seen, but not certain to be a bug, or not possible to check here.
@@ -512,8 +751,8 @@ Seen, but not certain to be a bug, or not possible to check here.
   before anyone changes it.
 - **Where:** `src/store.ts:773` (`setShown`), `src/store.ts:485` (`toggleLock`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2026-12-30, `9473640`
-- **Nights seen:** 3
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 4
 
 **What goes wrong.** With a new comment half written, Comments → Show comments
 twice (off and on again) leaves no trace of it, and nothing's asked. The same
@@ -541,6 +780,87 @@ aside in `leftWriting` first; these don't.
 way and bring it back when its margin shows again or the draft's unlocked; or
 refuse, with the notice `goOnWriting` gives.
 
+### BUG-017
+
+**Allow saving, after permission was refused, leaves an old version open if the file was changed outside**
+
+- **Severity:** Low
+- **Status:** Unverified: it reproduces every time with the tests' stand-in for
+  Chrome's permission, but Chrome's own prompt may give the page a `focus` event
+  as it closes, which would load the file's version after all. It needs a try by
+  hand in Chrome.
+- **Where:** `src/files.ts:572` (`allowSaving`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** A project's file is changed by another program while the
+project's closed. Opened from the list, permission to edit the file is refused,
+so the file isn't looked at. **Allow saving** then gets permission, but doesn't
+look either.
+
+**Expected.** The file's version loads. SCOPE.md, "Files": "with nothing here
+waiting for the file, coming back to the page, or reopening, just loads the file's
+version".
+
+**Actual.** The old version stays, shown as saved. It's put right on coming back
+to the page; but change something first, and the banner asks which version to keep.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-017
+```
+
+It fails (`Expected: "Changed outside"`, `Received: "The Last Fare"`).
+
+**Likely cause.** `allowSaving` saves if there's something to save, and otherwise
+does nothing. `openKept` calls `checkOutside` only if permission was given at once.
+
+**Suggested fix.** In `allowSaving`, once it's allowed and with nothing waiting for
+the file, call `checkOutside()`.
+Tried in a throwaway copy, with the fixes for BUG-012 to BUG-017 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
+### BUG-018
+
+**The script's page, made smaller to fit side by side, stays that size once the project's been closed and opened again**
+
+- **Severity:** Low
+- **Status:** Unverified: it reproduces every time, but SCOPE.md doesn't say
+  whether the zoom it had is remembered beyond the session. It needs a decision
+  before anyone changes it.
+- **Where:** `src/components/ScriptTab.tsx:56` (`fitting`), `src/files.ts` (`currentView`)
+- **First seen:** 2026-12-31, `9473640`
+- **Last seen:** 2026-12-31, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** With the page at 100%, Ctrl+\ (side by side) makes it 85%
+to fit; Ctrl+\ again, 100%. But close the project while it's side by side and
+open it again, and going back to one at a time leaves it at 85%. The same goes for
+a project looked at once in a smaller window with comments beside the page.
+
+**Expected (perhaps).** 100%. SCOPE.md, "The Script tab": "a page too wide for the
+room is made just narrow enough ...; given more room, it grows back, never past
+the zoom it had", and the zoom is "Remembered in the file."
+
+**Actual.** 85%, until it's zoomed by hand.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-018
+```
+
+The second test fails (`Expected: "100%"`, `Received: "85%"`); without closing it, a
+control, it passes.
+
+**Likely cause.** What's saved is the zoom made to fit, not the one it would grow
+back to (`fitUpTo`), which is only in memory.
+
+**Suggested fix, if it isn't meant.** Save `fitUpTo` as the zoom while the page is
+being kept narrower than it.
+
 ## Not reproducing
 
 None yet.
@@ -551,6 +871,7 @@ The last 30 runs, newest first.
 
 | Date | Commit | Area covered | Browsers | Result |
 |---|---|---|---|---|
+| 2026-12-31 | `9473640` | No new commits since the last run. In depth: opening, saving and keeping projects (Auto save, Save As, a file changed outside, the same project in two tabs, permission, the start screen, browsers that can't write files), which the last run had only read. By random use: 27,000 sessions of 40 actions in one or two simulated tabs sharing files, checking that what's shown as saved is in the file and the browser (the one gap: changed in another tab and outside the app too, it takes coming back to the page twice), and 18,000 more checking that nothing written is lost (it was only with both tabs writing the file at the same instant, which one person can't do); and 60,000 changed projects saved and read back, which found BUG-016. Read, without finding anything new: the title page, printing, find, menus, dialogs, tooltips, the tabs' arranging, the script editor's keys | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified), BUG-004, BUG-005, BUG-006, BUG-007, BUG-008, BUG-009, BUG-010, BUG-011. New: BUG-012, BUG-013, BUG-014, BUG-015, BUG-016, BUG-017 (unverified), BUG-018 (unverified). Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-30 | `9473640` | No new commits since the last run. In depth: the Cards tab (making, editing, dragging, selecting with a box, copying and pasting, the Tab menu, zoom, undo), and how it gets on with the script side by side. Also by random use: 135 sessions of 60 to 80 actions on the cards, checking the selection, undo and redo all the way, and the saved file; and 60 more with keys pressed in the middle of a drag. Read, without finding anything new: opening and saving files | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified), BUG-004, BUG-005, BUG-006, BUG-007, BUG-008. New: BUG-009, BUG-010, BUG-011. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-29 | `9473640` | The one new commit (the name again over a page, in the script's colour). In depth: comments, notes and drafts (where they stay as the script changes, undo, importing drafts), and comparing drafts. Also by random use: comments and notes, up to 23 cards at once; where random edits (hundreds of thousands) leave a comment; 20,000 random pairs of drafts compared | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified). New: BUG-004, BUG-005, BUG-006, BUG-007, BUG-008. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-28 | `94f80ea` | First run. The commits of 23 and 24 December; then, in depth, importing and exporting scripts (Final Draft, Fountain, Word, laid-out text). Also by random use: the undo histories, saving and reopening, the script editor's keys, where lines wrap, the whole interface | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | New: BUG-001, BUG-002, BUG-003 (unverified). Build, 434 unit tests and 366 Chrome tests all pass |
