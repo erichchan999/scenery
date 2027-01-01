@@ -11,8 +11,9 @@ test.use({ locale: "en-AU", timezoneId: "Australia/Sydney" });
 
 /** The title page's dialog, on 1 January 2027 in Sydney, with this in its Draft box. */
 async function draftBox(page: Page, says: string) {
-  await page.clock.setFixedTime(new Date("2027-01-01T03:00:00Z"));
+  // The clock's set once the project's open: loading it waits for the time to move on.
   await loadSample(page);
+  await page.clock.setFixedTime(new Date("2027-01-01T03:00:00Z"));
   await openScript(page);
   await page.getByRole("button", { name: "Title page" }).click();
   await page.getByLabel("Draft", { exact: true }).fill(says);

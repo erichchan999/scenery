@@ -20,31 +20,34 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 
 | ID | Title | Severity | Status | Nights seen | Last seen |
 |---|---|---|---|---|---|
-| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 5 | 2027-01-01 |
-| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 4 | 2027-01-01 |
-| [BUG-009](#bug-009) | After a card is dragged, Ctrl+S in a browser that can't write files downloads nothing, but shows as saved | Medium | Open | 3 | 2027-01-01 |
-| [BUG-012](#bug-012) | The start screen left open in one tab says a project has nothing unsaved when it has, and removing it loses that | Medium | Open | 2 | 2027-01-01 |
-| [BUG-019](#bug-019) | Exported to Word, a title page with a line too long for one row spills on to a second page | Medium | Open | 1 | 2027-01-01 |
-| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 5 | 2027-01-01 |
-| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 4 | 2027-01-01 |
-| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 4 | 2027-01-01 |
-| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 4 | 2027-01-01 |
-| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 4 | 2027-01-01 |
-| [BUG-010](#bug-010) | Words left selected in the top bar or a notice keep Ctrl+C, Ctrl+X and Ctrl+V from a card clicked since | Low | Open | 3 | 2027-01-01 |
-| [BUG-011](#bug-011) | A card deleted while Shift+drag draws a box is counted as selected again, though it's gone | Low | Open | 3 | 2027-01-01 |
-| [BUG-013](#bug-013) | With a file changed in two tabs, "Keep mine" asks again, blaming another program | Low | Open | 2 | 2027-01-01 |
-| [BUG-014](#bug-014) | In Firefox and Safari, opening the same file again keeps a second copy if the first was only looked at | Low | Open | 2 | 2027-01-01 |
-| [BUG-015](#bug-015) | A change taken back with Ctrl+Z still shows as not in the file, with Revert to saved on | Low | Open | 2 | 2027-01-01 |
-| [BUG-016](#bug-016) | A look at the project in another tab comes back as a change: nothing to redo any more, and a Ctrl+Z that does nothing | Low | Open | 2 | 2027-01-01 |
-| [BUG-020](#bug-020) | Typing over what's selected up to a page break leaves a line break on screen that isn't in the script | Low | Open | 1 | 2027-01-01 |
-| [BUG-021](#bug-021) | A triple-click in a paragraph that goes over a page selects only the part on that page | Low | Open | 1 | 2027-01-01 |
-| [BUG-022](#bug-022) | → and ← stick at a page break inside a paragraph, needing three presses more | Low | Open | 1 | 2027-01-01 |
-| [BUG-023](#bug-023) | "+ Today's date" is greyed out when another date ending the same way is in the box | Low | Open | 1 | 2027-01-01 |
-| [BUG-024](#bug-024) | After a tab is dragged, the first tab chosen with Enter or Space isn't | Low | Open | 1 | 2027-01-01 |
-| [BUG-025](#bug-025) | A parenthetical written without its brackets shows without them, but prints with them | Low | Open | 1 | 2027-01-01 |
-| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 5 | 2027-01-01 |
-| [BUG-017](#bug-017) | Allow saving, after permission was refused, leaves an old version open if the file was changed outside | Low | Unverified | 2 | 2027-01-01 |
-| [BUG-018](#bug-018) | The script's page, made smaller to fit side by side, stays that size once the project's been closed and opened again | Low | Unverified | 2 | 2027-01-01 |
+| [BUG-001](#bug-001) | Ctrl+Z on one tab wipes later work on the other, after a version from outside was loaded | High | Open | 6 | 2027-01-02 |
+| [BUG-004](#bug-004) | Undoing an import of several drafts loses what's been written in the others since, and redo doesn't bring it back | High | Open | 5 | 2027-01-02 |
+| [BUG-009](#bug-009) | After a card is dragged, Ctrl+S in a browser that can't write files downloads nothing, but shows as saved | Medium | Open | 4 | 2027-01-02 |
+| [BUG-012](#bug-012) | The start screen left open in one tab says a project has nothing unsaved when it has, and removing it loses that | Medium | Open | 3 | 2027-01-02 |
+| [BUG-019](#bug-019) | Exported to Word, a title page with a line too long for one row spills on to a second page | Medium | Open | 2 | 2027-01-02 |
+| [BUG-026](#bug-026) | Ctrl+\ with a comment half written puts the keyboard in the script, where what's typed next replaces the words commented on | Medium | Open | 1 | 2027-01-02 |
+| [BUG-002](#bug-002) | Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently | Low | Open | 6 | 2027-01-02 |
+| [BUG-005](#bug-005) | Undoing a rename of the project takes back a later rename made on the other tab | Low | Open | 5 | 2027-01-02 |
+| [BUG-006](#bug-006) | A comment on a note can cut the note's words off in the middle of an emoji, showing "�" | Low | Open | 5 | 2027-01-02 |
+| [BUG-007](#bug-007) | Compare drafts says a scene was moved when one of two identical scenes was cut or added | Low | Open | 5 | 2027-01-02 |
+| [BUG-008](#bug-008) | A bold, italic or underlined name shows plain on screen where its speech goes over a page, but prints marked | Low | Open | 5 | 2027-01-02 |
+| [BUG-010](#bug-010) | Words left selected in the top bar or a notice keep Ctrl+C, Ctrl+X and Ctrl+V from a card clicked since | Low | Open | 4 | 2027-01-02 |
+| [BUG-011](#bug-011) | A card deleted while Shift+drag draws a box is counted as selected again, though it's gone | Low | Open | 4 | 2027-01-02 |
+| [BUG-013](#bug-013) | With a file changed in two tabs, "Keep mine" asks again, blaming another program | Low | Open | 3 | 2027-01-02 |
+| [BUG-014](#bug-014) | In Firefox and Safari, opening the same file again keeps a second copy if the first was only looked at | Low | Open | 3 | 2027-01-02 |
+| [BUG-015](#bug-015) | A change taken back with Ctrl+Z still shows as not in the file, with Revert to saved on | Low | Open | 3 | 2027-01-02 |
+| [BUG-016](#bug-016) | A look at the project in another tab comes back as a change: nothing to redo any more, and a Ctrl+Z that does nothing | Low | Open | 3 | 2027-01-02 |
+| [BUG-020](#bug-020) | Typing over what's selected up to a page break leaves a line break on screen that isn't in the script | Low | Open | 2 | 2027-01-02 |
+| [BUG-021](#bug-021) | A triple-click in a paragraph that goes over a page selects only the part on that page | Low | Open | 2 | 2027-01-02 |
+| [BUG-022](#bug-022) | → and ← stick at a page break inside a paragraph, needing three presses more | Low | Open | 2 | 2027-01-02 |
+| [BUG-023](#bug-023) | "+ Today's date" is greyed out when another date ending the same way is in the box | Low | Open | 2 | 2027-01-02 |
+| [BUG-024](#bug-024) | After a tab is dragged, the first tab chosen with Enter or Space isn't | Low | Open | 2 | 2027-01-02 |
+| [BUG-025](#bug-025) | A parenthetical written without its brackets shows without them, but prints with them | Low | Open | 2 | 2027-01-02 |
+| [BUG-027](#bug-027) | In a comment or note with something put in it, ↑ and ↓ leave a paragraph of several rows instead of going up or down a row | Low | Open | 1 | 2027-01-02 |
+| [BUG-028](#bug-028) | A comment or note being written is cut off at the foot after going side by side | Low | Open | 1 | 2027-01-02 |
+| [BUG-003](#bug-003) | A new comment or note half written is lost if its margin is hidden, or the draft locked | Low | Unverified | 6 | 2027-01-02 |
+| [BUG-017](#bug-017) | Allow saving, after permission was refused, leaves an old version open if the file was changed outside | Low | Unverified | 3 | 2027-01-02 |
+| [BUG-018](#bug-018) | The script's page, made smaller to fit side by side, stays that size once the project's been closed and opened again | Low | Unverified | 3 | 2027-01-02 |
 
 ## Open
 
@@ -56,8 +59,8 @@ npx playwright test --config bug-search/repro/playwright.config.ts --project=chr
 - **Status:** Open
 - **Where:** `src/store.ts:399` (`replaceBoard`), `src/store.ts:278` (`apply`), `src/store.ts:255` (`applyDraft`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 5
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 6
 
 **What goes wrong.** When the project changes somewhere else (in another
 browser tab, or its file on disk), or on Revert to saved, the app loads that
@@ -113,8 +116,8 @@ reproductions pass, and so do all 434 of the app's unit tests.
 - **Status:** Open
 - **Where:** `src/store.ts:796` (`imported`), `src/store.ts:228` (`applyList`), `src/store.ts:278` (`apply`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 4
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 5
 
 **What goes wrong.** Two or more drafts brought in at once from a project file
 are one undo step, in the history of the first of them. Undoing it takes out
@@ -170,8 +173,8 @@ unit tests and the 130 browser tests of drafts and the script.
 - **Status:** Open
 - **Where:** `src/drag.ts:138` (`onUp`), `src/drag.ts:143` (`cancel`), `src/drag.ts:266` (the `click` listener)
 - **First seen:** 2026-12-30, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 3
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 4
 
 **What goes wrong.** After a card is dragged, the next click that
 isn't made with the mouse is swallowed. Where files can't be written (Firefox,
@@ -227,8 +230,8 @@ reproductions pass, and so do all
 - **Status:** Open
 - **Where:** `src/files.ts:428` (`checkOutside`), `src/files.ts:949` (`removeFromList`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** The start screen's list is read when the page opens, and on
 coming back to it from a project, but not on coming back to the page. What it
@@ -276,8 +279,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/titlePage.ts:72` (`titlePageRows`), used in `src/docx.ts:165` and `src/exportScript.ts:66`
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** In a Word document the contact details are put at the foot
 of the title page by leaving blank rows above them. The blank rows are counted as
@@ -315,6 +318,56 @@ for both.
 Tried in a throwaway copy, with the fixes for BUG-019 to BUG-025 in together:
 these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 
+### BUG-026
+
+**Ctrl+\ with a comment half written puts the keyboard in the script, where what's typed next replaces the words commented on**
+
+- **Severity:** Medium (words of the script are written over; it shows, and Ctrl+Z
+  brings them back)
+- **Status:** Open
+- **Where:** `src/components/ScriptTab.tsx:242` (the effect on `[active, arrangement]`)
+- **First seen:** 2027-01-02, `9473640`
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Going side by side, or back to one at a time, gives the
+keyboard to the script, whatever had it. The script still has the words the
+comment is on selected, so the next letter typed takes their place.
+
+1. On the Script tab, select some words and press Ctrl+Alt+M.
+2. Write half a comment, then press Ctrl+\ to look at the cards beside it.
+3. Go on writing.
+
+**Expected.** The rest goes in the comment. SCOPE.md has Ctrl+\ only arrange the
+tabs, and "What's half written" in a comment as there to go on with.
+
+**Actual.** It goes in the script: with "Rain" selected in `Rain on the windscreen.`
+and `be snow?` typed, the line says `be snow? on the windscreen.`, and the comment
+only its first half. The same with the button at the end of the tab bar, with a
+note, and with Ctrl+F's box (there, what's typed goes in at the caret).
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-026
+```
+
+3 of the 4 tests fail (`Expected: "Rain on the windscreen. ..."`, `Received: "be
+snow? on the windscreen. ..."`); a comment written straight through, a control,
+passes.
+
+**Likely cause.** The effect that runs when the tabs are arranged another way puts
+the keyboard in the script unless it's there already, or on a tab. It doesn't look
+for a box beside the script that has it. (Seen too: side by side, Tab from the
+cards' side to the script's toolbar ends up in the script, as the effect also runs
+when the script becomes the side being worked in.)
+
+**Suggested fix.** Leave the keyboard where it is if it's anywhere in the Script
+tab: `!scroller.current.closest(".script-pane").contains(document.activeElement)` in
+place of `document.activeElement !== ed.root`.
+Tried in a throwaway copy, with the fixes for BUG-026 to BUG-028 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
 ### BUG-002
 
 **Skin-toned, flag and family emoji are counted 2 to 4 times too wide, so print and screen break lines differently**
@@ -323,8 +376,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/paginate.ts:39` (`thirds`), used in `wrap` at `src/paginate.ts:125`
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 5
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 6
 
 **What goes wrong.** An emoji made of several characters (👍🏽, 🇦🇺, 👩‍👩‍👧) is
 drawn about two columns wide, but laid out as wide as its characters add up
@@ -368,8 +421,8 @@ draws a flag as two letters, so flags may differ there.
 - **Status:** Open
 - **Where:** `src/store.ts:280` (`apply`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 4
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 5
 
 **What goes wrong.** Renaming the project goes in the history of the tab (or
 the draft) it's done on. Undoing one rename sets the title to what it was
@@ -412,8 +465,8 @@ so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/blocks.ts:65` (`bodySummary`), used at `src/components/Comments.tsx:84`
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 4
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 5
 
 **What goes wrong.** A comment on a note says "On a note: " and the note's
 first words, cut to 48 characters. The cut counts UTF-16 units, so an emoji
@@ -448,8 +501,8 @@ throwaway copy: these reproductions pass, and so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/compare.ts:162` (`compareDrafts`)
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 4
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 5
 
 **What goes wrong.** Where a script has scenes that are word for word the same
 (most likely headings with nothing under them yet, in an outline), cutting the
@@ -489,8 +542,8 @@ and so do all 434 unit tests.
 - **Status:** Open
 - **Where:** `src/components/ScriptTab.tsx:169` (`usePageLayout`) and `:356`
 - **First seen:** 2026-12-29, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 4
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 5
 
 **What goes wrong.** Where a speech goes over to the next page, the character's
 name is given again at the top of it, with (CONT'D). If the name is marked
@@ -529,8 +582,8 @@ drafts and the script.
 - **Status:** Open
 - **Where:** `src/cardClipboard.ts:29` (`ours`)
 - **First seen:** 2026-12-30, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 3
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 4
 
 **What goes wrong.** Words selected outside the script (a double click on the
 file's name does it, or on a notice) stay selected when a card is clicked, or a
@@ -577,8 +630,8 @@ a throwaway copy: these reproductions pass, and so do all
 - **Status:** Open
 - **Where:** `src/components/Scratch.tsx:119`, `src/components/Timeline.tsx:225`
 - **First seen:** 2026-12-30, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 3
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 4
 
 **What goes wrong.** Shift+drag adds to what's selected. If what was selected is
 deleted before the mouse is let go, it's selected again as the box goes on.
@@ -617,8 +670,8 @@ gone, in both places. Tried in a throwaway copy: these reproductions pass, and s
 - **Status:** Open
 - **Where:** `src/files.ts:563` (`keepMineHere`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Where the project has a file and Auto save is on, the other
 tab has saved its change to the file as well. After Keep mine, this tab takes
@@ -666,8 +719,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/browserBoards.ts:86` (`findKeptByText`), used in `src/files.ts:864` (`openCopy`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Where files can't be written, Open project… looks for a copy
 of the file kept already. It finds one only if where it was left looking is the
@@ -711,8 +764,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/store.ts:342` (`undo`), `src/store.ts:361` (`redo`), `src/files.ts:186` (`behindFile`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** With Auto save off (or no file yet), a change and then
 Ctrl+Z leave the project as the file has it, but the dot that means "changes the
@@ -754,8 +807,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/files.ts:480` (`takeKeptVersion`), `src/files.ts:510` (`takeFileVersion`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** Coming back to a tab, the version another one kept is loaded
 as an undo step unless it's the same as the one here. It's found to be different
@@ -800,8 +853,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/scriptEditor.ts:141` (`stray`), used in `fill`
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Where a paragraph or a speech goes over to the next page,
 what's selected can end just at the page break: a triple-click on the part above
@@ -846,8 +899,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/scriptEditor.ts:421` (`turnAt`), `src/styles/script.css:107` (`.page-turn`)
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Where a line of the script goes over to the next page, a
 triple-click on it selects it only up to the page break, or only from there.
@@ -885,8 +938,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/scriptEditor.ts:686` (`onKeyDown`), `src/scriptEditor.ts:421` (`turnAt`)
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Going along a paragraph that goes over to the next page with →
 or ←, the caret stays at the page break for three presses, then goes on.
@@ -926,8 +979,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/components/TitlePageDialog.tsx:92` (`hasToday`)
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** In Title page…, the button that adds today's date is greyed
 out if the Draft box has today's date *anywhere* in it, even as the end of another:
@@ -963,8 +1016,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/components/Tabs.tsx:142` and `:164` (`dragged`)
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** After a tab's dragged away from a tab bar, the next time a tab
 in that bar is chosen from the keyboard, nothing happens. A second press does it.
@@ -1003,8 +1056,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 - **Status:** Open
 - **Where:** `src/scriptEditor.ts:343` (`decorate`), `src/script.ts:420` (`splitLine`)
 - **First seen:** 2027-01-01, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 1
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 2
 
 **What goes wrong.** Printing puts a parenthetical in brackets if it was written
 without them, or with only one. On screen it's as typed. Shift+Enter after one
@@ -1040,6 +1093,90 @@ as what's typed would start a letter further on.
 Tried in a throwaway copy, with the fixes for BUG-019 to BUG-025 in together:
 these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
 
+### BUG-027
+
+**In a comment or note with something put in it, ↑ and ↓ leave a paragraph of several rows instead of going up or down a row**
+
+- **Severity:** Low
+- **Status:** Open
+- **Where:** `src/components/Body.tsx:516` and `:522` (`textKeys`)
+- **First seen:** 2027-01-02, `9473640`
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** With a picture, a song or some script in a comment, reply or
+note, ↑ on a text's first line goes on to the text above what's put in, and ↓ on
+its last to the text below. A paragraph that wraps over several rows is one line by
+that count, so from any of its rows the caret leaves it.
+
+1. Start a comment and write a paragraph of several rows.
+2. Paste a Spotify link, and write another paragraph of several rows after it.
+3. Press ↑.
+
+**Expected.** Up a row, as with nothing put in. SCOPE.md, "Comments": "↑ and ↓ go
+from the text above one to the text below it", which is from the row next to it.
+
+**Actual.** The caret's at the end of the first paragraph, above the song. So too ↓
+on the first paragraph's first row: it goes to the start of the second. The rows
+between can only be got to with the mouse, or with ← and →.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-027
+```
+
+2 of the 3 tests fail (`"text": 0` where it should be `1`, and the reverse); with
+nothing put in, a control, passes.
+
+**Likely cause.** `textKeys` looks for a `\n` before the caret (or after it) to say
+whether it's on the first line (or the last); rows the box wraps by itself have none.
+
+**Suggested fix.** Go by rows: measure how many the words take as far as the caret,
+and in all, in a hidden copy of the box.
+Tried in a throwaway copy, with the fixes for BUG-026 to BUG-028 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
+### BUG-028
+
+**A comment or note being written is cut off at the foot after going side by side**
+
+- **Severity:** Low (it's all there, and shows again once something's typed)
+- **Status:** Open
+- **Where:** `src/components/Body.tsx:74` (`GrowingText`)
+- **First seen:** 2027-01-02, `9473640`
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 1
+
+**What goes wrong.** Side by side, the cards in the margin are 240 pixels wide, not
+300, so what's in one takes more rows. The box being written in stays as tall as it
+was, and doesn't scroll.
+
+1. Start a comment, a reply or a note, and write eight rows or so.
+2. Press Ctrl+\.
+
+**Expected.** All of it shows. SCOPE.md, "Comments": "what's being written stays in
+sight as it grows, down to its buttons."
+
+**Actual.** The last rows can't be seen: eight rows have become ten, and two (40
+pixels) are hidden. Going back to one at a time shows them again.
+
+**Reproduce**
+
+```sh
+npm run build && npx playwright test --config bug-search/repro/playwright.config.ts --project=chrome BUG-028
+```
+
+2 of the 3 tests fail (`Expected: 0`, `Received: 40`: the pixels hidden); written
+side by side from the start, a control, passes.
+
+**Likely cause.** The box's height is set from what's in it only when that changes,
+not when its width does.
+
+**Suggested fix.** Set it again when the box's width changes (a `ResizeObserver`).
+Tried in a throwaway copy, with the fixes for BUG-026 to BUG-028 in together:
+these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
+
 ## Unverified
 
 Seen, but not certain to be a bug, or not possible to check here.
@@ -1054,8 +1191,8 @@ Seen, but not certain to be a bug, or not possible to check here.
   before anyone changes it.
 - **Where:** `src/store.ts:773` (`setShown`), `src/store.ts:485` (`toggleLock`)
 - **First seen:** 2026-12-28, `94f80ea`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 5
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 6
 
 **What goes wrong.** With a new comment half written, Comments → Show comments
 twice (off and on again) leaves no trace of it, and nothing's asked. The same
@@ -1094,8 +1231,8 @@ refuse, with the notice `goOnWriting` gives.
   hand in Chrome.
 - **Where:** `src/files.ts:572` (`allowSaving`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** A project's file is changed by another program while the
 project's closed. Opened from the list, permission to edit the file is refused,
@@ -1135,8 +1272,8 @@ these reproductions pass, and so do all 434 unit tests and 366 Chrome tests.
   before anyone changes it.
 - **Where:** `src/components/ScriptTab.tsx:56` (`fitting`), `src/files.ts` (`currentView`)
 - **First seen:** 2026-12-31, `9473640`
-- **Last seen:** 2027-01-01, `9473640`
-- **Nights seen:** 2
+- **Last seen:** 2027-01-02, `9473640`
+- **Nights seen:** 3
 
 **What goes wrong.** With the page at 100%, Ctrl+\ (side by side) makes it 85%
 to fit; Ctrl+\ again, 100%. But close the project while it's side by side and
@@ -1174,6 +1311,7 @@ The last 30 runs, newest first.
 
 | Date | Commit | Area covered | Browsers | Result |
 |---|---|---|---|---|
+| 2027-01-02 | `9473640` | No new commits since the last run. In depth: what comments, replies and notes say, as it's written (words, script, pictures and songs put in, taken out, copied and pasted; half written; side by side), and printing the beat sheet. By random use: 2,200 actions in a comment being written, checking after each what it says and that all of it shows; 5,700 over the Script tab with its margin (notes, comments, replies, drafts, locking, undo, side by side), checking for errors, and cards over each other or cut off (this found BUG-028). Beat sheets of long stories, long cards and many dividers printed to PDF: nothing cut off or left alone at a page's foot. Read, without finding anything new: the start screen and its pictures of projects, pictures, light and dark, the offline worker, finding text. BUG-023's reproduction is mended: it set its clock before opening a project, and waited for ever once the real time was past it | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001 to BUG-025, all of them (BUG-003, BUG-017 and BUG-018 unverified). New: BUG-026, BUG-027, BUG-028. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2027-01-01 | `9473640` | No new commits since the last run. In depth: writing in the script (keys, the caret, selecting, bold and italic, suggestions, finding text, undo), its pages on screen against how they print, the title page, and the Word export's. By random use: about 14,000 actions in the script editor on scripts of several pages (5,000 of them with BUG-020 to BUG-022 fixed in a throwaway copy, to see past them), checking each row on screen against the page layout, and that what's shown is what's kept (this found BUG-020 and BUG-025); 2,700 changes each undone and redone, the caret too; 7,000 random scripts laid out on pages against SCOPE.md's rules; and a million random edits, searches and marks. Read, finding BUG-023 and BUG-024: the tabs, menus, dialogs, tooltips, importing and exporting a draft, the offline worker | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001 to BUG-018, all of them (BUG-003, BUG-017 and BUG-018 unverified). New: BUG-019, BUG-020, BUG-021, BUG-022, BUG-023, BUG-024, BUG-025. Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-31 | `9473640` | No new commits since the last run. In depth: opening, saving and keeping projects (Auto save, Save As, a file changed outside, the same project in two tabs, permission, the start screen, browsers that can't write files), which the last run had only read. By random use: 27,000 sessions of 40 actions in one or two simulated tabs sharing files, checking that what's shown as saved is in the file and the browser (the one gap: changed in another tab and outside the app too, it takes coming back to the page twice), and 18,000 more checking that nothing written is lost (it was only with both tabs writing the file at the same instant, which one person can't do); and 60,000 changed projects saved and read back, which found BUG-016. Read, without finding anything new: the title page, printing, find, menus, dialogs, tooltips, the tabs' arranging, the script editor's keys | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified), BUG-004, BUG-005, BUG-006, BUG-007, BUG-008, BUG-009, BUG-010, BUG-011. New: BUG-012, BUG-013, BUG-014, BUG-015, BUG-016, BUG-017 (unverified), BUG-018 (unverified). Build, 434 unit tests and 366 Chrome tests all pass |
 | 2026-12-30 | `9473640` | No new commits since the last run. In depth: the Cards tab (making, editing, dragging, selecting with a box, copying and pasting, the Tab menu, zoom, undo), and how it gets on with the script side by side. Also by random use: 135 sessions of 60 to 80 actions on the cards, checking the selection, undo and redo all the way, and the saved file; and 60 more with keys pressed in the middle of a drag. Read, without finding anything new: opening and saving files | Chrome. WebKit and Firefox not tested: their downloads are blocked by this machine's network settings | Still there: BUG-001, BUG-002, BUG-003 (unverified), BUG-004, BUG-005, BUG-006, BUG-007, BUG-008. New: BUG-009, BUG-010, BUG-011. Build, 434 unit tests and 366 Chrome tests all pass |
